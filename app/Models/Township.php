@@ -11,5 +11,6 @@ class Township extends BaseModel
 
     public function district(): BelongsTo { return $this->belongsTo(District::class); }
     public function wards(): HasMany { return $this->hasMany(Ward::class); }
+    public function villages(): HasMany { return $this->hasMany(Village::class, 'township_id'); }
     public function streets(): HasMany { return $this->hasMany(Street::class); }
 }

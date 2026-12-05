@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="app-scrollbar-hidden">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,14 +24,18 @@
         @keydown.escape.window="sidebarOpen = false; userMenuOpen = false"
         class="min-h-screen"
     >
-        <a href="#main-content" class="sr-only z-50 rounded-md bg-white px-3 py-2 text-sm font-medium text-indigo-700 focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:ring-2 focus:ring-indigo-500">
+        <a href="#main-content" class="sr-only z-50 rounded-md bg-white px-3 py-2 text-sm font-medium text-sky-700 focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:ring-2 focus:ring-sky-500">
             Skip to content
         </a>
         @include('layouts.navigation')
 
         <div class="min-h-screen transition-[padding] duration-200 lg:pl-64" :class="{ 'lg:pl-[5.5rem]': sidebarCollapsed }">
             <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur">
-                <div class="flex min-h-[4.5rem] items-center gap-4 px-4 sm:px-6 lg:px-8">
+                <div @class([
+                    'flex items-center gap-4 px-4 sm:px-6 lg:px-8',
+                    'min-h-[3.5rem]' => request()->routeIs('dashboard', 'role.dashboard'),
+                    'min-h-[4.5rem]' => !request()->routeIs('dashboard', 'role.dashboard'),
+                ])>
                     <button
                         type="button"
                         @click="if (window.innerWidth < 1024) { sidebarOpen = !sidebarOpen } else { sidebarCollapsed = !sidebarCollapsed; localStorage.setItem('sidebar-collapsed', sidebarCollapsed) }"
@@ -43,7 +47,10 @@
                     </button>
 
                     <div class="min-w-0 flex-1">
-                        <nav aria-label="Breadcrumb" class="hidden text-xs font-medium text-slate-500 sm:block">
+                        <nav aria-label="Breadcrumb" @class([
+                            'hidden text-xs font-medium text-slate-500',
+                            'sm:block' => !request()->routeIs('dashboard', 'role.dashboard'),
+                        ])>
                             @if ($activeRole ?? false)
                                 <a href="{{ route('role.dashboard', ['roleSlug' => $roleSlugs[$activeRole->id]]) }}" class="hover:text-slate-800">{{ \Illuminate\Support\Str::headline($activeRole->name) }}</a>
                             @elseif (auth()->user()->can('access-admin-dashboard'))
@@ -119,7 +126,11 @@
                 </div>
             </header>
 
-            <main id="main-content" class="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+            <main id="main-content" @class([
+                'mx-auto w-full px-4 py-6 sm:px-6 sm:py-8 lg:px-8',
+                'max-w-none bg-slate-100' => request()->routeIs('dashboard', 'role.dashboard'),
+                'max-w-[1440px]' => !request()->routeIs('dashboard', 'role.dashboard'),
+            ])>
                 @if (session('success'))
                     <div role="status" class="mb-6 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
                         <x-icon name="check-circle" class="mt-0.5 h-5 w-5 shrink-0" />

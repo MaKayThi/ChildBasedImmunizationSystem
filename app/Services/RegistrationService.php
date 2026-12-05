@@ -2,11 +2,13 @@
 
 namespace App\Services;
 
-use App\Models\User;
-use Illuminate\Support\Facades\Hash;
 use App\Contracts\UserInterface;
 use App\Events\UserRegistered;
+use App\Models\User;
+use App\Support\ParentPortalAccess;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Redis;
 
 class RegistrationService extends Common
@@ -23,7 +25,6 @@ class RegistrationService extends Common
 
         $this->userRepository = $userRepository;
     }
-
 
     /**
      * Store pending WEB registration in Redis.
@@ -51,7 +52,7 @@ class RegistrationService extends Common
         Redis::del("register:web:attempts:{$email}");
         Redis::del("register:web:resend:{$email}");
 
-        event(new \App\Events\UserRegistered($email, $otp));
+        event(new UserRegistered($email, $otp));
     }
 
     /**
@@ -103,16 +104,20 @@ class RegistrationService extends Common
         }
 
         // Create the account only after successful OTP verification.
-        $user = User::create([
-            'name' => $data['name'],
-            'email' => $email,
-            'password' => $data['password'],
-        ]);
+        $user = DB::transaction(function () use ($data, $email): User {
+            $user = User::create([
+                'name' => $data['name'],
+                'email' => $email,
+                'password' => $data['password'],
+            ]);
 
-        // email_verified_at is deliberately set after OTP verification.
-        $user->forceFill([
-            'email_verified_at' => now(),
-        ])->save();
+            $user->forceFill([
+                'email_verified_at' => now(),
+            ])->save();
+            ParentPortalAccess::assignParentGuardianRole($user);
+
+            return $user;
+        });
 
         Redis::del($key);
         Redis::del($attemptKey);
@@ -158,11 +163,10 @@ class RegistrationService extends Common
 
         Redis::setex($resendKey, $this->resendCooldown, 1);
 
-        event(new \App\Events\UserRegistered($email, $otp));
+        event(new UserRegistered($email, $otp));
 
         return true;
     }
-
 
     /** Store OTP in Redis */
     public function storeTempUser(array $data, ?UploadedFile $image = null): void

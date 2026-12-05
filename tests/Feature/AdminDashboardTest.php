@@ -37,6 +37,10 @@ class AdminDashboardTest extends TestCase
         $this->actingAs($user)
             ->get(route('role.dashboard', ['roleSlug' => 'super-admin']))
             ->assertOk()
+            ->assertSee('Admin Dashboard')
+            ->assertSee('Account status overview')
+            ->assertSee('Pending verification')
+            ->assertSee('Quick actions')
             ->assertSee('Total users')
             ->assertSee('Verified accounts')
             ->assertSee('Roles')
@@ -75,7 +79,10 @@ class AdminDashboardTest extends TestCase
         $this->actingAs($manager)
             ->get($this->roleRoute('role.users.create', 'user-manager'))
             ->assertOk()
-            ->assertSee('Role assignment');
+            ->assertSee('Role assignment')
+            ->assertSee('Middle name')
+            ->assertSee('Last name')
+            ->assertSee('Confirm password');
 
         $this->actingAs($manager)
             ->post($this->roleRoute('role.users.store', 'user-manager'), [
@@ -94,6 +101,12 @@ class AdminDashboardTest extends TestCase
         $created = User::query()->where('email', 'riley@example.com')->firstOrFail();
         $this->assertTrue($created->hasRole($role));
 
+        $this->get($this->roleRoute('role.users.index', 'user-manager'))
+            ->assertOk()
+            ->assertSee('images/cbims/logo.svg')
+            ->assertSee('M7 17 17 7M7 7h10v10', false)
+            ->assertSee('m6 9 6 6 6-6', false);
+
         $this->actingAs($manager)
             ->get($this->roleRoute('role.users.show', 'user-manager', ['user' => $created]))
             ->assertOk()
@@ -102,30 +115,39 @@ class AdminDashboardTest extends TestCase
 
         $this->get($this->roleRoute('role.users.edit', 'user-manager', ['user' => $created]))
             ->assertOk()
-            ->assertSee('Save changes');
+            ->assertSee('Save changes')
+            ->assertSee('Role assignment')
+            ->assertDontSee('Middle name')
+            ->assertDontSee('Last name')
+            ->assertDontSee('Confirm new password')
+            ->assertDontSee('Leave blank to keep current');
     }
 
     public function test_user_role_assignments_can_be_cleared(): void
     {
         $manager = $this->createUserManager();
         $role = Role::create(['name' => 'editor', 'guard_name' => 'web']);
-        $user = User::factory()->create();
+        $user = User::factory()->create([
+            'middle_name' => 'Original Middle',
+            'last_name' => 'Original Last',
+        ]);
         $user->assignRole($role);
+        $originalPassword = $user->password;
 
         $this->actingAs($manager)
             ->put($this->roleRoute('role.users.update', 'user-manager', ['user' => $user]), [
                 'first_name' => $user->first_name,
-                'middle_name' => $user->middle_name,
-                'last_name' => $user->last_name,
                 'email' => $user->email,
-                'password' => '',
-                'password_confirmation' => '',
                 'roles_present' => '1',
             ])
             ->assertRedirect($this->roleRoute('role.users.show', 'user-manager', ['user' => $user]))
             ->assertSessionHasNoErrors();
 
-        $this->assertSame([], $user->fresh()->roles()->pluck('id')->all());
+        $updated = $user->fresh();
+        $this->assertSame([], $updated->roles()->pluck('id')->all());
+        $this->assertSame('Original Middle', $updated->middle_name);
+        $this->assertSame('Original Last', $updated->last_name);
+        $this->assertSame($originalPassword, $updated->password);
     }
 
     public function test_role_dashboard_requires_the_matching_assigned_role_and_selects_roles_explicitly(): void

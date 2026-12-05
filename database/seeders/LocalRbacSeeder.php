@@ -44,6 +44,7 @@ class LocalRbacSeeder extends Seeder
             'user-administrator' => ['manage users'],
             'role-administrator' => ['manage roles'],
             'permission-administrator' => ['manage permissions'],
+            'Health Worker' => [],
         ];
         $roles = [];
         $createdRoles = [];
@@ -71,6 +72,7 @@ class LocalRbacSeeder extends Seeder
             ['users.rbac1331@gmail.com', 'User', 'Administrator', 'user-administrator'],
             ['roles.rbac1331@gmail.com', 'Role', 'Administrator', 'role-administrator'],
             ['permissions.rbac1331@gmail.com', 'Permission', 'Administrator', 'permission-administrator'],
+            ['healthworker.rbac1331@gmail.com', 'Health', 'Worker', 'Health Worker'],
             ['member.rbac1331@gmail.com', 'Sample', 'Member', null],
         ];
 
@@ -85,7 +87,7 @@ class LocalRbacSeeder extends Seeder
                 ]
             );
 
-            if ($roleName !== null && $user->wasRecentlyCreated && $createdRoles[$roleName]) {
+            if ($roleName !== null && $user->wasRecentlyCreated) {
                 $user->assignRole($roles[$roleName]);
             }
         }

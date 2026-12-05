@@ -1,0 +1,424 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Child;
+use App\Models\ChildRegistration;
+use App\Models\Country;
+use App\Models\District;
+use App\Models\Guardian;
+use App\Models\HealthWorkerAssignment;
+use App\Models\MasterDataCategory;
+use App\Models\MasterDataItem;
+use App\Models\Role;
+use App\Models\State;
+use App\Models\Township;
+use App\Models\User;
+use App\Models\UserAddress;
+use App\Models\VaccinationSchedule;
+use App\Models\Vaccine;
+use App\Models\Ward;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class ChildManagementTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_parent_can_submit_a_child_registration_and_only_sees_their_own_submissions(): void
+    {
+        [, $parent, $assignedWard] = $this->createUsersAndWards();
+
+        ChildRegistration::create([
+            'parent_user_id' => User::factory()->create()->id,
+            'ward_id' => $assignedWard->id,
+            'child_name' => 'Another Parent Child',
+            'date_of_birth' => today()->subYears(2)->toDateString(),
+            'status' => ChildRegistration::STATUS_PENDING,
+        ]);
+
+        $this->actingAs($parent)
+            ->get(route('child-registrations.create'))
+            ->assertOk()
+            ->assertSee('Register New Child')
+            ->assertSee('Submit for Verification');
+
+        $this->actingAs($parent)
+            ->post(route('child-registrations.store'), [
+                'child_name' => 'My Child',
+                'date_of_birth' => today()->subYears(2)->toDateString(),
+                'ward_id' => $assignedWard->id,
+                'birth_weight' => '3.25',
+            ])
+            ->assertRedirect(route('child-registrations.index'))
+            ->assertSessionHas('success');
+
+        $registration = ChildRegistration::query()->where('parent_user_id', $parent->id)->firstOrFail();
+        $this->assertSame(ChildRegistration::STATUS_PENDING, $registration->status);
+
+        $this->actingAs($parent)
+            ->get(route('child-registrations.index'))
+            ->assertOk()
+            ->assertSee('My Child')
+            ->assertDontSee('Another Parent Child');
+
+    }
+
+    public function test_health_worker_can_request_correction_and_verify_only_assigned_village_submissions(): void
+    {
+        [$worker, $parent, $assignedWard, $otherWard] = $this->createUsersAndWards();
+        $registration = ChildRegistration::create([
+            'parent_user_id' => $parent->id,
+            'ward_id' => $assignedWard->id,
+            'child_name' => 'Child To Verify',
+            'date_of_birth' => today()->subYears(3)->toDateString(),
+            'status' => ChildRegistration::STATUS_PENDING,
+        ]);
+        $outsideRegistration = ChildRegistration::create([
+            'parent_user_id' => User::factory()->create()->id,
+            'ward_id' => $otherWard->id,
+            'child_name' => 'Outside Child',
+            'date_of_birth' => today()->subYears(4)->toDateString(),
+            'status' => ChildRegistration::STATUS_PENDING,
+        ]);
+
+        $this->actingAs($worker)
+            ->get(route('role.children.index', ['roleSlug' => 'health-worker', 'tab' => 'pending']))
+            ->assertOk()
+            ->assertSee('Child To Verify')
+            ->assertDontSee('Outside Child')
+            ->assertSee('Pending Verification');
+
+        $this->actingAs($worker)
+            ->get(route('role.children.registrations.show', ['roleSlug' => 'health-worker', 'childRegistration' => $registration]))
+            ->assertOk()
+            ->assertSee('Request a Correction')
+            ->assertSee('Verify Registration');
+
+        $this->actingAs($worker)
+            ->post(route('role.children.registrations.correction', ['roleSlug' => 'health-worker', 'childRegistration' => $registration]), [
+                'correction_note' => 'Please confirm the date of birth.',
+            ])
+            ->assertRedirect(route('role.children.index', ['roleSlug' => 'health-worker']));
+
+        $this->assertDatabaseHas('child_registrations', [
+            'registration_id' => $registration->registration_id,
+            'status' => ChildRegistration::STATUS_CORRECTION_REQUESTED,
+            'correction_note' => 'Please confirm the date of birth.',
+        ]);
+
+        $this->actingAs($parent)
+            ->get(route('child-registrations.edit', ['childRegistration' => $registration]))
+            ->assertOk()
+            ->assertSee('Please confirm the date of birth.')
+            ->assertSee('Save and Resubmit');
+
+        $this->actingAs($parent)
+            ->put(route('child-registrations.update', ['childRegistration' => $registration]), [
+                'child_name' => 'Corrected Child Name',
+                'date_of_birth' => today()->subYears(3)->toDateString(),
+                'ward_id' => $assignedWard->id,
+            ])
+            ->assertRedirect(route('child-registrations.index'));
+
+        $this->actingAs($worker)
+            ->post(route('role.children.registrations.verify', ['roleSlug' => 'health-worker', 'childRegistration' => $registration]))
+            ->assertRedirect(route('role.children.index', ['roleSlug' => 'health-worker', 'tab' => 'children']));
+
+        $registration->refresh();
+        $this->assertSame(ChildRegistration::STATUS_VERIFIED, $registration->status);
+        $this->assertDatabaseHas('children', [
+            'child_id' => $registration->child_id,
+            'full_name' => 'Corrected Child Name',
+        ]);
+        $this->assertDatabaseHas('user_addresses', [
+            'user_id' => $parent->id,
+            'ward_id' => $assignedWard->id,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($worker)
+            ->get(route('role.children.index', ['roleSlug' => 'health-worker', 'tab' => 'children']))
+            ->assertOk()
+            ->assertSee('Corrected Child Name')
+            ->assertDontSee('Outside Child');
+
+        $this->actingAs($worker)
+            ->get(route('role.children.registrations.show', ['roleSlug' => 'health-worker', 'childRegistration' => $outsideRegistration]))
+            ->assertNotFound();
+
+        $this->assertSame(1, Child::query()->count());
+    }
+
+    public function test_children_list_matches_assigned_villages_and_vaccination_statuses(): void
+    {
+        [$worker, $parent, $assignedWard, $otherWard] = $this->createUsersAndWards();
+        $vaccine = Vaccine::create(['vaccine_name' => 'Child List Vaccine', 'is_active' => true]);
+        $this->createChildForParent($parent, $assignedWard, 'Up To Date Child');
+        $dueChild = $this->createChildForParent($parent, $assignedWard, 'Due Child');
+        $overdueChild = $this->createChildForParent($parent, $assignedWard, 'Overdue Child');
+        $outsideParent = User::factory()->create();
+        UserAddress::create([
+            'user_id' => $outsideParent->id,
+            'ward_id' => $otherWard->id,
+            'assigned_at' => today()->toDateString(),
+            'is_active' => true,
+        ]);
+        $outsideChild = $this->createChildForParent($outsideParent, $otherWard, 'Outside Assigned Village');
+
+        foreach ([
+            [$dueChild, today()->addDays(5)],
+            [$overdueChild, today()->subDays(2)],
+            [$outsideChild, today()->addDays(5)],
+        ] as [$child, $dueDate]) {
+            VaccinationSchedule::create([
+                'child_id' => $child->child_id,
+                'vaccine_id' => $vaccine->vaccine_id,
+                'dose_number' => 1,
+                'due_date' => $dueDate->toDateString(),
+            ]);
+        }
+
+        $this->actingAs($worker)
+            ->get(route('role.children.index', ['roleSlug' => 'health-worker']))
+            ->assertOk()
+            ->assertSee('Children List')
+            ->assertSee('Your Assigned Villages')
+            ->assertSee('CH-'.str_pad((string) $dueChild->child_id, 3, '0', STR_PAD_LEFT))
+            ->assertSee('Up To Date Child')
+            ->assertSee('Due Child')
+            ->assertSee('Overdue Child')
+            ->assertDontSee('Outside Assigned Village')
+            ->assertSee('data-metric="total-children" data-value="3"', false)
+            ->assertSee('data-metric="up-to-date" data-value="1"', false)
+            ->assertSee('data-metric="due" data-value="1"', false)
+            ->assertSee('data-metric="overdue" data-value="1"', false);
+
+        $this->actingAs($worker)
+            ->get(route('role.children.index', ['roleSlug' => 'health-worker', 'status' => 'due']))
+            ->assertOk()
+            ->assertSee('Due Child')
+            ->assertDontSee('Up To Date Child')
+            ->assertDontSee('Overdue Child')
+            ->assertDontSee('Outside Assigned Village');
+
+        $this->actingAs($worker)
+            ->get(route('role.children.index', [
+                'roleSlug' => 'health-worker',
+                'search' => 'CH-'.str_pad((string) $overdueChild->child_id, 3, '0', STR_PAD_LEFT),
+            ]))
+            ->assertOk()
+            ->assertSee('Overdue Child')
+            ->assertDontSee('Due Child')
+            ->assertDontSee('Outside Assigned Village');
+
+        $this->actingAs($worker)
+            ->get(route('role.children.records.show', ['roleSlug' => 'health-worker', 'child' => $dueChild]))
+            ->assertOk()
+            ->assertSee('Child Details')
+            ->assertSee('Due Child')
+            ->assertSee('Vaccination Schedule');
+
+        $this->actingAs($worker)
+            ->get(route('role.children.records.show', ['roleSlug' => 'health-worker', 'child' => $outsideChild]))
+            ->assertNotFound();
+    }
+
+    public function test_health_worker_can_register_a_child_in_an_assigned_village(): void
+    {
+        [$worker, , $assignedWard, $otherWard] = $this->createUsersAndWards();
+        $genderCategory = MasterDataCategory::query()->firstOrCreate(
+            ['key' => 'gender'],
+            ['name' => 'Gender', 'is_active' => true]
+        );
+        $gender = MasterDataItem::create([
+            'master_data_category_id' => $genderCategory->id,
+            'key' => 'female',
+            'value' => 'Female',
+            'label' => 'Female',
+            'sort_order' => 1,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($worker)
+            ->get(route('role.children.create', ['roleSlug' => 'health-worker']))
+            ->assertOk()
+            ->assertSee('Register New Child')
+            ->assertSee('Parent / Guardian Information')
+            ->assertSee('Assigned Child Village')
+            ->assertDontSee('Other Child Village');
+
+        $this->actingAs($worker)
+            ->post(route('role.children.store', ['roleSlug' => 'health-worker']), [
+                'child_name' => 'Directly Registered Child',
+                'sex_value_id' => $gender->id,
+                'date_of_birth' => today()->subYears(2)->toDateString(),
+                'place_of_birth' => 'Village Clinic',
+                'household_id' => 'FAMILY-27',
+                'guardian_name' => 'Guardian Example',
+                'relationship' => 'Mother',
+                'guardian_phone' => '09123456789',
+                'guardian_email' => 'guardian@example.test',
+                'township_id' => $assignedWard->township_id,
+                'ward_id' => $assignedWard->id,
+                'address_detail' => 'Near the clinic',
+            ])
+            ->assertRedirect(route('role.children.index', ['roleSlug' => 'health-worker', 'tab' => 'children']))
+            ->assertSessionHas('success');
+
+        $guardian = Guardian::query()->where('full_name', 'Guardian Example')->firstOrFail();
+        $child = Child::query()->where('guardian_id', $guardian->guardian_id)->firstOrFail();
+
+        $this->assertNull($guardian->user_id);
+        $this->assertSame($assignedWard->id, $guardian->ward_id);
+        $this->assertSame('Mother', $guardian->relationship_note);
+        $this->assertSame('FAMILY-27', $child->household_id);
+        $this->assertSame($worker->id, $child->registered_by_user_id);
+
+        $this->actingAs($worker)
+            ->get(route('role.children.index', ['roleSlug' => 'health-worker', 'tab' => 'children']))
+            ->assertOk()
+            ->assertSee('Directly Registered Child')
+            ->assertSee('Guardian Example');
+
+        $this->actingAs($worker)
+            ->get(route('role.dashboard', ['roleSlug' => 'health-worker']))
+            ->assertOk()
+            ->assertSee('data-metric="total-children" data-value="1"', false);
+
+        $this->actingAs($worker)
+            ->get(route('role.my-villages.index', ['roleSlug' => 'health-worker']))
+            ->assertOk()
+            ->assertSee('data-metric="total-children" data-value="1"', false);
+
+        $this->actingAs($worker)
+            ->get(route('role.children.records.show', ['roleSlug' => 'health-worker', 'child' => $child]))
+            ->assertOk()
+            ->assertSee('Guardian Example')
+            ->assertSee('09123456789')
+            ->assertSee('Near the clinic');
+
+        $this->actingAs($worker)
+            ->post(route('role.children.store', ['roleSlug' => 'health-worker']), [
+                'child_name' => 'Outside Assignment Child',
+                'sex_value_id' => $gender->id,
+                'date_of_birth' => today()->subYears(2)->toDateString(),
+                'guardian_name' => 'Outside Guardian',
+                'relationship' => 'Mother',
+                'guardian_phone' => '09123456789',
+                'township_id' => $otherWard->township_id,
+                'ward_id' => $otherWard->id,
+            ])
+            ->assertSessionHasErrors('ward_id');
+
+        $this->assertDatabaseMissing('children', ['full_name' => 'Outside Assignment Child']);
+    }
+
+    public function test_non_health_worker_role_cannot_open_child_management(): void
+    {
+        $role = Role::create(['name' => 'Community Member', 'guard_name' => 'web']);
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $user->assignRole($role);
+
+        $this->actingAs($user)
+            ->get('/community-member/children')
+            ->assertForbidden();
+    }
+
+    public function test_parent_cannot_update_another_parents_registration_or_register_an_adult_as_a_child(): void
+    {
+        [, $parent, $assignedWard] = $this->createUsersAndWards();
+        $otherParent = User::factory()->create();
+        $registration = ChildRegistration::create([
+            'parent_user_id' => $otherParent->id,
+            'ward_id' => $assignedWard->id,
+            'child_name' => 'Private Child',
+            'date_of_birth' => today()->subYears(4)->toDateString(),
+            'status' => ChildRegistration::STATUS_CORRECTION_REQUESTED,
+        ]);
+
+        $this->actingAs($parent)
+            ->get(route('child-registrations.edit', ['childRegistration' => $registration]))
+            ->assertNotFound();
+
+        $this->actingAs($parent)
+            ->post(route('child-registrations.store'), [
+                'child_name' => 'Adult Record',
+                'date_of_birth' => today()->subYears(25)->toDateString(),
+                'ward_id' => $assignedWard->id,
+            ])
+            ->assertSessionHasErrors('date_of_birth');
+
+    }
+
+    /**
+     * @return array{User, User, Ward, Ward}
+     */
+    private function createUsersAndWards(): array
+    {
+        $role = Role::create(['name' => 'Health Worker', 'guard_name' => 'web']);
+        $worker = User::factory()->create(['email_verified_at' => now()]);
+        $worker->assignRole($role);
+        $parent = User::factory()->create();
+
+        $country = Country::create(['iso2' => 'MM', 'iso3' => 'MMR', 'name' => 'Myanmar']);
+        $state = State::create([
+            'country_id' => $country->id,
+            'source_id' => 'child-management-state',
+            'name' => 'Child Management State',
+        ]);
+        $district = District::create([
+            'state_id' => $state->id,
+            'source_id' => 'child-management-district',
+            'name' => 'Child Management District',
+        ]);
+        $township = Township::create([
+            'district_id' => $district->id,
+            'source_id' => 'child-management-township',
+            'name' => 'Child Management Township',
+        ]);
+        $assignedWard = $township->wards()->create([
+            'source_id' => 'child-management-assigned',
+            'name' => 'Assigned Child Village',
+        ]);
+        $otherWard = $township->wards()->create([
+            'source_id' => 'child-management-other',
+            'name' => 'Other Child Village',
+        ]);
+
+        HealthWorkerAssignment::create([
+            'health_worker_id' => $worker->id,
+            'ward_id' => $assignedWard->id,
+            'assigned_at' => today()->toDateString(),
+            'is_active' => true,
+        ]);
+        UserAddress::create([
+            'user_id' => $parent->id,
+            'ward_id' => $assignedWard->id,
+            'assigned_at' => today()->toDateString(),
+            'is_active' => true,
+        ]);
+
+        return [$worker, $parent, $assignedWard, $otherWard];
+    }
+
+    private function createChildForParent(User $parent, Ward $ward, string $name): Child
+    {
+        $guardian = Guardian::firstOrCreate(['user_id' => $parent->id]);
+
+        if (! $parent->userAddresses()->where('ward_id', $ward->id)->where('is_active', true)->exists()) {
+            UserAddress::create([
+                'user_id' => $parent->id,
+                'ward_id' => $ward->id,
+                'assigned_at' => today()->toDateString(),
+                'is_active' => true,
+            ]);
+        }
+
+        return Child::create([
+            'guardian_id' => $guardian->guardian_id,
+            'full_name' => $name,
+            'date_of_birth' => today()->subYears(2)->toDateString(),
+        ]);
+    }
+}

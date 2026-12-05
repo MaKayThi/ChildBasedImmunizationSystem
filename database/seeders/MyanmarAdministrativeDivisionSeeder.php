@@ -25,13 +25,13 @@ class MyanmarAdministrativeDivisionSeeder extends Seeder
             throw new RuntimeException('Unexpected dataset structure: expected a top-level data object.');
         }
 
-        $regions = $data['region'] ?? [];
+        $states = $data['region'] ?? [];
         $districts = $data['district'] ?? [];
         $townships = $data['township'] ?? [];
         $wards = $data['ward'] ?? [];
 
         $actual = [
-            'region' => count($regions),
+            'region' => count($states),
             'district' => count($districts),
             'township' => count($townships),
             'ward' => count($wards),
@@ -45,7 +45,7 @@ class MyanmarAdministrativeDivisionSeeder extends Seeder
             );
         }
 
-        DB::transaction(function () use ($regions, $districts, $townships, $wards): void {
+        DB::transaction(function () use ($states, $districts, $townships, $wards): void {
             DB::table('countries')->updateOrInsert(
                 ['iso2' => 'MM'],
                 [
@@ -59,7 +59,7 @@ class MyanmarAdministrativeDivisionSeeder extends Seeder
 
             $countryId = DB::table('countries')->where('iso2', 'MM')->value('id');
 
-            $this->importLevel('states', $regions, 'country_id', $countryId);
+            $this->importLevel('states', $states, 'country_id', $countryId);
             $this->importLevel('districts', $districts, 'state_id');
             $this->importLevel('townships', $townships, 'district_id');
             $this->importLevel('wards', $wards, 'township_id');

@@ -19,7 +19,26 @@ class AuthenticationTest extends TestCase
     {
         $response = $this->get('/login');
 
-        $response->assertStatus(200);
+        $response->assertOk()
+            ->assertSee('Welcome Back!')
+            ->assertSee('data-recaptcha-action="login"', false)
+            ->assertSee('name="email"', false)
+            ->assertSee('name="password"', false)
+            ->assertSee('name="remember"', false)
+            ->assertSee('images/cbims/hero-vaccination.png');
+    }
+
+    public function test_authenticated_public_navigation_has_desktop_and_mobile_sign_out_controls(): void
+    {
+        $response = $this->actingAs(User::factory()->create())->get(route('home'));
+
+        $response->assertOk()
+            ->assertSeeText('Sign out');
+
+        $this->assertSame(
+            2,
+            substr_count($response->getContent(), 'action="'.route('logout').'"')
+        );
     }
 
     public function test_users_can_authenticate_using_the_login_screen(): void

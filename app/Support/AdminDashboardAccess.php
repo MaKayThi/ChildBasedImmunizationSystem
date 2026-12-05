@@ -65,6 +65,14 @@ final class AdminDashboardAccess
     {
         $role = self::activeRole($user);
 
+        if ($role && ParentPortalAccess::isParentRole($role)) {
+            return route('parent.dashboard');
+        }
+
+        if (! $role && ParentPortalAccess::isParentGuardian($user)) {
+            return route('parent.dashboard');
+        }
+
         return $role
             ? route('role.dashboard', ['roleSlug' => self::slugFor($role)])
             : route('home');
@@ -90,8 +98,8 @@ final class AdminDashboardAccess
     }
 
     /**
-     * @param Collection<int, Role> $roles
-     * @param Collection<int, Role>|null $allRoles
+     * @param  Collection<int, Role>  $roles
+     * @param  Collection<int, Role>|null  $allRoles
      * @return array<int, string>
      */
     public static function slugsForRoles(Collection $roles, ?Collection $allRoles = null): array

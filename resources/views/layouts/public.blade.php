@@ -1,120 +1,478 @@
+
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Home') - {{ config('app.name', 'Access Management') }}</title>
-    <script>
-        (function () {
-            const dark = localStorage.getItem('theme') === 'dark';
-            document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-            document.documentElement.classList.toggle('dark', dark);
-        }());
-    </script>
+
+    <title>@yield('title', 'Home') - {{ config('app.name', 'CBIMS') }}</title>
+
     <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700&display=swap" rel="stylesheet">
+    <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800&display=swap" rel="stylesheet">
+
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <link rel="icon" type="image/png" href="{{ asset('rbac-logo.png') }}?v=1">
+
+    <link rel="icon" type="image/svg+xml" href="{{ asset('images/cbims/logo.svg') }}">
 </head>
-<body class="min-h-screen bg-white font-sans text-slate-900 antialiased">
+
+<body class="min-h-screen bg-white font-sans text-slate-800 antialiased">
+
     <div class="flex min-h-screen flex-col">
-        <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-            <nav x-data="{ profileOpen: false }" class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8" aria-label="Main navigation">
-                <a href="{{ route('home') }}" class="inline-flex shrink-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
-                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white">
-                        <x-icon name="layers" class="h-[18px] w-[18px]" />
+        @php($showParentPortal = auth()->check() && \App\Support\ParentPortalAccess::isParentGuardian(auth()->user()))
+
+        {{-- Header / Navigation --}}
+        <header class="sticky top-0 z-40 border-b border-slate-100 bg-white/95 shadow-sm shadow-slate-900/[0.03] backdrop-blur">
+
+            <nav
+                x-data="{
+                    menuOpen: false,
+                    activeSection: 'home',
+
+                    init() {
+                        // Set active menu based on URL hash
+                        if (window.location.hash) {
+                            this.activeSection = window.location.hash.substring(1);
+                        }
+
+                        // Homepage sections to observe
+                        const sectionIds = [
+                            'schedule',
+                            'health-education',
+                            'vaccines',
+                            'about',
+                            'contact'
+                        ];
+
+                        // Automatically update active navigation while scrolling
+                        const observer = new IntersectionObserver((entries) => {
+                            entries.forEach((entry) => {
+                                if (entry.isIntersecting) {
+                                    this.activeSection = entry.target.id;
+                                }
+                            });
+                        }, {
+                            rootMargin: '-100px 0px -60% 0px',
+                            threshold: 0
+                        });
+
+                        sectionIds.forEach((id) => {
+                            const section = document.getElementById(id);
+
+                            if (section) {
+                                observer.observe(section);
+                            }
+                        });
+
+                        // Home active when scrolling to the top
+                        window.addEventListener('scroll', () => {
+                            if (window.scrollY < 150) {
+                                this.activeSection = 'home';
+                            }
+                        });
+                    }
+                }"
+                class="relative mx-auto flex min-h-[72px] w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-8"
+                aria-label="Main navigation"
+            >
+
+                {{-- Left: Logo and System Name --}}
+                <a
+                    href="{{ route('home') }}"
+                    @click="activeSection = 'home'"
+                    class="flex shrink-0 items-center gap-2 lg:justify-self-start"
+                >
+                    <img
+                        src="{{ asset('images/cbims/cbims_logo.png') }}"
+                        alt="CBIMS Logo"
+                        class="h-12 w-auto object-contain"
+                    >
+
+                    <span class="hidden sm:block">
+                        <span class="block text-base font-extrabold leading-tight tracking-tight text-slate-800">
+                            CBIMS
+                        </span>
+
+                        <span class="block text-[10px] leading-tight text-slate-500">
+                            Child-Based Immunization<br>
+                            Management System
+                        </span>
                     </span>
-                    <span class="sr-only text-sm font-semibold tracking-tight text-slate-900 sm:not-sr-only sm:inline">{{ config('app.name', 'Access Management') }}</span>
                 </a>
 
-                <div class="flex items-center gap-2 sm:gap-4">
-                    <button type="button" class="icon-button" x-data="{ dark: document.documentElement.dataset.theme === 'dark' }"
-                        @click="dark = !dark; document.documentElement.dataset.theme = dark ? 'dark' : 'light'; document.documentElement.classList.toggle('dark', dark); localStorage.setItem('theme', dark ? 'dark' : 'light')"
-                        :aria-label="dark ? 'Switch to light theme' : 'Switch to dark theme'">
-                        <x-icon name="sun" class="h-5 w-5" x-show="dark" />
-        <x-icon name="moon" class="h-5 w-5" x-show="!dark" />
-                    </button>
-                    <a href="{{ route('home') }}" @class([
-                        'rounded-md px-2.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500',
-                        'text-indigo-700' => request()->routeIs('home'),
-                        'text-slate-600 hover:text-slate-900' => !request()->routeIs('home'),
-                    ])>Home</a>
+
+                {{-- Mobile Menu Button --}}
+                <button
+                    type="button"
+                    @click="menuOpen = !menuOpen"
+                    class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-600 transition hover:bg-sky-50 lg:hidden"
+                    :aria-expanded="menuOpen"
+                    aria-label="Toggle navigation"
+                >
+                    <x-icon name="menu" class="h-6 w-6" />
+                </button>
+
+
+                {{-- Center: Desktop Navigation Links --}}
+                <div class="hidden items-center justify-center gap-4 xl:gap-6 lg:flex lg:justify-self-center">
+
+                    {{-- Home --}}
+                    <a
+                        href="{{ route('home') }}"
+                        @click="activeSection = 'home'"
+                        :class="activeSection === 'home'
+                            ? 'border-b-2 border-sky-500 text-sky-700'
+                            : 'border-b-2 border-transparent text-slate-600 hover:text-sky-700'"
+                        class="px-1 py-3 text-sm font-semibold transition xl:text-base"
+                    >
+                        Home
+                    </a>
+
+                    {{-- Immunization Schedule --}}
+                    <a
+                        href="{{ route('home') }}#schedule"
+                        @click="activeSection = 'schedule'"
+                        :class="activeSection === 'schedule'
+                            ? 'border-b-2 border-sky-500 text-sky-700'
+                            : 'border-b-2 border-transparent text-slate-600 hover:text-sky-700'"
+                        class="whitespace-nowrap px-1 py-3 text-sm font-semibold transition xl:text-base"
+                    >
+                        Immunization Schedule
+                    </a>
+
+                    {{-- Health Education --}}
+                    <a
+                        href="{{ route('home') }}#health-education"
+                        @click="activeSection = 'health-education'"
+                        :class="activeSection === 'health-education'
+                            ? 'border-b-2 border-sky-500 text-sky-700'
+                            : 'border-b-2 border-transparent text-slate-600 hover:text-sky-700'"
+                        class="whitespace-nowrap px-1 py-3 text-sm font-semibold transition xl:text-base"
+                    >
+                        Health Education
+                    </a>
+
+                    {{-- Vaccines --}}
+                    <a
+                        href="{{ route('home') }}#vaccines"
+                        @click="activeSection = 'vaccines'"
+                        :class="activeSection === 'vaccines'
+                            ? 'border-b-2 border-sky-500 text-sky-700'
+                            : 'border-b-2 border-transparent text-slate-600 hover:text-sky-700'"
+                        class="px-1 py-3 text-sm font-semibold transition xl:text-base"
+                    >
+                        Vaccines
+                    </a>
+
+                    {{-- About Us --}}
+                    <a
+                        href="{{ route('home') }}#about"
+                        @click="activeSection = 'about'"
+                        :class="activeSection === 'about'
+                            ? 'border-b-2 border-sky-500 text-sky-700'
+                            : 'border-b-2 border-transparent text-slate-600 hover:text-sky-700'"
+                        class="whitespace-nowrap px-1 py-3 text-sm font-semibold transition xl:text-base"
+                    >
+                        About Us
+                    </a>
+
+                    {{-- Contact --}}
+                    <a
+                        href="{{ route('home') }}#contact"
+                        @click="activeSection = 'contact'"
+                        :class="activeSection === 'contact'
+                            ? 'border-b-2 border-sky-500 text-sky-700'
+                            : 'border-b-2 border-transparent text-slate-600 hover:text-sky-700'"
+                        class="px-1 py-3 text-sm font-semibold transition xl:text-base"
+                    >
+                        Contact
+                    </a>
+
+                </div>
+
+
+                {{-- Right: Login and Register Buttons --}}
+                <div class="hidden items-center justify-end gap-3 lg:flex lg:justify-self-end">
 
                     @guest
-                        <a href="{{ route('login') }}" class="rounded-md px-2.5 py-2 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">Sign in</a>
-                        <a href="{{ route('register') }}" class="btn-primary min-h-[2.25rem] px-3 text-xs sm:px-4 sm:text-sm">Create account</a>
+
+                        <a
+                            href="{{ route('login') }}"
+                            class="rounded-full border border-sky-200 px-5 py-2.5 text-sm font-semibold text-sky-700 transition hover:bg-sky-50 xl:px-6 xl:py-3"
+                        >
+                            Login
+                        </a>
+
+                        <a
+                            href="{{ route('register') }}"
+                            class="rounded-full bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 xl:px-6 xl:py-3"
+                        >
+                            Register
+                        </a>
+
                     @else
-                        <div class="relative" @click.outside="profileOpen = false">
+
+                        @if ($showParentPortal)
+                            <a
+                                href="{{ route('parent.dashboard') }}"
+                                class="rounded-full border border-sky-200 px-5 py-2.5 text-sm font-semibold text-sky-700 transition hover:bg-sky-50 xl:px-6 xl:py-3"
+                            >
+                                Parent Portal
+                            </a>
+                        @endif
+
+                        <a
+                            href="{{ route('profile.edit') }}"
+                            class="rounded-full border border-sky-200 px-5 py-2.5 text-sm font-semibold text-sky-700 transition hover:bg-sky-50 xl:px-6 xl:py-3"
+                        >
+                            My Profile
+                        </a>
+
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
                             <button
-                                type="button"
-                                @click="profileOpen = !profileOpen"
-                                :aria-expanded="profileOpen"
-                                aria-haspopup="true"
-                                class="inline-flex items-center gap-2 rounded-lg p-1.5 text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                type="submit"
+                                class="rounded-full bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-800 xl:px-6 xl:py-3"
                             >
-                                @if (auth()->user()->profileImage())
-                                    <img src="{{ route('profile.image', ['user' => auth()->user()]) }}" alt="" class="h-8 w-8 rounded-full object-cover ring-2 ring-white">
-                                @else
-                                    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-50 text-xs font-semibold text-indigo-700">
-                                        {{ strtoupper(substr(auth()->user()->name ?: auth()->user()->email, 0, 1)) }}
-                                    </span>
-                                @endif
-                                <span class="hidden max-w-36 truncate text-sm font-medium text-slate-700 sm:block">{{ auth()->user()->name }}</span>
-                                <x-icon name="chevron-down" class="h-4 w-4 text-slate-400" />
+                                Sign out
                             </button>
-                            <div
-                                x-cloak
-                                x-show="profileOpen"
-                                x-transition.origin.top.right
-                                class="absolute right-0 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg shadow-slate-900/5"
-                            >
-                                <div class="border-b border-slate-100 px-3 py-2">
-                                    <p class="truncate text-sm font-medium text-slate-800">{{ auth()->user()->name }}</p>
-                                    <p class="truncate text-xs text-slate-500">{{ auth()->user()->email }}</p>
-                                </div>
-                                <a href="{{ route('profile.edit') }}" class="menu-link">
-                                    <x-icon name="user-round" class="h-4 w-4" /> My profile
-                                </a>
-                                @can('access-admin-dashboard')
-                                    <a href="{{ route('dashboard') }}" class="menu-link">
-                                        <x-icon name="layout-dashboard" class="h-4 w-4" /> Admin workspace
-                                    </a>
-                                @endcan
-                                <form method="POST" action="{{ route('logout') }}">
-                                    @csrf
-                                    <button type="submit" class="menu-link w-full text-left">
-                                        <x-icon name="log-out" class="h-4 w-4" /> Sign out
-                                    </button>
-                                </form>
-                            </div>
-                        </div>
+                        </form>
+
                     @endguest
+
                 </div>
+
+
+                {{-- Mobile Dropdown Menu --}}
+                <div
+                    x-cloak
+                    x-show="menuOpen"
+                    x-transition
+                    class="absolute left-0 right-0 top-full border-b border-sky-100 bg-white px-4 py-4 shadow-lg lg:hidden"
+                >
+
+                    <div class="mx-auto flex max-w-7xl flex-col gap-1">
+
+                        {{-- Home --}}
+                        <a
+                            @click="menuOpen = false; activeSection = 'home'"
+                            href="{{ route('home') }}"
+                            :class="activeSection === 'home'
+                                ? 'bg-sky-50 text-sky-700 font-semibold'
+                                : 'text-slate-700'"
+                            class="rounded-lg px-3 py-3 text-base font-medium hover:bg-sky-50"
+                        >
+                            Home
+                        </a>
+
+                        {{-- Immunization Schedule --}}
+                        <a
+                            @click="menuOpen = false; activeSection = 'schedule'"
+                            href="{{ route('home') }}#schedule"
+                            :class="activeSection === 'schedule'
+                                ? 'bg-sky-50 text-sky-700 font-semibold'
+                                : 'text-slate-700'"
+                            class="rounded-lg px-3 py-3 text-base font-medium hover:bg-sky-50"
+                        >
+                            Immunization Schedule
+                        </a>
+
+                        {{-- Health Education --}}
+                        <a
+                            @click="menuOpen = false; activeSection = 'health-education'"
+                            href="{{ route('home') }}#health-education"
+                            :class="activeSection === 'health-education'
+                                ? 'bg-sky-50 text-sky-700 font-semibold'
+                                : 'text-slate-700'"
+                            class="rounded-lg px-3 py-3 text-base font-medium hover:bg-sky-50"
+                        >
+                            Health Education
+                        </a>
+
+                        {{-- Vaccines --}}
+                        <a
+                            @click="menuOpen = false; activeSection = 'vaccines'"
+                            href="{{ route('home') }}#vaccines"
+                            :class="activeSection === 'vaccines'
+                                ? 'bg-sky-50 text-sky-700 font-semibold'
+                                : 'text-slate-700'"
+                            class="rounded-lg px-3 py-3 text-base font-medium hover:bg-sky-50"
+                        >
+                            Vaccines
+                        </a>
+
+                        {{-- About Us --}}
+                        <a
+                            @click="menuOpen = false; activeSection = 'about'"
+                            href="{{ route('home') }}#about"
+                            :class="activeSection === 'about'
+                                ? 'bg-sky-50 text-sky-700 font-semibold'
+                                : 'text-slate-700'"
+                            class="rounded-lg px-3 py-3 text-base font-medium hover:bg-sky-50"
+                        >
+                            About Us
+                        </a>
+
+                        {{-- Contact --}}
+                        <a
+                            @click="menuOpen = false; activeSection = 'contact'"
+                            href="{{ route('home') }}#contact"
+                            :class="activeSection === 'contact'
+                                ? 'bg-sky-50 text-sky-700 font-semibold'
+                                : 'text-slate-700'"
+                            class="rounded-lg px-3 py-3 text-base font-medium hover:bg-sky-50"
+                        >
+                            Contact
+                        </a>
+
+
+                        @guest
+
+                            <div class="mt-2 flex gap-3 border-t border-slate-100 pt-4">
+
+                                <a
+                                    href="{{ route('login') }}"
+                                    class="flex-1 rounded-full border border-sky-200 px-4 py-3 text-center text-sm font-semibold text-sky-700"
+                                >
+                                    Login
+                                </a>
+
+                                <a
+                                    href="{{ route('register') }}"
+                                    class="flex-1 rounded-full bg-sky-700 px-4 py-3 text-center text-sm font-semibold text-white"
+                                >
+                                    Register
+                                </a>
+
+                            </div>
+
+                        @else
+
+                            @if ($showParentPortal)
+                                <a
+                                    href="{{ route('parent.dashboard') }}"
+                                    class="mt-2 rounded-full border border-sky-200 px-4 py-3 text-center text-sm font-semibold text-sky-700 hover:bg-sky-50"
+                                >
+                                    Parent Portal
+                                </a>
+                            @endif
+
+                            <a
+                                href="{{ route('profile.edit') }}"
+                                class="mt-2 rounded-full bg-sky-700 px-4 py-3 text-center text-sm font-semibold text-white"
+                            >
+                                My Profile
+                            </a>
+
+                            <form method="POST" action="{{ route('logout') }}" class="mt-2">
+                                @csrf
+                                <button
+                                    type="submit"
+                                    class="w-full rounded-full border border-sky-200 px-4 py-3 text-center text-sm font-semibold text-sky-700 hover:bg-sky-50"
+                                >
+                                    Sign out
+                                </button>
+                            </form>
+
+                        @endguest
+
+                    </div>
+                </div>
+
             </nav>
+
         </header>
 
+
+        {{-- Main Content --}}
         <main class="flex-1">
+
             @if (session('success'))
-                <div role="status" class="mx-auto mt-5 flex max-w-7xl items-start gap-3 px-4 sm:px-6 lg:px-8">
-                    <p class="w-full rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('success') }}</p>
+                <div role="status" class="mx-auto mt-4 max-w-7xl px-4 sm:px-6 lg:px-8">
+                    <p class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                        {{ session('success') }}
+                    </p>
                 </div>
             @endif
+
             @if (session('status') === 'profile-updated')
-                <div role="status" class="mx-auto mt-5 max-w-7xl px-4 sm:px-6 lg:px-8">
-                    <p class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Your profile was updated.</p>
+                <div role="status" class="mx-auto mt-4 max-w-7xl px-4 sm:px-6 lg:px-8">
+                    <p class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                        Your profile was updated.
+                    </p>
                 </div>
             @endif
+
             @yield('content')
+
         </main>
 
-        <footer class="border-t border-slate-200 bg-slate-50">
-            <div class="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-                <p class="font-medium text-slate-700">{{ config('app.name', 'Access Management') }}</p>
-                <p>User management and role-based access control.</p>
-                <p>&copy; {{ now()->year }} {{ config('app.name', 'Access Management') }}</p>
+
+        {{-- Footer --}}
+        <footer id="contact" class="border-t border-sky-900/20 bg-[#07518b] text-white">
+
+            <div class="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-7 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
+
+                {{-- Footer Logo --}}
+                <a href="{{ route('home') }}" class="flex items-center gap-3">
+
+                    <img
+                        src="{{ asset('images/cbims/cbims_logo.png') }}"
+                        alt="CBIMS Logo"
+                        class="h-12 w-auto object-contain"
+                    >
+
+                    <span>
+                        <span class="block text-base font-bold">
+                            CBIMS
+                        </span>
+
+                        <span class="block max-w-xs text-[10px] leading-4 text-sky-100">
+                            Child-Based Immunization Management System
+                        </span>
+                    </span>
+
+                </a>
+
+
+                {{-- Footer Links --}}
+                <div class="flex flex-wrap gap-x-5 gap-y-2 text-sm text-sky-100">
+
+                    <a href="{{ route('home') }}" class="hover:text-white">Home</a>
+
+                    <a href="{{ route('home') }}#schedule" class="hover:text-white">
+                        Immunization Guidelines
+                    </a>
+
+                    <a href="{{ route('home') }}#health-education" class="hover:text-white">
+                        Health Education
+                    </a>
+
+                    <a href="{{ route('home') }}#vaccines" class="hover:text-white">
+                        Vaccines
+                    </a>
+
+                    <a href="{{ route('home') }}#about" class="hover:text-white">
+                        About Us
+                    </a>
+
+                    <a href="{{ route('home') }}#contact" class="hover:text-white">
+                        Contact
+                    </a>
+
+                </div>
+
+
+                {{-- Copyright --}}
+                <p class="text-xs text-sky-100">
+                    © {{ now()->year }} CBIMS. All rights reserved.
+                </p>
+
             </div>
+
         </footer>
+
     </div>
+
 </body>
 </html>

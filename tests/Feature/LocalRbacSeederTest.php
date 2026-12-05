@@ -48,8 +48,8 @@ class LocalRbacSeederTest extends TestCase
 
         $this->seed(LocalRbacSeeder::class);
 
-        $this->assertSame(5, User::query()->count());
-        $this->assertSame(5, Role::query()->count());
+        $this->assertSame(6, User::query()->count());
+        $this->assertSame(6, Role::query()->count());
         $this->assertSame(5, Permission::query()->count());
 
         $this->assertTrue(
@@ -100,6 +100,22 @@ class LocalRbacSeederTest extends TestCase
             ->all();
 
         $this->assertSame(self::STARTER_PERMISSIONS, $actualPermissions);
+    }
+
+    public function test_local_seeder_assigns_the_health_worker_sample_to_an_existing_role(): void
+    {
+        $role = Role::create([
+            'name' => 'Health Worker',
+            'guard_name' => 'web',
+        ]);
+
+        $this->seed(LocalRbacSeeder::class);
+
+        $worker = User::query()
+            ->where('email', 'healthworker.rbac1331@gmail.com')
+            ->firstOrFail();
+
+        $this->assertTrue($worker->hasRole($role));
     }
 
     public function test_model_factories_create_role_permission_and_user_role_assignments(): void
@@ -199,6 +215,10 @@ class LocalRbacSeederTest extends TestCase
             ],
             'member.rbac1331@gmail.com' => [
                 null,
+                [],
+            ],
+            'healthworker.rbac1331@gmail.com' => [
+                'Health Worker',
                 [],
             ],
         ];

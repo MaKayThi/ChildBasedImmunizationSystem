@@ -8,20 +8,70 @@
 ></div>
 
 <aside
-    class="fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col border-r border-slate-800 bg-slate-950 text-slate-300 transition-[width,transform] duration-200 lg:translate-x-0"
+    class="fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col border-r border-sky-900/80 bg-sky-950 text-slate-300 transition-[width,transform] duration-200 lg:translate-x-0"
     :class="{ 'translate-x-0': sidebarOpen, '-translate-x-full': !sidebarOpen, 'lg:w-[5.5rem]': sidebarCollapsed }"
     aria-label="Main navigation"
 >
     <div class="flex h-[4.5rem] items-center gap-3 border-b border-slate-800 px-5">
-        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-500 text-white">
-            <x-icon name="layers" class="h-[18px] w-[18px]" />
+        <span class="relative h-8 w-8 shrink-0 overflow-hidden rounded-lg bg-white" aria-hidden="true">
+            <img src="{{ asset('images/cbims/logo.svg') }}" alt="" class="absolute left-0 top-0 h-8 w-auto max-w-none">
         </span>
         <span class="truncate text-sm font-semibold tracking-wide text-white" :class="{ 'lg:hidden': sidebarCollapsed }">
             {{ config('app.name', 'Workspace') }}
         </span>
     </div>
 
+    @php($isHealthWorker = ($activeRole ?? null) && \Illuminate\Support\Str::slug($activeRole->name) === 'health-worker')
     <div class="flex-1 overflow-y-auto px-3 py-5">
+        @if ($isHealthWorker)
+            @php($healthWorkerDashboardUrl = route('role.dashboard', ['roleSlug' => $roleSlugs[$activeRole->id]]))
+            <p class="sidebar-label" :class="{ 'lg:hidden': sidebarCollapsed }">Health Worker</p>
+            <nav class="space-y-1" aria-label="Health worker workspace">
+                <a href="{{ $healthWorkerDashboardUrl }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.dashboard')])>
+                    <x-icon name="layout-dashboard" class="h-[18px] w-[18px] shrink-0" />
+                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Dashboard</span>
+                </a>
+                <a href="{{ route('role.my-villages.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.my-villages.*')])>
+                    <x-icon name="map-pin" class="h-[18px] w-[18px] shrink-0" />
+                    <span :class="{ 'lg:hidden': sidebarCollapsed }">My Villages</span>
+                </a>
+                <a href="{{ route('role.my-immunization-monitoring.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.my-immunization-monitoring.*')])>
+                    <x-icon name="activity" class="h-[18px] w-[18px] shrink-0" />
+                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Immunization Monitoring</span>
+                </a>
+                <a href="{{ route('role.children.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.children.*')])>
+                    <x-icon name="users-round" class="h-[18px] w-[18px] shrink-0" />
+                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Child Management</span>
+                </a>
+                <a href="{{ route('role.vaccination-records.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.vaccination-records.*')])>
+                    <x-icon name="syringe" class="h-[18px] w-[18px] shrink-0" />
+                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Vaccination Records</span>
+                </a>
+                <a href="{{ route('role.my-vaccine-requests.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.my-vaccine-requests.*')])>
+                    <x-icon name="clipboard-list" class="h-[18px] w-[18px] shrink-0" />
+                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Vaccine Request</span>
+                </a>
+                <a href="{{ route('role.my-vaccination-sessions.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.my-vaccination-sessions.*')])>
+                    <x-icon name="calendar-check" class="h-[18px] w-[18px] shrink-0" />
+                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Vaccination Sessions</span>
+                </a>
+            </nav>
+
+            <p class="sidebar-label mt-8" :class="{ 'lg:hidden': sidebarCollapsed }">Account</p>
+            <nav class="space-y-1" aria-label="Health worker account">
+                <a href="{{ \App\Support\AdminDashboardAccess::profileUrlFor(auth()->user()) }}" @click="sidebarOpen = false" class="sidebar-link">
+                    <x-icon name="user-round" class="h-[18px] w-[18px] shrink-0" />
+                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Profile Settings</span>
+                </a>
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" class="sidebar-link w-full text-left">
+                        <x-icon name="log-out" class="h-[18px] w-[18px] shrink-0" />
+                        <span :class="{ 'lg:hidden': sidebarCollapsed }">Logout</span>
+                    </button>
+                </form>
+            </nav>
+        @else
         @if (isset($availableRoles) && $availableRoles->count() > 1)
             <label for="active-role-switcher" class="sidebar-label">Active role</label>
             <form method="POST" action="{{ route('active-role.update') }}" class="mb-5">
@@ -36,20 +86,54 @@
                 </select>
             </form>
         @endif
-        <p class="sidebar-label" :class="{ 'lg:hidden': sidebarCollapsed }">Workspace</p>
+        <p class="sidebar-label" :class="{ 'lg:hidden': sidebarCollapsed }">CBIMS</p>
         <nav class="space-y-1" aria-label="Workspace">
             @if (($activeRole ?? null) || auth()->user()->can('access-admin-dashboard'))
                 <a href="{{ ($activeRole ?? null) ? route('role.dashboard', ['roleSlug' => $roleSlugs[$activeRole->id]]) : route('dashboard') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('dashboard', 'role.dashboard')]) :title="sidebarCollapsed ? 'Dashboard' : null">
                     <x-icon name="layout-dashboard" class="h-[18px] w-[18px] shrink-0" />
-                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Dashboard</span>
+                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Dashboard Overview</span>
                 </a>
             @endif
             @can('viewAny', \App\Models\User::class)
                 <a href="{{ route('role.users.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.users.*')]) :title="sidebarCollapsed ? 'Users' : null">
                     <x-icon name="users" class="h-[18px] w-[18px] shrink-0" />
-                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Users</span>
+                    <span :class="{ 'lg:hidden': sidebarCollapsed }">User Management</span>
                 </a>
             @endcan
+            @can('manage master data')
+                <a href="{{ route('role.villages.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.villages.*')]) :title="sidebarCollapsed ? 'Village Management' : null">
+                    <x-icon name="map-pin" class="h-[18px] w-[18px] shrink-0" />
+                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Village Management</span>
+                </a>
+            @endcan
+            @can('manage master data')
+                <a href="{{ route('role.health-workers.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.health-workers.*')]) :title="sidebarCollapsed ? 'Health Worker Assignment' : null">
+                    <x-icon name="users-round" class="h-[18px] w-[18px] shrink-0" />
+                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Health Worker Assignment</span>
+                </a>
+            @endcan
+            @can('manage master data')
+                <a href="{{ route('role.vaccines.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.vaccines.*')]) :title="sidebarCollapsed ? 'Vaccine Management' : null">
+                    <x-icon name="syringe" class="h-[18px] w-[18px] shrink-0" />
+                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Vaccine Management</span>
+                </a>
+            @endcan
+            @can('manage master data')
+                <a href="{{ route('role.vaccine-requests.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.vaccine-requests.*')]) :title="sidebarCollapsed ? 'Vaccine Requests' : null">
+                    <x-icon name="clipboard-list" class="h-[18px] w-[18px] shrink-0" />
+                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Vaccine Requests</span>
+                </a>
+            @endcan
+            @can('manage master data')
+                <a href="{{ route('role.immunization-monitoring.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.immunization-monitoring.*')]) :title="sidebarCollapsed ? 'Immunization Monitoring' : null">
+                    <x-icon name="calendar-check" class="h-[18px] w-[18px] shrink-0" />
+                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Immunization Monitoring</span>
+                </a>
+            @endcan
+        </nav>
+
+        <p class="sidebar-label mt-8" :class="{ 'lg:hidden': sidebarCollapsed }">Administration</p>
+        <nav class="space-y-1" aria-label="Administration">
             @can('viewAny', \App\Models\Role::class)
                 <a href="{{ route('role.roles.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.roles.*')]) :title="sidebarCollapsed ? 'Roles' : null">
                     <x-icon name="shield" class="h-[18px] w-[18px] shrink-0" />
@@ -85,6 +169,7 @@
                 <span :class="{ 'lg:hidden': sidebarCollapsed }">My profile</span>
             </a>
         </nav>
+        @endif
     </div>
 
     <div class="border-t border-slate-800 p-3">

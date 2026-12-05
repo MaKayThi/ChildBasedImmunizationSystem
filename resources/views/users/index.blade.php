@@ -10,9 +10,6 @@
             <h2 id="users-heading" class="text-lg font-semibold tracking-tight text-slate-900">All users</h2>
             <p class="mt-1 text-sm text-slate-500">{{ number_format($users->total()) }} {{ \Illuminate\Support\Str::plural('account', $users->total()) }} in your workspace</p>
         </div>
-        @can('create', \App\Models\User::class)
-            <a href="{{ route('role.users.create') }}" class="btn-primary"><x-icon name="plus" class="h-4 w-4" /> Add user</a>
-        @endcan
     </div>
 
     <form method="GET" action="{{ route('role.users.index') }}" data-live-search data-results="#users-results" data-default-sort="created_at" data-default-direction="desc" class="surface-card mb-4 grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-[minmax(15rem,1fr)_13rem_13rem_auto_auto]">

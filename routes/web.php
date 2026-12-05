@@ -2,19 +2,31 @@
 
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TwoFactorController;
+use App\Http\Controllers\Web\AddressController;
+use App\Http\Controllers\Web\AddressLocationController;
+use App\Http\Controllers\Web\ChildManagementController;
 use App\Http\Controllers\Web\DashboardController;
-use App\Http\Controllers\Web\MessageController;
+use App\Http\Controllers\Web\HealthWorkerAssignmentController;
+use App\Http\Controllers\Web\ImmunizationMonitoringController;
 use App\Http\Controllers\Web\MasterDataCategoryController;
 use App\Http\Controllers\Web\MasterDataItemController;
+use App\Http\Controllers\Web\MessageController;
+use App\Http\Controllers\Web\MyImmunizationScheduleController;
+use App\Http\Controllers\Web\MyVaccinationSessionController;
+use App\Http\Controllers\Web\MyVaccineRequestController;
+use App\Http\Controllers\Web\MyVillagesController;
+use App\Http\Controllers\Web\ParentPortalController;
 use App\Http\Controllers\Web\PaymentController;
 use App\Http\Controllers\Web\PermissionController;
 use App\Http\Controllers\Web\RoleController;
 use App\Http\Controllers\Web\UserController;
+use App\Http\Controllers\Web\VaccinationRecordController;
+use App\Http\Controllers\Web\VaccineManagementController;
+use App\Http\Controllers\Web\VaccineRequestController;
+use App\Http\Controllers\Web\VillageController;
 use App\Support\AdminDashboardAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Web\AddressController;
-use App\Http\Controllers\Web\AddressLocationController;
 
 Route::view('/', 'home')->name('home');
 
@@ -46,6 +58,121 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
         Route::get('/dashboard', DashboardController::class)
             ->middleware('verified')
             ->name('dashboard');
+
+        Route::prefix('vaccines')
+            ->name('vaccines.')
+            ->middleware('can:manage master data')
+            ->controller(VaccineManagementController::class)
+            ->group(function () {
+                Route::get('/', '__invoke')->name('index');
+                Route::get('/create', 'create')->name('create');
+                Route::post('/', 'store')->name('store');
+            });
+
+        Route::prefix('vaccine-requests')
+            ->name('vaccine-requests.')
+            ->middleware('can:manage master data')
+            ->controller(VaccineRequestController::class)
+            ->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('/export', 'export')->name('export');
+                Route::get('/{vaccineRequest}', 'show')->whereNumber('vaccineRequest')->name('show');
+            });
+
+        Route::prefix('my-vaccine-requests')
+            ->name('my-vaccine-requests.')
+            ->controller(MyVaccineRequestController::class)
+            ->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('/create', 'create')->name('create');
+                Route::post('/', 'store')->name('store');
+                Route::get('/export', 'export')->name('export');
+                Route::get('/{vaccineRequest}', 'show')->whereNumber('vaccineRequest')->name('show');
+            });
+
+        Route::prefix('my-vaccination-sessions')
+            ->name('my-vaccination-sessions.')
+            ->controller(MyVaccinationSessionController::class)
+            ->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('/create', 'create')->name('create');
+                Route::post('/', 'store')->name('store');
+                Route::get('/export', 'export')->name('export');
+                Route::get('/eligible-children', 'eligibleChildren')->name('eligible-children');
+                Route::get('/{session}/edit', 'edit')->whereNumber('session')->name('edit');
+                Route::put('/{session}', 'update')->whereNumber('session')->name('update');
+                Route::get('/{session}', 'show')->whereNumber('session')->name('show');
+            });
+
+        Route::get('/immunization-monitoring', ImmunizationMonitoringController::class)
+            ->middleware('can:manage master data')
+            ->name('immunization-monitoring.index');
+
+        Route::prefix('my-immunization-monitoring')
+            ->name('my-immunization-monitoring.')
+            ->controller(MyImmunizationScheduleController::class)
+            ->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('/export', 'export')->name('export');
+                Route::get('/schedules/{schedule}/edit', 'edit')->whereNumber('schedule')->name('edit');
+                Route::put('/schedules/{schedule}', 'update')->whereNumber('schedule')->name('update');
+            });
+
+        Route::prefix('villages')
+            ->name('villages.')
+            ->middleware('can:manage master data')
+            ->controller(VillageController::class)
+            ->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('/create', 'create')->name('create');
+                Route::post('/', 'store')->name('store');
+                Route::get('/export', 'export')->name('export');
+                Route::get('/{ward}', 'show')->whereNumber('ward')->name('show');
+            });
+
+        Route::prefix('health-workers')
+            ->name('health-workers.')
+            ->middleware('can:manage master data')
+            ->controller(HealthWorkerAssignmentController::class)
+            ->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('/create', 'create')->name('create');
+                Route::post('/assignments', 'store')->name('assignments.store');
+                Route::get('/export', 'export')->name('export');
+                Route::get('/{user}', 'show')->whereNumber('user')->name('show');
+            });
+
+        Route::prefix('my-villages')
+            ->name('my-villages.')
+            ->controller(MyVillagesController::class)
+            ->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('/export', 'export')->name('export');
+                Route::get('/{ward}', 'show')->whereNumber('ward')->name('show');
+            });
+
+        Route::prefix('vaccination-records')
+            ->name('vaccination-records.')
+            ->controller(VaccinationRecordController::class)
+            ->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('/create', 'create')->name('create');
+                Route::post('/', 'store')->name('store');
+                Route::get('/export', 'export')->name('export');
+            });
+
+        Route::prefix('children')
+            ->name('children.')
+            ->controller(ChildManagementController::class)
+            ->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('/create', 'createWorker')->name('create');
+                Route::post('/', 'storeWorker')->name('store');
+                Route::get('/records/{child}', 'showChild')->whereNumber('child')->name('records.show');
+                Route::get('/registrations/{childRegistration}', 'show')->whereNumber('childRegistration')->name('registrations.show');
+                Route::post('/registrations/{childRegistration}/verify', 'verify')->whereNumber('childRegistration')->name('registrations.verify');
+                Route::post('/registrations/{childRegistration}/request-correction', 'requestCorrection')->whereNumber('childRegistration')->name('registrations.correction');
+            });
 
         Route::get('/profile', [ProfileController::class, 'edit'])->name('profile');
         Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
@@ -99,6 +226,30 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
             });
     });
 
+Route::middleware('auth')
+    ->prefix('my-child-registrations')
+    ->name('child-registrations.')
+    ->controller(ChildManagementController::class)
+    ->group(function () {
+        Route::get('/', 'parentIndex')->name('index');
+        Route::get('/create', 'createParent')->name('create');
+        Route::post('/', 'storeParent')->name('store');
+        Route::get('/{childRegistration}/edit', 'editParent')->whereNumber('childRegistration')->name('edit');
+        Route::put('/{childRegistration}', 'updateParent')->whereNumber('childRegistration')->name('update');
+    });
+
+Route::middleware('auth')
+    ->prefix('parent-portal')
+    ->name('parent.')
+    ->controller(ParentPortalController::class)
+    ->group(function () {
+        Route::get('/', 'dashboard')->name('dashboard');
+        Route::get('/my-children', 'children')->name('children.index');
+        Route::get('/my-children/{child}', 'showChild')->whereNumber('child')->name('children.show');
+        Route::get('/vaccination-schedule', 'schedules')->name('schedules.index');
+        Route::get('/history', 'history')->name('history.index');
+        Route::get('/notifications', 'notifications')->name('notifications.index');
+    });
 
 // Dynamic Master Data CRUD.
 // Permission is assigned to roles through the existing RBAC system.

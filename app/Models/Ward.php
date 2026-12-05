@@ -11,4 +11,6 @@ class Ward extends BaseModel
 
     public function township(): BelongsTo { return $this->belongsTo(Township::class); }
     public function streets(): HasMany { return $this->hasMany(Street::class); }
+    public function userAddresses(): HasMany{ return $this->hasMany(UserAddress::class, 'ward_id');}
+    public function healthWorkerAssignments(): HasMany { return $this->hasMany(HealthWorkerAssignment::class); }
 }

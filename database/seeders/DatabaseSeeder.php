@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
             $this->call(MessageSeeder::class);
             $this->call(MasterDataCategorySeeder::class);
             $this->call(MasterDataItemSeeder::class);
+            $this->call(VaccineSeeder::class);
             $this->call(MyanmarAdministrativeDivisionSeeder::class);
         }
     }

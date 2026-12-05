@@ -6,6 +6,7 @@ namespace App\Models;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Passport\HasApiTokens;
@@ -30,6 +31,12 @@ class User extends Authenticatable implements MustVerifyEmail
         'name',
         'email',
         'password',
+        'sex_value_id',
+        'date_of_birth',
+        'phone',
+        'is_active',
+        'is_verified',
+        'verified_at',
     ];
 
     /**
@@ -56,6 +63,10 @@ class User extends Authenticatable implements MustVerifyEmail
             'password' => 'hashed',
             'two_factor_enabled' => 'boolean',
             'two_factor_recovery_codes' => 'array',
+            'date_of_birth' => 'date',
+            'is_active' => 'boolean',
+            'is_verified' => 'boolean',
+            'verified_at' => 'datetime',
         ];
     }
 
@@ -117,6 +128,33 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function addresses()
     {
-        return $this->morphMany(\App\Models\Address::class, 'addressable');
+        return $this->morphMany(Address::class, 'addressable');
+    }
+
+    public function userAddresses(): HasMany
+    {
+        return $this->hasMany(UserAddress::class, 'user_id');
+    }
+
+    public function guardian()
+    {
+        return $this->hasOne(Guardian::class, 'user_id');
+    }
+
+    public function otpVerifications(): HasMany
+    {
+        return $this->hasMany(UserOtpVerification::class, 'user_id');
+    }
+
+    public function healthWorkerAssignments(): HasMany
+    {
+        return $this->hasMany(HealthWorkerAssignment::class, 'health_worker_id');
+    }
+
+    public function activeHealthWorkerAssignments(): HasMany
+    {
+        return $this->healthWorkerAssignments()
+            ->where('is_active', true)
+            ->whereNull('ended_at');
     }
 }

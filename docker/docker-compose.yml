@@ -20,6 +20,7 @@ services:
       - ../bootstrap/providers.php:/var/www/html/backend/bootstrap/providers.php
       - ../artisan:/var/www/html/backend/artisan:ro
       - ../.env:/var/www/html/backend/.env:ro
+      - ../public/build:/var/www/html/backend/public/build
     env_file:
       - ../.env
     environment:
@@ -46,6 +47,9 @@ services:
       context: ..
       dockerfile: docker/Dockerfile
       target: web
+    volumes:
+      - ../public/images:/var/www/html/backend/public/images:ro
+      - ../public/build:/var/www/html/backend/public/build:ro
     ports:
       - "${APP_HTTP_PORT:?APP_HTTP_PORT must be set in project-root .env}:80"
     depends_on:

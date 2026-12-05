@@ -27,8 +27,8 @@ class UserManagementRequest extends FormRequest
 
         return [
             'first_name' => ['required', 'string', 'max:255'],
-            'middle_name' => ['nullable', 'string', 'max:255'],
-            'last_name' => ['required', 'string', 'max:255'],
+            'middle_name' => [$this->isMethod('post') ? 'nullable' : 'sometimes', 'string', 'max:255'],
+            'last_name' => [$this->isMethod('post') ? 'required' : 'sometimes', 'string', 'max:255'],
             'email' => [
                 'required',
                 'string',
