@@ -51,7 +51,7 @@ return new class extends Migration
                 $table->foreignId('schedule_id')->nullable()->constrained('vaccination_schedules', 'schedule_id')->nullOnDelete();
                 $table->foreignId('session_id')->nullable()->constrained('vaccination_sessions', 'session_id')->nullOnDelete();
                 $table->unsignedInteger('dose_number')->nullable();
-                $table->foreignId('batch_id')->constrained('vaccine_stock_batches', 'batch_id')->restrictOnDelete();
+                // $table->foreignId('batch_id')->constrained('vaccine_stock_batches', 'batch_id')->restrictOnDelete();
                 $table->timestamp('administered_at');
                 $table->foreignId('administered_by_user_id')->constrained('users')->restrictOnDelete();
                 $table->foreignId('verified_by_user_id')->nullable()->constrained('users')->nullOnDelete();

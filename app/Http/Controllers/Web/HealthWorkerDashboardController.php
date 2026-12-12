@@ -2,169 +2,28 @@
 
 namespace App\Http\Controllers\Web;
 
-use App\Models\Child;
+use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Models\VaccinationRecord;
-use App\Models\VaccinationSchedule;
-use App\Models\VaccinationSession;
-use App\Models\VaccineRequest;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\DB;
+use App\Services\HealthWorkerDashboardService;
 use Illuminate\View\View;
 
-class HealthWorkerDashboardController
+class HealthWorkerDashboardController extends Controller
 {
-    public function __invoke(User $user): View
+    private HealthWorkerDashboardService $dashboardService;
+
+    public function __construct(HealthWorkerDashboardService $service)
     {
-        $assignments = $user->activeHealthWorkerAssignments()
-            ->with('ward.township')
-            ->get();
-        $wardIds = $assignments->pluck('ward_id')->unique()->values();
-        $today = today()->toDateString();
-        $dueThrough = today()->addDays(30)->toDateString();
+        $this->dashboardService = $service;
 
-        $activeAddressScope = static fn (Builder $query): Builder => $query
-            ->whereIn('ward_id', $wardIds)
-            ->where('is_active', true)
-            ->whereNull('ended_at');
-        $assignedGuardianScope = static fn (Builder $query): Builder => $query
-            ->whereIn('ward_id', $wardIds)
-            ->orWhereHas('user.userAddresses', $activeAddressScope);
-        $assignedChildScope = static fn (Builder $query): Builder => $query
-            ->whereHas('guardian', $assignedGuardianScope);
-
-        $childrenQuery = Child::query()->whereHas('guardian', $assignedGuardianScope);
-        $totalChildren = (clone $childrenQuery)->count();
-        $vaccinatedChildren = (clone $childrenQuery)->whereHas('vaccinationRecords')->count();
-        $coveragePercent = $totalChildren > 0
-            ? (int) round($vaccinatedChildren / $totalChildren * 100)
-            : 0;
-
-        $pendingSchedules = VaccinationSchedule::query()
-            ->whereNull('completed_at')
-            ->whereNotNull('due_date')
-            ->whereHas('child', $assignedChildScope);
-        $dueCount = (clone $pendingSchedules)
-            ->whereDate('due_date', '>=', $today)
-            ->whereDate('due_date', '<=', $dueThrough)
-            ->count();
-        $overdueCount = (clone $pendingSchedules)
-            ->whereDate('due_date', '<', $today)
-            ->count();
-
-        $dueByWard = DB::table('vaccination_schedules')
-            ->joinSub($this->childLocations(), 'child_locations', fn ($join) => $join
-                ->on('vaccination_schedules.child_id', '=', 'child_locations.child_id'))
-            ->whereIn('child_locations.ward_id', $wardIds)
-            ->whereNull('vaccination_schedules.completed_at')
-            ->whereNotNull('vaccination_schedules.due_date')
-            ->groupBy('child_locations.ward_id')
-            ->select('child_locations.ward_id')
-            ->selectRaw(
-                'COUNT(DISTINCT CASE WHEN vaccination_schedules.due_date BETWEEN ? AND ? THEN vaccination_schedules.child_id END) AS due_children',
-                [$today, $dueThrough]
-            )
-            ->get()
-            ->keyBy('ward_id');
-
-        $villageStats = DB::table('wards')
-            ->leftJoin('townships', 'wards.township_id', '=', 'townships.id')
-            ->leftJoinSub($this->childLocations(), 'child_locations', fn ($join) => $join
-                ->on('wards.id', '=', 'child_locations.ward_id'))
-            ->leftJoin('vaccination_records', 'child_locations.child_id', '=', 'vaccination_records.child_id')
-            ->whereIn('wards.id', $wardIds)
-            ->groupBy('wards.id', 'wards.name', 'townships.name')
-            ->select('wards.id', 'wards.name', 'townships.name as township_name')
-            ->selectRaw('COUNT(DISTINCT child_locations.child_id) AS registered_children')
-            ->selectRaw('COUNT(DISTINCT vaccination_records.child_id) AS vaccinated_children')
-            ->orderBy('wards.name')
-            ->get()
-            ->map(function ($village) use ($dueByWard): object {
-                $village->registered_children = (int) $village->registered_children;
-                $village->vaccinated_children = (int) $village->vaccinated_children;
-                $village->due_children = (int) ($dueByWard->get($village->id)->due_children ?? 0);
-                $village->coverage_percent = $village->registered_children > 0
-                    ? (int) round($village->vaccinated_children / $village->registered_children * 100)
-                    : 0;
-
-                return $village;
-            });
-
-        $maxVillageDueChildren = max(1, (int) $villageStats->max('due_children'));
-        $villages = $villageStats->take(5)->map(function ($village) use ($maxVillageDueChildren) {
-            $village->due_bar_percent = $village->due_children > 0
-                ? (int) round($village->due_children / $maxVillageDueChildren * 100)
-                : 0;
-
-            return $village;
-        });
-
-        $childrenNeedingVaccination = (clone $pendingSchedules)
-            ->with(['child:child_id,full_name', 'vaccine:vaccine_id,vaccine_name'])
-            ->whereDate('due_date', '<=', $dueThrough)
-            ->orderBy('due_date')
-            ->limit(6)
-            ->get();
-
-        $upcomingSessions = VaccinationSession::query()
-            ->with('village:id,name')
-            ->withCount('children')
-            ->whereIn('village_id', $wardIds)
-            ->whereDate('session_date', '>=', $today)
-            ->orderBy('session_date')
-            ->orderBy('start_time')
-            ->limit(5)
-            ->get();
-
-        $recentRecords = VaccinationRecord::query()
-            ->with(['child:child_id,full_name', 'vaccine:vaccine_id,vaccine_name'])
-            ->where('administered_by_user_id', $user->getKey())
-            ->whereHas('child', $assignedChildScope)
-            ->orderByDesc('administered_at')
-            ->limit(5)
-            ->get();
-
-        $vaccineRequests = VaccineRequest::query()
-            ->with(['village:id,name', 'status:id,label'])
-            ->where('requested_by_user_id', $user->getKey())
-            ->whereIn('village_id', $wardIds)
-            ->orderByDesc('request_id')
-            ->limit(5)
-            ->get();
-
-        return view('health-workers.dashboard', [
-            'stats' => [
-                ['label' => 'Total Children', 'value' => $totalChildren, 'description' => 'Children in your assigned villages', 'icon' => 'users-round', 'tone' => 'sky'],
-                ['label' => 'Vaccinated Children', 'value' => $vaccinatedChildren, 'description' => 'Children with a recorded dose', 'icon' => 'check-circle', 'tone' => 'emerald'],
-                ['label' => 'Due for Vaccination', 'value' => $dueCount, 'description' => 'Doses due within the next 30 days', 'icon' => 'calendar-check', 'tone' => 'amber'],
-                ['label' => 'Overdue Cases', 'value' => $overdueCount, 'description' => 'Incomplete doses past their due date', 'icon' => 'triangle-alert', 'tone' => 'rose'],
-            ],
-            'assignments' => $assignments,
-            'villages' => $villages,
-            'assignedVillageCount' => $assignments->count(),
-            'coveragePercent' => $coveragePercent,
-            'vaccinatedChildren' => $vaccinatedChildren,
-            'totalChildren' => $totalChildren,
-            'childrenNeedingVaccination' => $childrenNeedingVaccination,
-            'upcomingSessions' => $upcomingSessions,
-            'recentRecords' => $recentRecords,
-            'vaccineRequests' => $vaccineRequests,
-        ]);
+        parent::__construct($service);
     }
 
-    private function childLocations(): \Illuminate\Database\Query\Builder
+    public function __invoke(User $user): View
     {
-        return DB::table('children')
-            ->join('guardians', 'children.guardian_id', '=', 'guardians.guardian_id')
-            ->leftJoin('user_addresses', function ($join): void {
-                $join->on('guardians.user_id', '=', 'user_addresses.user_id')
-                    ->where('user_addresses.is_active', true)
-                    ->whereNull('user_addresses.ended_at');
-            })
-            ->where(fn ($query) => $query
-                ->whereNotNull('guardians.ward_id')
-                ->orWhereNotNull('user_addresses.ward_id'))
-            ->select('children.child_id')
-            ->selectRaw('COALESCE(guardians.ward_id, user_addresses.ward_id) AS ward_id');
+        $dashboardData = $this->dashboardService->getDashboardData(
+            $user->getKey()
+        );
+
+        return view('health-workers.dashboard', $dashboardData);
     }
 }

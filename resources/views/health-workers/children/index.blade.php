@@ -192,7 +192,7 @@
                                     <td class="whitespace-nowrap px-4 py-3 text-sm font-semibold text-slate-800">{{ $child->full_name }}</td>
                                     <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-600">{{ $child->sexValue?->label ?? '—' }}</td>
                                     <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-600">{{ $child->date_of_birth?->format('d M Y') }}</td>
-                                    <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-600">{{ $child->date_of_birth?->diffInYears(today()) }} yr</td>
+                                    <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-600">{{ $child->age_label ?? '—' }}</td>
                                     <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-600">{{ $activeAddress?->ward?->name ?? $child->guardian?->ward?->name ?? '—' }}</td>
                                     <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-600">{{ $child->guardian?->full_name ?: $child->guardian?->user?->name ?: $child->guardian?->user?->email ?: '—' }}</td>
                                     <td class="whitespace-nowrap px-4 py-3">

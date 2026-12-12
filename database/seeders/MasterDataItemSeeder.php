@@ -18,11 +18,22 @@ class MasterDataItemSeeder extends Seeder
                 ['key' => 'pending', 'value' => 'Pending', 'label' => 'Pending'],
                 ['key' => 'planned', 'value' => 'Planned', 'label' => 'Planned'],
                 ['key' => 'approved', 'value' => 'Approved', 'label' => 'Approved'],
+                ['key' => 'partially_approved', 'value' => 'Partially Approved', 'label' => 'Partially Approved'],
                 ['key' => 'shipped', 'value' => 'Shipped', 'label' => 'Shipped'],
                 ['key' => 'received', 'value' => 'Received', 'label' => 'Received'],
                 ['key' => 'completed', 'value' => 'Completed', 'label' => 'Completed'],
                 ['key' => 'rejected', 'value' => 'Rejected', 'label' => 'Rejected'],
+                ['key' => 'draft', 'value' => 'Draft', 'label' => 'Draft'],
+                ['key' => 'published', 'value' => 'Published', 'label' => 'Published'],
                 ['key' => 'archived', 'value' => 'Archived', 'label' => 'Archived'],
+            ],
+            
+            'health-education-category' => [
+                ['key' => 'immunization-awareness', 'value' => 'Immunization Awareness', 'label' => 'Immunization Awareness'],
+                ['key' => 'vaccine-information', 'value' => 'Vaccine Information', 'label' => 'Vaccine Information'],
+                ['key' => 'child-health', 'value' => 'Child Health', 'label' => 'Child Health'],
+                ['key' => 'nutrition', 'value' => 'Child Nutrition', 'label' => 'Child Nutrition'],
+                ['key' => 'disease-prevention', 'value' => 'Disease Prevention', 'label' => 'Disease Prevention'],
             ],
 
             'order-status' => [
@@ -61,6 +72,12 @@ class MasterDataItemSeeder extends Seeder
                 ['key' => 'delivered', 'value' => 'Delivered', 'label' => 'Delivered'],
                 ['key' => 'failed', 'value' => 'Delivery Failed', 'label' => 'Delivery Failed'],
                 ['key' => 'returned', 'value' => 'Returned', 'label' => 'Returned'],
+            ],
+
+            'stock-transaction-type' => [
+                ['key' => 'receipt', 'value' => 'Stock Receipt', 'label' => 'Receipt'],
+                ['key' => 'dispatch', 'value' => 'Stock Dispatch', 'label' => 'Dispatch'],
+                ['key' => 'adjustment', 'value' => 'Stock Adjustment', 'label' => 'Adjustment'],
             ],
 
             'priority' => [

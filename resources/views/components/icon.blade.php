@@ -19,6 +19,12 @@
             <circle cx="12" cy="12" r="10"/>
             <path d="M12 16v-4M12 8h.01"/>
             @break
+        {{-- Book Open --}}
+        @case('book-open')
+            <path d="M12 7v14"/>
+            <path d="M3 18V5a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4 4 4 0 0 1 4-4h3a2 2 0 0 1 2 2v13"/>
+            <path d="M3 18a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4 4 4 0 0 1 4-4h3a2 2 0 0 1 2 2"/>
+            @break    
 
         @case('rotate-cw')
             <path d="M20 7v5h-5"/>

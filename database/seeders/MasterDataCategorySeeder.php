@@ -41,6 +41,12 @@ class MasterDataCategorySeeder extends Seeder
                 'sort_order' => 5,
             ],
             [
+                'key' => 'stock-transaction-type',
+                'name' => 'Stock Transaction Type',
+                'description' => 'Types of vaccine stock movements.',
+                'sort_order' => 9,
+            ],
+            [
                 'key' => 'priority',
                 'name' => 'Priority',
                 'description' => 'Common task and request priorities.',
@@ -58,6 +64,12 @@ class MasterDataCategorySeeder extends Seeder
                 'description' => 'Common boolean selection options.',
                 'sort_order' => 8,
             ],
+            [
+                'key' => 'health-education-category',
+                'name' => 'Health Education Category',
+                'description' => 'Categories for health education articles.',
+                'sort_order' => 10,
+],
         ];
 
         foreach ($categories as $category) {

@@ -350,104 +350,71 @@
         </div>
 
         {{-- Education Cards --}}
-        <div class="mt-8 grid gap-5 md:grid-cols-3">
+<div class="mt-8 grid gap-5 md:grid-cols-3">
 
-            {{-- Vaccination --}}
-            <article class="overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-md">
+    @forelse ($articles as $article)
 
+        <article class="overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-md">
+
+            {{-- Article Image --}}
+            @if ($article->media->isNotEmpty())
                 <img
-                    src="{{ asset('images/cbims/education-vaccination.svg') }}"
-                    alt="Baby receiving a vaccination"
+                    src="{{ route('health-education.image', $article->getKey()) }}"
+                    alt="{{ $article->title }}"
                     class="h-40 w-full object-cover lg:h-48"
                 >
-
-                <div class="p-5">
-                    <span class="rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700">
-                        Vaccination
-                    </span>
-
-                    <h3 class="mt-4 text-base font-bold text-[#173d68]">
-                        Why Vaccination Matters
-                    </h3>
-
-                    <p class="mt-2 text-sm leading-6 text-slate-500">
-                        Vaccines help protect your child from serious diseases.
-                    </p>
-
-                    <a href="#vaccines" class="mt-4 inline-flex items-center gap-1 text-sm font-bold text-sky-700">
-                        Read More
-                        <x-icon name="arrow-right" class="h-3.5 w-3.5" />
-                    </a>
+            @else
+                <div class="flex h-40 items-center justify-center bg-sky-50 text-sky-600 lg:h-48">
+                    <x-icon name="book-open" class="h-12 w-12" />
                 </div>
-            </article>
+            @endif
 
-            {{-- Healthy Living --}}
-            <article class="overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-md">
+            <div class="p-5">
 
-                <img
-                    src="{{ asset('images/cbims/education-healthy-living.svg') }}"
-                    alt="Fresh fruits and healthy food"
-                    class="h-40 w-full object-cover lg:h-48"
+                {{-- Category --}}
+                <span class="rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700">
+                    {{ $article->category?->label ?? 'Health Education' }}
+                </span>
+
+                {{-- Title --}}
+                <h3 class="mt-4 text-base font-bold text-[#173d68]">
+                    {{ $article->title }}
+                </h3>
+
+                {{-- Article Preview --}}
+                <p class="mt-2 text-sm leading-6 text-slate-500">
+                    {{ \Illuminate\Support\Str::limit(strip_tags($article->body ?? ''), 120) }}
+                </p>
+
+                {{-- Read More --}}
+                <a
+                    href="{{ route('health-education.show', $article->getKey()) }}"
+                    class="mt-4 inline-flex items-center gap-1 text-sm font-bold text-sky-700"
                 >
+                    Read More
+                    <x-icon name="arrow-right" class="h-3.5 w-3.5" />
+                </a>
 
-                <div class="p-5">
-                    <span class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-                        Healthy Living
-                    </span>
+            </div>
+        </article>
 
-                    <h3 class="mt-4 text-base font-bold text-[#173d68]">
-                        Keeping Your Child Healthy
-                    </h3>
+    @empty
 
-                    <p class="mt-2 text-sm leading-6 text-slate-500">
-                        Simple tips for a stronger and healthier child.
-                    </p>
+        <div class="col-span-full rounded-xl border border-sky-100 bg-sky-50 p-8 text-center">
+            <x-icon name="book-open" class="mx-auto h-10 w-10 text-sky-500" />
 
-                    <a href="#health-education" class="mt-4 inline-flex items-center gap-1 text-sm font-bold text-sky-700">
-                        Read More
-                        <x-icon name="arrow-right" class="h-3.5 w-3.5" />
-                    </a>
-                </div>
-            </article>
+            <p class="mt-3 font-semibold text-[#173d68]">
+                No health education articles available yet.
+            </p>
 
-            {{-- Vaccine Safety --}}
-            <article class="overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-md">
-
-                <img
-                    src="{{ asset('images/cbims/education-vaccine-safety.svg') }}"
-                    alt="Vaccine syringe and teddy bear"
-                    class="h-40 w-full object-cover lg:h-48"
-                >
-
-                <div class="p-5">
-                    <span class="rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700">
-                        Vaccine Safety
-                    </span>
-
-                    <h3 class="mt-4 text-base font-bold text-[#173d68]">
-                        Understanding Vaccine Side Effects
-                    </h3>
-
-                    <p class="mt-2 text-sm leading-6 text-slate-500">
-                        Learn about common side effects and when to seek help.
-                    </p>
-
-                    <a href="#vaccines" class="mt-4 inline-flex items-center gap-1 text-sm font-bold text-sky-700">
-                        Read More
-                        <x-icon name="arrow-right" class="h-3.5 w-3.5" />
-                    </a>
-                </div>
-            </article>
-
+            <p class="mt-1 text-sm text-slate-500">
+                Please check back later for helpful health information.
+            </p>
         </div>
 
-        {{-- View All Articles --}}
-        <div class="mt-7 text-center">
-            <a href="#health-education" class="inline-flex items-center gap-2 rounded-full bg-[#0878bd] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#075f99]">
-                View All Articles
-                <x-icon name="arrow-right" class="h-3.5 w-3.5" />
-            </a>
-        </div>
+    @endforelse
+
+</div>
 
     </div>
 </section>

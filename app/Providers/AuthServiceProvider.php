@@ -10,6 +10,25 @@ use App\Models\Organization;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\HealthWorkerAssignment;
+use App\Models\Ward;
+use App\Models\VaccineStockBatch;
+use App\Models\VaccineRequest;
+use App\Models\VaccinationRecord;
+use App\Models\HealthEducationArticle;
+use App\Models\Child;
+use App\Models\ChildRegistration;
+use App\Policies\HealthWorkerAssignmentPolicy;
+use App\Policies\WardPolicy;
+use App\Policies\VaccineStockBatchPolicy;
+use App\Policies\VaccineRequestPolicy;
+use App\Policies\ImmunizationMonitoringPolicy;
+use App\Policies\HealthEducationPolicy;
+
+use App\Policies\MyVillagePolicy;
+use App\Policies\ChildManagementPolicy;
+use App\Policies\VaccinationRecordPolicy;
+
 use App\Policies\ClientProfilePolicy;
 use App\Policies\CommonTablePolicy;
 use App\Policies\MasterDataCategoryPolicy;
@@ -33,11 +52,23 @@ class AuthServiceProvider extends ServiceProvider
         CommonTable::class => CommonTablePolicy::class,
         MasterDataCategory::class => MasterDataCategoryPolicy::class,
         MasterDataItem::class => MasterDataItemPolicy::class,
+        HealthWorkerAssignment::class => HealthWorkerAssignmentPolicy::class,
+        Ward::class => WardPolicy::class,
+        VaccineStockBatch::class => VaccineStockBatchPolicy::class,
+        VaccineRequest::class => VaccineRequestPolicy::class,
+        VaccinationRecord::class => ImmunizationMonitoringPolicy::class,
+        HealthEducationArticle::class => HealthEducationPolicy::class,
+        Child::class => ChildManagementPolicy::class,
+        ChildRegistration::class => ChildManagementPolicy::class,
+        VaccinationRecord::class => VaccinationRecordPolicy::class,
     ];
 
     public function boot(): void
     {
         $this->registerPolicies();
+        
+        Gate::define('view-assigned-villages', [MyVillagePolicy::class, 'viewAny']);
+        Gate::define('view-assigned-village', [MyVillagePolicy::class, 'view']);
 
         /*
          * Scope permission checks inside role-prefixed dashboards to the

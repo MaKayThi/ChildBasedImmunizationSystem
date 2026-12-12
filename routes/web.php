@@ -8,6 +8,8 @@ use App\Http\Controllers\Web\ChildManagementController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\HealthWorkerAssignmentController;
 use App\Http\Controllers\Web\ImmunizationMonitoringController;
+use App\Services\HealthEducationService;
+use App\Http\Controllers\Web\HealthEducationController;
 use App\Http\Controllers\Web\MasterDataCategoryController;
 use App\Http\Controllers\Web\MasterDataItemController;
 use App\Http\Controllers\Web\MessageController;
@@ -27,9 +29,48 @@ use App\Http\Controllers\Web\VillageController;
 use App\Support\AdminDashboardAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
-Route::view('/', 'home')->name('home');
+Route::get('/', function (HealthEducationService $healthEducationService) {
+    return view('home', [
+        'articles' => $healthEducationService->publishedArticles(),
+    ]);
+})->name('home');
 
+Route::get('/health-education/{article}/image', function (
+    string $article,
+    HealthEducationService $healthEducationService
+) {
+    $article = $healthEducationService->findPublishedArticle((int) $article);
+
+    $media = $article->media->first();
+
+    if (! $media || ! Storage::disk('private')->exists($media->url)) {
+        abort(404);
+    }
+
+    $stream = Storage::disk('private')->readStream($media->url);
+
+    abort_unless(is_resource($stream), 404);
+
+    return response()->streamDownload(
+        static function () use ($stream): void {
+            fpassthru($stream);
+            fclose($stream);
+        },
+        $media->original_filename,
+        ['Cache-Control' => 'private, max-age=3600']
+    );
+})->whereNumber('article')->name('health-education.image');
+
+Route::get('/health-education/{article}', function (
+    string $article,
+    HealthEducationService $healthEducationService
+) {
+    return view('health-education.public-show', [
+        'article' => $healthEducationService->findPublishedArticle((int) $article),
+    ]);
+})->whereNumber('article')->name('health-education.show');
 Route::get('/dashboard', DashboardController::class)
     ->middleware(['auth', 'verified', 'can:access-admin-dashboard'])
     ->name('dashboard');
@@ -66,18 +107,85 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
             ->group(function () {
                 Route::get('/', '__invoke')->name('index');
                 Route::get('/create', 'create')->name('create');
-                Route::post('/', 'store')->name('store');
+                Route::post('/', 'storeStockBatch')->name('store');
             });
 
+        
         Route::prefix('vaccine-requests')
             ->name('vaccine-requests.')
             ->middleware('can:manage master data')
             ->controller(VaccineRequestController::class)
             ->group(function () {
-                Route::get('/', 'index')->name('index');
+                Route::get('/', 'requestsIndex')->name('index');
                 Route::get('/export', 'export')->name('export');
-                Route::get('/{vaccineRequest}', 'show')->whereNumber('vaccineRequest')->name('show');
+
+                Route::post('/{vaccineRequest}/approve', 'approve')
+                    ->whereNumber('vaccineRequest')
+                    ->name('approve');
+
+                Route::post('/{vaccineRequest}/reject', 'reject')
+                    ->whereNumber('vaccineRequest')
+                    ->name('reject');
+
+                Route::post('/{vaccineRequest}/dispatch', 'dispatch')
+                    ->whereNumber('vaccineRequest')
+                    ->name('dispatch');
+
+                Route::get('/{vaccineRequest}', 'showRequest')
+                    ->whereNumber('vaccineRequest')
+                    ->name('show');
             });
+
+                Route::prefix('health-education')
+            ->name('health-education.')
+            ->middleware('can:manage master data')
+            ->controller(HealthEducationController::class)
+            ->group(function () {
+                Route::get('/', 'articlesIndex')->name('index');
+                Route::get('/create', 'createArticle')->name('create');
+                Route::post('/', 'storeArticle')->name('store');
+
+                Route::get('/{article}/edit', 'editArticle')
+                    ->whereNumber('article')
+                    ->name('edit');
+
+                Route::put('/{article}', 'updateArticle')
+                    ->whereNumber('article')
+                    ->name('update');
+
+                Route::get('/{article}', 'showArticle')
+                    ->whereNumber('article')
+                    ->name('show');
+
+                Route::post('/{article}/publish', 'publishArticle')
+                    ->whereNumber('article')
+                    ->name('publish');
+
+                Route::post('/{article}/unpublish', 'unpublishArticle')
+                    ->whereNumber('article')
+                    ->name('unpublish');
+
+                Route::post('/{article}/archive', 'archiveArticle')
+                    ->whereNumber('article')
+                    ->name('archive');
+
+                Route::get('/{article}/image', 'articleImage')
+                    ->whereNumber('article')
+                    ->name('image');
+            });    
+
+
+
+        Route::prefix('my-villages')
+                ->name('my-villages.')
+                ->controller(MyVillagesController::class)
+                ->group(function () {
+                Route::get('/', 'myVillagesIndex')->name('index');
+                Route::get('/export', 'myVillagesExport')->name('export');
+                Route::get('/{ward}', 'myVillageShow')
+                    ->whereNumber('ward')
+                    ->name('show');
+    }); 
 
         Route::prefix('my-vaccine-requests')
             ->name('my-vaccine-requests.')
@@ -118,58 +226,54 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                 Route::put('/schedules/{schedule}', 'update')->whereNumber('schedule')->name('update');
             });
 
-        Route::prefix('villages')
-            ->name('villages.')
-            ->middleware('can:manage master data')
-            ->controller(VillageController::class)
-            ->group(function () {
-                Route::get('/', 'index')->name('index');
-                Route::get('/create', 'create')->name('create');
-                Route::post('/', 'store')->name('store');
-                Route::get('/export', 'export')->name('export');
-                Route::get('/{ward}', 'show')->whereNumber('ward')->name('show');
-            });
+            Route::prefix('health-workers')
+                ->name('health-workers.')
+                ->middleware('can:manage master data')
+                ->controller(HealthWorkerAssignmentController::class)
+                ->group(function () {
+                    Route::get('/', 'healthWorkersIndex')->name('index');
+                    Route::get('/create', 'create')->name('create');
+                    Route::post('/assignments', 'storeAssignment')->name('assignments.store');
+                    Route::get('/export', 'export')->name('export');
+                    Route::get('/{user}', 'showHealthWorker')->whereNumber('user')->name('show');
+                    });
+                    
+            Route::prefix('villages')
+                ->name('villages.')
+                ->middleware('can:manage master data')
+                ->controller(VillageController::class)
+                ->group(function () {
+                    Route::get('/', 'villagesIndex')->name('index');
+                    Route::get('/create', 'create')->name('create');
+                    Route::post('/', 'storeVillage')->name('store');
+                    Route::get('/export', 'export')->name('export');
+                    Route::get('/{ward}', 'showVillage')->whereNumber('ward')->name('show');
+                });
 
-        Route::prefix('health-workers')
-            ->name('health-workers.')
-            ->middleware('can:manage master data')
-            ->controller(HealthWorkerAssignmentController::class)
-            ->group(function () {
-                Route::get('/', 'index')->name('index');
-                Route::get('/create', 'create')->name('create');
-                Route::post('/assignments', 'store')->name('assignments.store');
-                Route::get('/export', 'export')->name('export');
-                Route::get('/{user}', 'show')->whereNumber('user')->name('show');
-            });
+        
+Route::prefix('vaccination-records')
+    ->name('vaccination-records.')
+    ->controller(VaccinationRecordController::class)
+    ->group(function () {
+        Route::get('/', 'vaccinationRecordsIndex')->name('index');
 
-        Route::prefix('my-villages')
-            ->name('my-villages.')
-            ->controller(MyVillagesController::class)
-            ->group(function () {
-                Route::get('/', 'index')->name('index');
-                Route::get('/export', 'export')->name('export');
-                Route::get('/{ward}', 'show')->whereNumber('ward')->name('show');
-            });
+        Route::get('/create', 'createVaccinationRecord')->name('create');
 
-        Route::prefix('vaccination-records')
-            ->name('vaccination-records.')
-            ->controller(VaccinationRecordController::class)
-            ->group(function () {
-                Route::get('/', 'index')->name('index');
-                Route::get('/create', 'create')->name('create');
-                Route::post('/', 'store')->name('store');
-                Route::get('/export', 'export')->name('export');
-            });
+        Route::post('/', 'storeVaccinationRecord')->name('store');
+
+        Route::get('/export', 'exportVaccinationRecords')->name('export');
+    });
+
 
         Route::prefix('children')
             ->name('children.')
             ->controller(ChildManagementController::class)
             ->group(function () {
-                Route::get('/', 'index')->name('index');
+                Route::get('/', 'healthWorkerIndex')->name('index');
                 Route::get('/create', 'createWorker')->name('create');
                 Route::post('/', 'storeWorker')->name('store');
                 Route::get('/records/{child}', 'showChild')->whereNumber('child')->name('records.show');
-                Route::get('/registrations/{childRegistration}', 'show')->whereNumber('childRegistration')->name('registrations.show');
+                Route::get('/registrations/{childRegistration}', 'showRegistration')->whereNumber('childRegistration')->name('registrations.show');
                 Route::post('/registrations/{childRegistration}/verify', 'verify')->whereNumber('childRegistration')->name('registrations.verify');
                 Route::post('/registrations/{childRegistration}/request-correction', 'requestCorrection')->whereNumber('childRegistration')->name('registrations.correction');
             });

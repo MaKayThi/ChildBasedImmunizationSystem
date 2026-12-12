@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Immunization Monitoring')
@@ -82,7 +83,7 @@
                                 <span class="shrink-0 text-xs text-slate-500">{{ number_format($vaccine->children_covered) }} / {{ number_format($stats['registered_children']) }} children <span class="ml-1 font-semibold text-slate-800">{{ $vaccine->coverage_percent }}%</span></span>
                             </div>
                             <div class="h-2.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="{{ $vaccine->vaccine_name }} coverage" aria-valuenow="{{ $vaccine->coverage_percent }}" aria-valuemin="0" aria-valuemax="100">
-                                <div class="h-full rounded-full bg-sky-600 transition-all" style="width: {{ min(100, $vaccine->coverage_percent) }}%"></div>
+                                <div class="h-full rounded-full bg-sky-600 transition-all" @style(['width' => min(100, $vaccine->coverage_percent) . '%'])></div>
                             </div>
                         </div>
                     @endforeach
@@ -115,7 +116,7 @@
                                 <span class="shrink-0 text-xs text-slate-500">{{ number_format($village->vaccinated_children) }} / {{ number_format($village->registered_children) }} children <span class="ml-1 font-semibold text-slate-800">{{ $village->coverage_percent }}%</span></span>
                             </div>
                             <div class="h-2.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="{{ $village->name }} vaccination coverage" aria-valuenow="{{ $village->coverage_percent }}" aria-valuemin="0" aria-valuemax="100">
-                                <div class="h-full rounded-full bg-emerald-500 transition-all" style="width: {{ min(100, $village->coverage_percent) }}%"></div>
+                                <div class="h-full rounded-full bg-emerald-500 transition-all" @style(['width' => min(100, $village->coverage_percent) . '%'])></div>
                             </div>
                         </div>
                     @endforeach
@@ -183,35 +184,79 @@
         <section id="follow-up-monitoring" class="surface-card scroll-mt-24 overflow-hidden" aria-labelledby="follow-up-heading">
             <div class="border-b border-slate-100 px-5 py-4 sm:px-6">
                 <p class="text-xs font-semibold uppercase tracking-wide text-sky-700">Follow-up Monitoring</p>
-                <h3 id="follow-up-heading" class="mt-1 text-base font-semibold text-slate-900">Follow-up Schedule</h3>
-                <p class="mt-1 text-xs text-slate-500">{{ number_format($stats['follow_ups_due']) }} due or overdue · {{ number_format($stats['follow_ups']) }} follow-ups recorded</p>
+                <h3 id="follow-up-heading" class="mt-1 text-base font-semibold text-slate-900">Follow-up Overview</h3>
+                <p class="mt-1 text-xs text-slate-500">
+                    {{ number_format($stats['follow_ups_due']) }} due or overdue ·
+                    {{ number_format($stats['follow_ups']) }} follow-ups recorded
+                </p>
             </div>
-            @if ($followUps->isNotEmpty())
-                <div class="divide-y divide-slate-100">
-                    @foreach ($followUps as $followUp)
-                        @php
-                            $isOverdue = \Illuminate\Support\Carbon::parse($followUp->next_follow_up_date)->lt(today());
-                            $workerName = trim(implode(' ', array_filter([$followUp->first_name, $followUp->middle_name, $followUp->last_name])));
-                        @endphp
-                        <div class="flex items-center justify-between gap-3 px-5 py-3.5 sm:px-6">
-                            <div class="min-w-0">
-                                <p class="truncate text-sm font-medium text-slate-800">{{ $followUp->child_name }}</p>
-                                <p class="mt-0.5 truncate text-xs text-slate-500">Follow-up by {{ $workerName ?: 'Unassigned' }}</p>
-                            </div>
-                            <div class="shrink-0 text-right">
-                                <p class="text-xs font-semibold {{ $isOverdue ? 'text-rose-700' : 'text-slate-700' }}">{{ $isOverdue ? 'Overdue' : 'Due' }} {{ \Illuminate\Support\Carbon::parse($followUp->next_follow_up_date)->format('d M Y') }}</p>
-                                <p class="mt-0.5 text-[11px] text-slate-400">Last visit {{ \Illuminate\Support\Carbon::parse($followUp->follow_up_date)->format('d M Y') }}</p>
-                            </div>
-                        </div>
-                    @endforeach
+
+            <div class="grid grid-cols-2 gap-3 p-5 sm:grid-cols-4 sm:px-6">
+                <div class="rounded-lg bg-rose-50 p-3">
+                    <p class="text-xs font-medium text-rose-700">Overdue</p>
+                    <p class="mt-1 text-2xl font-semibold text-rose-800">
+                        {{ number_format($followUpSummary->overdue ?? 0) }}
+                    </p>
                 </div>
-            @else
-                <div class="px-6 py-9 text-center">
-                    <x-icon name="heart" class="mx-auto h-6 w-6 text-slate-400" />
-                    <p class="mt-2 text-sm font-medium text-slate-700">No follow-ups scheduled</p>
-                    <p class="mt-1 text-xs text-slate-500">Upcoming and overdue follow-ups will appear here.</p>
+
+                <div class="rounded-lg bg-amber-50 p-3">
+                    <p class="text-xs font-medium text-amber-700">Due Today</p>
+                    <p class="mt-1 text-2xl font-semibold text-amber-800">
+                        {{ number_format($followUpSummary->due_today ?? 0) }}
+                    </p>
                 </div>
-            @endif
+
+                <div class="rounded-lg bg-sky-50 p-3">
+                    <p class="text-xs font-medium text-sky-700">Next 7 Days</p>
+                    <p class="mt-1 text-2xl font-semibold text-sky-800">
+                        {{ number_format($followUpSummary->due_next_7_days ?? 0) }}
+                    </p>
+                </div>
+
+                <div class="rounded-lg bg-slate-100 p-3">
+                    <p class="text-xs font-medium text-slate-600">Later</p>
+                    <p class="mt-1 text-2xl font-semibold text-slate-800">
+                        {{ number_format($followUpSummary->later ?? 0) }}
+                    </p>
+                </div>
+            </div>
+
+            <div class="border-t border-slate-100">
+                <div class="px-5 py-4 sm:px-6">
+                    <h4 class="text-sm font-semibold text-slate-900">Village Follow-up Workload</h4>
+                    <p class="mt-1 text-xs text-slate-500">Follow-up records due or overdue within the next 7 days.</p>
+                </div>
+
+                @if ($followUpVillageWorkload->isNotEmpty())
+                    <div class="divide-y divide-slate-100">
+                        @foreach ($followUpVillageWorkload as $workload)
+                            <div class="flex items-center justify-between gap-3 px-5 py-3 sm:px-6">
+                                <p class="min-w-0 truncate text-sm font-medium text-slate-800">
+                                    {{ $workload->name }}
+                                </p>
+
+                                <div class="flex shrink-0 items-center gap-3 text-xs">
+                                    <span class="font-semibold text-rose-700">
+                                        {{ number_format($workload->overdue) }} overdue
+                                    </span>
+                                    <span class="font-semibold text-amber-700">
+                                        {{ number_format($workload->due_today) }} today
+                                    </span>
+                                    <span class="font-semibold text-sky-700">
+                                        {{ number_format($workload->due_next_7_days) }} upcoming
+                                    </span>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @else
+                    <div class="px-6 py-8 text-center">
+                        <x-icon name="calendar-check" class="mx-auto h-6 w-6 text-slate-400" />
+                        <p class="mt-2 text-sm font-medium text-slate-700">No village follow-up workload</p>
+                        <p class="mt-1 text-xs text-slate-500">No follow-ups are due or overdue within the next 7 days.</p>
+                    </div>
+                @endif
+            </div>
         </section>
 
         <section id="health-worker-activities" class="surface-card scroll-mt-24 overflow-hidden" aria-labelledby="health-worker-activities-heading">

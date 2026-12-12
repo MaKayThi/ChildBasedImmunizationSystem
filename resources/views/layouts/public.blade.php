@@ -27,7 +27,7 @@
             <nav
                 x-data="{
                     menuOpen: false,
-                    activeSection: 'home',
+                    activeSection: @js(request()->routeIs('health-education.show') ? 'health-education' : 'home'),
 
                     init() {
                         // Set active menu based on URL hash
@@ -64,12 +64,18 @@
                             }
                         });
 
-                        // Home active when scrolling to the top
-                        window.addEventListener('scroll', () => {
-                            if (window.scrollY < 150) {
-                                this.activeSection = 'home';
-                            }
-                        });
+                        // Keep Health Education active while reading an article
+window.addEventListener('scroll', () => {
+    if (window.location.pathname.startsWith('/health-education/')) {
+        this.activeSection = 'health-education';
+        return;
+    }
+
+    // Home active when scrolling to the top
+    if (window.scrollY < 150) {
+        this.activeSection = 'home';
+    }
+});
                     }
                 }"
                 class="relative mx-auto flex min-h-[72px] w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-8"

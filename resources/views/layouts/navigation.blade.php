@@ -130,6 +130,12 @@
                     <span :class="{ 'lg:hidden': sidebarCollapsed }">Immunization Monitoring</span>
                 </a>
             @endcan
+            @can('manage master data')
+    <a href="{{ route('role.health-education.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.health-education.*')]) :title="sidebarCollapsed ? 'Health Education' : null">
+        <x-icon name="book-open" class="h-[18px] w-[18px] shrink-0" />
+        <span :class="{ 'lg:hidden': sidebarCollapsed }">Health Education</span>
+    </a>
+@endcan
         </nav>
 
         <p class="sidebar-label mt-8" :class="{ 'lg:hidden': sidebarCollapsed }">Administration</p>

@@ -52,4 +52,37 @@ class Child extends BaseModel
     {
         return $this->belongsTo(User::class, 'registered_by_user_id');
     }
+
+    public function getAgeLabelAttribute(): ?string
+    {
+        if (!$this->date_of_birth) {
+        return null;
+    }
+
+        $today = today();
+        $birthDate = $this->date_of_birth;
+
+        if ($birthDate->greaterThan($today)) {
+        return null;
+    }
+
+        $days = (int) $birthDate->diffInDays($today);
+
+        if ($birthDate->copy()->addMonth()->greaterThan($today)) {
+        return $days . ' days';
+    }
+
+        $months = (int) $birthDate->diffInMonths($today);
+
+        if ($months < 24) {
+        return $months . ' months';
+    }
+
+        $years = intdiv($months, 12);
+    $remainingMonths = $months % 12;
+
+        return $remainingMonths > 0
+        ? "{$years} years {$remainingMonths} months"
+        : "{$years} years";
+        }
 }

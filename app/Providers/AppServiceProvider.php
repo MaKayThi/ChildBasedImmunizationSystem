@@ -2,6 +2,14 @@
 
 namespace App\Providers;
 
+use App\Contracts\DashboardInterface;
+use App\Contracts\VillageInterface;
+use App\Contracts\VaccineManagementInterface;
+use App\Contracts\HealthWorkerAssignmentInterface;
+use App\Contracts\ImmunizationMonitoringInterface;
+use App\Contracts\VaccineRequestInterface;
+use App\Contracts\HealthEducationInterface;
+
 use App\Contracts\ClientProfileInterface;
 use App\Contracts\CommonTableInterface;
 use App\Contracts\MasterDataCategoryInterface;
@@ -12,6 +20,25 @@ use App\Contracts\OrganizationInterface;
 use App\Contracts\permissionInterface;
 use App\Contracts\roleInterface;
 use App\Contracts\UserInterface;
+
+use App\Contracts\HealthWorkerDashboardInterface;
+use App\Contracts\ChildManagementInterface;
+use App\Contracts\VaccinationRecordInterface;
+
+use App\Contracts\MyVillagesInterface;
+
+use App\Repositories\DashboardRepository;
+use App\Repositories\VillageRepository;
+use App\Repositories\VaccineManagementRepository;
+use App\Repositories\ImmunizationMonitoringRepository;
+use App\Repositories\VaccineRequestRepository;
+use App\Repositories\HealthEducationRepository;
+
+use App\Repositories\HealthWorkerDashboardRepository;
+use App\Repositories\MyVillagesRepository;
+use App\Repositories\VaccinationRecordRepository;
+
+
 use App\Repositories\ClientProfileRepository;
 use App\Repositories\CommonTableRepository;
 use App\Repositories\MasterDataCategoryRepository;
@@ -22,6 +49,8 @@ use App\Repositories\OrganizationRepository;
 use App\Repositories\permissionRepository;
 use App\Repositories\UserRepository;
 use App\Repositories\roleRepository;
+use App\Repositories\ChildManagementRepository;
+use App\Repositories\HealthWorkerAssignmentRepository;
 use App\Services\configFiles;
 use Illuminate\Support\ServiceProvider;
 
@@ -40,7 +69,20 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(MasterDataItemInterface::class, MasterDataItemRepository::class);
         $this->app->bind(MediaInterface::class, MediaRepository::class);
         $this->app->bind(configFiles::class);
-    }
+        $this->app->bind(ChildManagementInterface::class, ChildManagementRepository::class);
+        $this->app->bind(HealthWorkerAssignmentInterface::class, HealthWorkerAssignmentRepository::class);
+        $this->app->bind(DashboardInterface::class, DashboardRepository::class);
+        $this->app->bind(VillageInterface::class, VillageRepository::class);
+        $this->app->bind(VaccineManagementInterface::class, VaccineManagementRepository::class);
+        $this->app->bind(ImmunizationMonitoringInterface::class, ImmunizationMonitoringRepository::class);
+        $this->app->bind(VaccineRequestInterface::class, VaccineRequestRepository::class);
+        $this->app->bind(HealthEducationInterface::class, HealthEducationRepository::class);
+        $this->app->bind(MyVillagesInterface::class, MyVillagesRepository::class);
+        $this->app->bind(HealthWorkerDashboardInterface::class,HealthWorkerDashboardRepository::class);
+        $this->app->bind(VaccinationRecordInterface::class,VaccinationRecordRepository::class);
+    
+    
+        }
 
     public function boot(): void
     {

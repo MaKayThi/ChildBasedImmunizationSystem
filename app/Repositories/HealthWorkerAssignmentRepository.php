@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Contracts\HealthWorkerAssignmentInterface;
 use App\Models\HealthWorkerAssignment;
 use App\Models\Role;
 use App\Models\Township;
@@ -14,7 +15,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-class HealthWorkerAssignmentRepository extends BaseRepository
+class HealthWorkerAssignmentRepository extends BaseRepository implements HealthWorkerAssignmentInterface
 {
     public function __construct()
     {
@@ -36,8 +37,8 @@ class HealthWorkerAssignmentRepository extends BaseRepository
     private function filteredWorkersQuery(array $filters): Builder
     {
         $query = $this->healthWorkersQuery()
-            ->with('activeHealthWorkerAssignments.ward.township')
-            ->withCount('activeHealthWorkerAssignments as assigned_villages_count');
+            ->with('activeHealthWorkerAssignments.ward');
+            
 
         if (! empty($filters['search'])) {
             $term = trim($filters['search']);
@@ -104,7 +105,7 @@ class HealthWorkerAssignmentRepository extends BaseRepository
             ->whereHas('healthWorkerAssignments', fn (Builder $assignments) => $assignments
                 ->where('is_active', true)
                 ->whereNull('ended_at'))
-            ->with('township:id,name')
+            ->with(config('eager.models.' . Ward::class . '.eager_load', []))
             ->orderBy('name')
             ->get(['id', 'township_id', 'name']);
     }
@@ -112,21 +113,20 @@ class HealthWorkerAssignmentRepository extends BaseRepository
     public function townships(): Collection
     {
         return Township::query()
-            ->with('district.state')
-            ->orderBy('name')
-            ->get();
+        ->with(config('eager.models.' . Township::class . '.eager_load', []))
+        ->orderBy('name')
+        ->get();
     }
 
-    public function findHealthWorker(int $id): ?User
+  public function findHealthWorker(int $id): ?User
     {
         return $this->healthWorkersQuery()
-            ->with([
-                'activeHealthWorkerAssignments.ward.township.district.state',
-                'healthWorkerAssignments' => fn (HasMany $assignments) => $assignments
-                    ->with('ward.township.district.state')
-                    ->latest('assigned_at'),
-            ])
-            ->find($id);
+        ->with([
+            'healthWorkerAssignments' => fn (HasMany $assignments) => $assignments
+                ->with($this->getEagerLoads())
+                ->latest('assigned_at'),
+        ])
+        ->find($id);
     }
 
     public function assign(array $data, User $assignedBy): HealthWorkerAssignment

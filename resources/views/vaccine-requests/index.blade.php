@@ -53,10 +53,11 @@
                     'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition',
                     'bg-amber-50 text-amber-700 hover:bg-amber-100' => $key === 'pending',
                     'bg-blue-50 text-blue-700 hover:bg-blue-100' => $key === 'approved',
+                    'bg-indigo-50 text-indigo-700 hover:bg-indigo-100' => $key === 'partially_approved',
                     'bg-rose-50 text-rose-700 hover:bg-rose-100' => $key === 'rejected',
                     'bg-sky-50 text-sky-700 hover:bg-sky-100' => $key === 'shipped',
                     'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' => $key === 'received',
-                    'bg-slate-100 text-slate-600 hover:bg-slate-200' => ! in_array($key, ['pending', 'approved', 'rejected', 'shipped', 'received'], true),
+                    'bg-slate-100 text-slate-600 hover:bg-slate-200' => ! in_array($key, ['pending', 'approved', 'partially_approved', 'rejected', 'shipped', 'received'], true),
                     'ring-2 ring-slate-300' => $filters['status'] === $key,
                 ])>
                     {{ $label }} ({{ number_format($count) }})
@@ -149,10 +150,11 @@
                                         'inline-flex rounded-full px-2.5 py-1 text-[11px] font-medium',
                                         'bg-amber-50 text-amber-700' => $statusKey === 'pending',
                                         'bg-blue-50 text-blue-700' => $statusKey === 'approved',
+                                        'bg-indigo-50 text-indigo-700' => $statusKey === 'partially_approved',
                                         'bg-rose-50 text-rose-700' => $statusKey === 'rejected',
                                         'bg-sky-50 text-sky-700' => $statusKey === 'shipped',
                                         'bg-emerald-50 text-emerald-700' => $statusKey === 'received',
-                                        'bg-slate-100 text-slate-600' => ! in_array($statusKey, ['pending', 'approved', 'rejected', 'shipped', 'received'], true),
+                                       'bg-slate-100 text-slate-600' => ! in_array($statusKey, ['pending', 'approved', 'partially_approved', 'rejected', 'shipped', 'received'], true),
                                     ])>{{ $statusLabel }}</span>
                                 </td>
                                 <td class="whitespace-nowrap px-3 py-3.5 text-right">

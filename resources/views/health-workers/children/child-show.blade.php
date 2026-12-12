@@ -30,7 +30,7 @@
             <h3 id="child-information-heading" class="text-base font-semibold text-slate-900">Child Information</h3>
             <dl class="mt-4 space-y-3">
                 <div class="flex justify-between gap-4 border-b border-slate-100 pb-3"><dt class="text-sm text-slate-500">Date of birth</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $child->date_of_birth?->format('d M Y') ?? '—' }}</dd></div>
-                <div class="flex justify-between gap-4 border-b border-slate-100 pb-3"><dt class="text-sm text-slate-500">Age</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $child->date_of_birth?->diffInYears(today()) }} years</dd></div>
+                <div class="flex justify-between gap-4 border-b border-slate-100 pb-3"><dt class="text-sm text-slate-500">Age</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $child->age_label ?? '—' }}</dd></div>
                 <div class="flex justify-between gap-4 border-b border-slate-100 pb-3"><dt class="text-sm text-slate-500">Gender</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $child->sexValue?->label ?? 'Not recorded' }}</dd></div>
                 <div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Birth weight</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $child->birth_weight ? $child->birth_weight.' kg' : 'Not recorded' }}</dd></div>
             </dl>

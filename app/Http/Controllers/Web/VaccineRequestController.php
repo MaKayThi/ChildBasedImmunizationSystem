@@ -2,95 +2,84 @@
 
 namespace App\Http\Controllers\Web;
 
-use App\Models\MasterDataItem;
-use App\Models\Vaccine;
+use App\Http\Controllers\Controller;
 use App\Models\VaccineRequest;
+use App\Services\VaccineRequestService;
 use Illuminate\Contracts\View\View;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use App\Http\Requests\VaccineRequestManagementRequest;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-class VaccineRequestController
+class VaccineRequestController extends Controller
 {
-    private const DEFAULT_STATUSES = [
-        'pending' => 'Pending',
-        'approved' => 'Approved',
-        'rejected' => 'Rejected',
-        'shipped' => 'Shipped',
-        'received' => 'Received',
-    ];
-
-    public function index(Request $request): View
+    public function __construct(VaccineRequestService $service)
     {
-        $filters = $this->validatedFilters($request);
-        $statusCounts = $this->statusCounts();
-        $statusOptions = $this->statusOptions();
-
-        return view('vaccine-requests.index', [
-            'requests' => $this->filteredRequests($filters)
-                ->orderByDesc('request_id')
-                ->paginate(10)
-                ->withQueryString(),
-            'stats' => [
-                'total' => VaccineRequest::query()->count(),
-                'pending' => $statusCounts->get('pending', 0),
-                'approved' => $statusCounts->get('approved', 0),
-                'awaiting_receipt' => $statusCounts->get('shipped', 0),
-            ],
-            'statusCounts' => $statusCounts,
-            'statusOptions' => $statusOptions,
-            'villages' => DB::table('wards')
-                ->whereIn('id', DB::table('vaccine_requests')->select('village_id'))
-                ->orderBy('name')
-                ->get(['id', 'name']),
-            'vaccines' => Vaccine::query()
-                ->whereIn('vaccine_id', DB::table('vaccine_request_items')->select('vaccine_id'))
-                ->orderBy('vaccine_name')
-                ->get(['vaccine_id', 'vaccine_name']),
-            'filters' => [
-                'search' => $filters['search'] ?? '',
-                'village_id' => $filters['village_id'] ?? '',
-                'vaccine_id' => $filters['vaccine_id'] ?? '',
-                'status' => $filters['status'] ?? '',
-                'needed_by' => $filters['needed_by'] ?? '',
-            ],
-        ]);
+        parent::__construct($service);
     }
 
-    public function show(string $roleSlug, VaccineRequest $vaccineRequest): View
-    {
-        $vaccineRequest->load([
-            'village:id,name',
-            'requester:id,first_name,middle_name,last_name,email',
-            'status:id,key,value,label',
-            'items.vaccine:vaccine_id,vaccine_name',
-        ]);
+    public function requestsIndex(VaccineRequestManagementRequest $request): View
+{
+     $this->authorize('viewAny', VaccineRequest::class);
+    $filters = $request->validated();
 
+    return view(
+        'vaccine-requests.index',
+        $this->service->requestsForIndex($filters)
+    );
+}
+
+    public function showRequest(
+        string $roleSlug,
+        VaccineRequest $vaccineRequest
+    ): View {
+        $this->authorize('view', $vaccineRequest);
         return view('vaccine-requests.show', [
-            'vaccineRequest' => $vaccineRequest,
+            'vaccineRequest' => $this->service->findRequest(
+                (int) $vaccineRequest->request_id
+            ),
         ]);
     }
 
-    public function export(Request $request): StreamedResponse
-    {
-        $filters = $this->validatedFilters($request);
+    public function export(VaccineRequestManagementRequest $request): StreamedResponse
+{
+    $this->authorize('export', VaccineRequest::class);
+         $filters = $request->validated();
 
         return response()->streamDownload(function () use ($filters): void {
             $output = fopen('php://output', 'w');
-            fputcsv($output, ['Request ID', 'Health Worker', 'Email', 'Village', 'Vaccines', 'Requested Doses', 'Required Date', 'Status']);
 
-            $this->filteredRequests($filters)
+            fputcsv($output, [
+                'Request ID',
+                'Health Worker',
+                'Email',
+                'Village',
+                'Vaccines',
+                'Requested Doses',
+                'Required Date',
+                'Status',
+            ]);
+
+            $this->service->requestsForExport($filters)
                 ->orderBy('request_id')
                 ->chunkById(500, function ($requests) use ($output): void {
                     foreach ($requests as $vaccineRequest) {
                         fputcsv($output, [
-                            'REQ-'.str_pad((string) $vaccineRequest->request_id, 5, '0', STR_PAD_LEFT),
+                            'REQ-'.str_pad(
+                                (string) $vaccineRequest->request_id,
+                                5,
+                                '0',
+                                STR_PAD_LEFT
+                            ),
                             $this->csvCell($vaccineRequest->requester?->name),
                             $this->csvCell($vaccineRequest->requester?->email),
                             $this->csvCell($vaccineRequest->village?->name),
-                            $this->csvCell($vaccineRequest->items->pluck('vaccine.vaccine_name')->filter()->join(', ')),
+                            $this->csvCell(
+                                $vaccineRequest->items
+                                    ->pluck('vaccine.vaccine_name')
+                                    ->filter()
+                                    ->join(', ')
+                            ),
                             $vaccineRequest->items->sum('requested_quantity'),
                             $vaccineRequest->needed_by_date?->toDateString(),
                             $this->csvCell($this->statusLabel($vaccineRequest)),
@@ -104,115 +93,85 @@ class VaccineRequestController
         ]);
     }
 
-    private function validatedFilters(Request $request): array
-    {
-        return $request->validate([
-            'search' => ['nullable', 'string', 'max:100'],
-            'village_id' => ['nullable', 'integer', 'exists:wards,id'],
-            'vaccine_id' => ['nullable', 'integer', 'exists:vaccines,vaccine_id'],
-            'status' => ['nullable', 'string', 'max:50'],
-            'needed_by' => ['nullable', 'date_format:Y-m-d'],
-        ]);
-    }
+    public function approve(
+    VaccineRequestManagementRequest $request,
+    string $roleSlug,
+    VaccineRequest $vaccineRequest
+) {
+    $this->authorize('approve', $vaccineRequest);
+    $validated = $request->validated();
 
-    private function filteredRequests(array $filters): Builder
-    {
-        $query = VaccineRequest::query()->with([
-            'village:id,name',
-            'requester:id,first_name,middle_name,last_name,email',
-            'status:id,key,value,label',
-            'items.vaccine:vaccine_id,vaccine_name',
-        ]);
+    $approvedRequest = $this->service->approveRequest(
+        (int) $vaccineRequest->request_id,
+        $validated['approved_quantities']
+    );
 
-        if (! empty($filters['search'])) {
-            $search = trim($filters['search']);
-            $requestId = preg_replace('/^REQ-?/i', '', $search);
+    $message = $approvedRequest->status?->key === 'partially_approved'
+        ? 'Vaccine request partially approved successfully.'
+        : 'Vaccine request approved successfully.';
 
-            $query->where(function (Builder $query) use ($search, $requestId): void {
-                if ($requestId !== '' && ctype_digit($requestId)) {
-                    $query->where('request_id', (int) $requestId)
-                        ->orWhereHas('requester', function (Builder $requesterQuery) use ($search): void {
-                            $this->searchRequester($requesterQuery, $search);
-                        });
-                } else {
-                    $query->whereHas('requester', function (Builder $requesterQuery) use ($search): void {
-                        $this->searchRequester($requesterQuery, $search);
-                    });
-                }
-            });
-        }
+    return redirect()
+        ->route('role.vaccine-requests.show', [
+            'roleSlug' => $roleSlug,
+            'vaccineRequest' => $vaccineRequest->request_id,
+        ])
+        ->with('success', $message);
+}
 
-        if (! empty($filters['village_id'])) {
-            $query->where('village_id', $filters['village_id']);
-        }
+    public function reject(
+    VaccineRequestManagementRequest $request,
+    string $roleSlug,
+    VaccineRequest $vaccineRequest
+) {
+    $this->authorize('reject', $vaccineRequest);
+    $validated = $request->validated();
 
-        if (! empty($filters['vaccine_id'])) {
-            $query->whereHas('items', fn (Builder $itemsQuery) => $itemsQuery->where('vaccine_id', $filters['vaccine_id']));
-        }
+    $this->service->rejectRequest(
+        (int) $vaccineRequest->request_id,
+        $validated['reason']
+    );
 
-        if (! empty($filters['status'])) {
-            $query->whereHas('status', fn (Builder $statusQuery) => $statusQuery->where('key', $filters['status']));
-        }
+    return redirect()
+        ->route('role.vaccine-requests.show', [
+            'roleSlug' => $roleSlug,
+            'vaccineRequest' => $vaccineRequest->request_id,
+        ])
+        ->with('success', 'Vaccine request rejected successfully.');
+}
 
-        if (! empty($filters['needed_by'])) {
-            $query->whereDate('needed_by_date', $filters['needed_by']);
-        }
+    public function dispatch(
+        string $roleSlug,
+        VaccineRequest $vaccineRequest
+    ) {
+        $this->authorize('dispatch', $vaccineRequest);
+        $this->service->dispatchRequest(
+            (int) $vaccineRequest->request_id,
+            (int) (Auth::user()?->getAuthIdentifier() ?? 0)
+        );
 
-        return $query;
-    }
-
-    private function searchRequester(Builder $query, string $search): void
-    {
-        $like = "%{$search}%";
-        $query->where(function (Builder $query) use ($like): void {
-            $query->where('first_name', 'like', $like)
-                ->orWhere('middle_name', 'like', $like)
-                ->orWhere('last_name', 'like', $like)
-                ->orWhere('email', 'like', $like);
-        });
-    }
-
-    private function statusCounts()
-    {
-        return DB::table('vaccine_requests')
-            ->leftJoin('master_data_items', 'vaccine_requests.status_value_id', '=', 'master_data_items.id')
-            ->select('master_data_items.key')
-            ->selectRaw('COUNT(*) AS total')
-            ->groupBy('master_data_items.key')
-            ->get()
-            ->mapWithKeys(fn ($row) => [strtolower($row->key ?? 'unassigned') => (int) $row->total]);
-    }
-
-    private function statusOptions()
-    {
-        $options = collect(self::DEFAULT_STATUSES);
-        $usedStatusIds = DB::table('vaccine_requests')
-            ->whereNotNull('status_value_id')
-            ->select('status_value_id');
-
-        MasterDataItem::query()
-            ->whereIn('id', $usedStatusIds)
-            ->orderBy('sort_order')
-            ->get(['key', 'value', 'label'])
-            ->each(function (MasterDataItem $item) use ($options): void {
-                $key = strtolower($item->key);
-                $options->put($key, $item->label ?: $item->value ?: Str::headline($key));
-            });
-
-        return $options->sortKeys();
+        return redirect()
+            ->route('role.vaccine-requests.show', [
+                'roleSlug' => $roleSlug,
+                'vaccineRequest' => $vaccineRequest->request_id,
+            ])
+            ->with('success', 'Vaccine request dispatched successfully.');
     }
 
     private function statusLabel(VaccineRequest $vaccineRequest): string
     {
         $status = $vaccineRequest->status;
 
-        return $status?->label ?: $status?->value ?: ($status?->key ? Str::headline($status->key) : 'Unassigned');
+        return $status?->label
+            ?: $status?->value
+            ?: ($status?->key ? Str::headline($status->key) : 'Unassigned');
     }
 
     private function csvCell(?string $value): string
     {
         $value = (string) $value;
 
-        return preg_match('/^\s*[=+\-@]/', $value) === 1 ? "'".$value : $value;
+        return preg_match('/^\s*[=+\-@]/', $value) === 1
+            ? "'".$value
+            : $value;
     }
 }

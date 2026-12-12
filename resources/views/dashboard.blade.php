@@ -54,7 +54,7 @@
         </div>
     @endif
 
-    @if (count($stats))
+    <!-- @if (count($stats))
         <div class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             @foreach ($stats as $stat)
                 <article class="surface-card p-5">
@@ -71,7 +71,7 @@
                 </article>
             @endforeach
         </div>
-    @endif
+    @endif -->
 
     <div class="mt-6 grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(18rem,0.8fr)]">
         @if ($canManageUsers)

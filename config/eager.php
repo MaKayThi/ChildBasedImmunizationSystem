@@ -15,6 +15,105 @@ return [
         ],
     ],
 
+    App\Models\HealthWorkerAssignment::class => [
+    'healthWorker' => ['label' => 'name'],
+    'ward' => ['label' => 'name'],
+    'assignedBy' => ['label' => 'name'],
+
+        'eager_load' => [
+            'healthWorker:id,first_name,middle_name,last_name,email',
+            'ward:id,township_id,name',
+            'ward.township:id,name,district_id',
+            'ward.township.district:id,name,state_id',
+            'ward.township.district.state:id,name',
+            'assignedBy:id,first_name,middle_name,last_name,email',
+        ],
+    ],
+
+
+    App\Models\Ward::class => [
+    'township' => ['label' => 'name'],
+    'eager_load' => [
+        'township:id,name,district_id',
+        'township.district:id,name,state_id',
+        'township.district.state:id,name',
+        ],
+    ],
+
+    App\Models\Township::class => [
+    'district' => ['label' => 'name'],
+    'eager_load' => [
+        'district:id,name,state_id',
+        'district.state:id,name',
+        ],
+    ],
+        App\Models\VaccineRequest::class => [
+        'village' => ['label' => 'name'],
+        'requester' => ['label' => 'name'],
+        'status' => ['label' => 'label'],
+        'items' => ['label' => 'request_item_id'],
+        'eager_load' => [
+            'village:id,name',
+            'requester:id,first_name,middle_name,last_name,email',
+            'status:id,key,value,label',
+            'items:request_item_id,request_id,vaccine_id,requested_quantity,approved_quantity,notes',
+            'items.vaccine:vaccine_id,vaccine_name',
+        ],
+    ],
+
+        App\Models\VaccinationSession::class => [
+        'village' => ['label' => 'name'],
+        'creator' => ['label' => 'name'],
+        'status' => ['label' => 'label'],
+        'eager_load' => [
+            'village:id,name',
+            'creator:id,first_name,middle_name,last_name',
+            'status:id,key,value,label',
+        ],
+    ],
+
+        App\Models\Child::class => [
+            'guardian' => ['label' => 'full_name'],
+            'sexValue' => ['label' => 'label'],
+            'eager_load' => [
+            'guardian:guardian_id,user_id,full_name,phone,email,ward_id',
+            'sexValue:id,key,value,label',
+        ],
+    ],
+
+        App\Models\Guardian::class => [
+            'ward' => ['label' => 'name'],
+            'eager_load' => [
+            'ward:id,township_id,name',
+        ],
+    ],
+
+        App\Models\ChildRegistration::class => [
+            'parent' => ['label' => 'name'],
+            'ward' => ['label' => 'name'],
+            'sexValue' => ['label' => 'label'],
+            'reviewer' => ['label' => 'name'],
+            'eager_load' => [
+                'parent:id,first_name,middle_name,last_name,email',
+                    'ward:id,township_id,name',
+                    'sexValue:id,key,value,label',
+                    'reviewer:id,first_name,middle_name,last_name,email',
+        ],
+    ],
+
+        App\Models\HealthEducationArticle::class => [
+        'author' => ['label' => 'name'],
+        'category' => ['label' => 'label'],
+        'status' => ['label' => 'label'],
+        'media' => ['label' => 'url'],
+
+        'eager_load' => [
+        'author:id,first_name,middle_name,last_name,email',
+        'category:id,key,value,label',
+        'status:id,key,value,label',
+        'media',
+        ],
+    ],
     App\Models\Role::class => [
         'permissions' => ['label' => 'name'],
         'users' => ['label' => 'name'],
@@ -74,5 +173,7 @@ return [
             'category:id,key,name',
         ],
     ],
+
+    
     ],
 ];

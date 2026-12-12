@@ -4,58 +4,67 @@ namespace App\Services;
 
 use App\Models\HealthWorkerAssignment;
 use App\Models\User;
-use App\Repositories\HealthWorkerAssignmentRepository;
+use App\Contracts\HealthWorkerAssignmentInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
-class HealthWorkerAssignmentService
+class HealthWorkerAssignmentService extends Common
 {
-    public function __construct(private HealthWorkerAssignmentRepository $repository) {}
+    protected HealthWorkerAssignmentInterface $assignmentRepository;
+
+    public function __construct(HealthWorkerAssignmentInterface $repository)
+    {
+        parent::__construct($repository);
+
+        $this->assignmentRepository = $repository;
+    }
 
     public function paginateWorkers(array $filters): LengthAwarePaginator
     {
-        return $this->repository->paginateWorkers($filters);
+        return $this->assignmentRepository->paginateWorkers($filters);
     }
 
     public function workersForExport(array $filters): Collection
     {
-        return $this->repository->workersForExport($filters);
+        return $this->assignmentRepository->workersForExport($filters);
     }
 
     public function summary(): array
     {
-        return $this->repository->summary();
+        return $this->assignmentRepository->summary();
     }
 
     public function healthWorkers(): Collection
     {
-        return $this->repository->healthWorkers();
+        return $this->assignmentRepository->healthWorkers();
     }
 
     public function assignedVillages(): Collection
     {
-        return $this->repository->assignedVillages();
+        return $this->assignmentRepository->assignedVillages();
     }
 
     public function townships(): Collection
     {
-        return $this->repository->townships();
+        return $this->assignmentRepository->townships();
     }
 
     public function hasHealthWorkerRole(): bool
     {
-        return $this->repository->healthWorkerRoleExists();
+        return $this->assignmentRepository->healthWorkerRoleExists();
     }
 
     public function findHealthWorkerOrFail(int $id): User
     {
-        return $this->repository->findHealthWorker($id) ?? abort(404);
+        return $this->assignmentRepository->findHealthWorker($id) ?? abort(404);
     }
 
     public function assign(array $data, User $assignedBy): HealthWorkerAssignment
     {
-        $worker = $this->repository->findHealthWorker((int) $data['health_worker_id']);
+        $worker = $this->assignmentRepository->findHealthWorker(
+            (int) $data['health_worker_id']
+        );
 
         if (! $worker || ! $worker->is_active) {
             throw ValidationException::withMessages([
@@ -71,6 +80,6 @@ class HealthWorkerAssignmentService
             ]);
         }
 
-        return $this->repository->assign($data, $assignedBy);
+        return $this->assignmentRepository->assign($data, $assignedBy);
     }
 }
