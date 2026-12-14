@@ -47,6 +47,7 @@
                     </button>
 
                     <div class="min-w-0 flex-1">
+                        @unless(request()->routeIs('role.immunization-monitoring.*'))
                         <nav aria-label="Breadcrumb" @class([
                             'hidden text-xs font-medium text-slate-500',
                             'sm:block' => !request()->routeIs('dashboard', 'role.dashboard'),
@@ -74,6 +75,7 @@
                                 <p class="hidden truncate text-sm text-slate-500 md:block">@yield('description')</p>
                             @endif
                         </div>
+                        @endunless
                     </div>
 
                     <button type="button" class="icon-button" x-data="{ dark: document.documentElement.dataset.theme === 'dark' }"

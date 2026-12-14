@@ -1,16 +1,13 @@
 
 @extends('layouts.app')
 
-@section('title', 'Health Education')
-@section('description', 'Manage health education articles and publication status.')
+@section('title', '')
+@section('description', '')
 
 @section('content')
 <section aria-labelledby="health-education-heading">
     <div class="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
-            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-sky-700">
-                Administration / Content Management
-            </p>
             <h2 id="health-education-heading" class="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
                 Health Education
             </h2>

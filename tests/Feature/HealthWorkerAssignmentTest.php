@@ -36,7 +36,9 @@ class HealthWorkerAssignmentTest extends TestCase
             ->assertSee('Health Workers Management')
             ->assertSee($worker->name)
             ->assertSee($ward->name)
-            ->assertSee('Assigned Villages');
+            ->assertSee('Assigned Villages')
+            ->assertDontSee('Phone')
+            ->assertDontSee($worker->phone);
 
         $this->get('/super-admin/health-workers/'.$worker->id)
             ->assertOk()

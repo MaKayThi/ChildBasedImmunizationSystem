@@ -1,13 +1,12 @@
 @extends('layouts.app')
 
-@section('title', 'Vaccine Management')
-@section('description', 'Monitor vaccine stock, batches, and expiry dates.')
+@section('title', '')
+@section('description', '')
 
 @section('content')
-<section aria-labelledby="vaccine-inventory-heading">
+<!-- <section aria-labelledby="vaccine-inventory-heading"> -->
     <div class="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
-            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-sky-700">Administration / Inventory</p>
             <h2 id="vaccine-inventory-heading" class="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Vaccine Inventory</h2>
             <p class="mt-1 text-sm text-slate-500">Manage vaccine stock, batches, and expiry information.</p>
         </div>

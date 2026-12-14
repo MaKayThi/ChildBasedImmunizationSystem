@@ -9,7 +9,7 @@
 @section('content')
 <section aria-labelledby="immunization-monitoring-heading">
     <div class="mb-5">
-        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-sky-700">CBIMS / Monitoring</p>
+      
         <h2 id="immunization-monitoring-heading" class="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Immunization Monitoring</h2>
         <p class="mt-1 text-sm text-slate-500">{{ $isHealthWorker ? 'A live overview of vaccination coverage and field operations in your assigned villages.' : 'A live overview of vaccination coverage and field operations.' }}</p>
     </div>

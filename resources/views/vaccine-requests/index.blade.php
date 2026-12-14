@@ -1,15 +1,11 @@
 @extends('layouts.app')
 
-@section('title', 'Vaccine Requests')
-@section('description', 'Review and manage vaccine requests submitted by Health Workers.')
+@section('title', '')
+@section('description', '')
 
 @section('content')
 <section aria-labelledby="vaccine-requests-heading">
-    <div class="mb-1 text-xs text-slate-400">
-        <a href="{{ route('role.dashboard') }}" class="hover:text-sky-700">Dashboard</a>
-        <span class="mx-1.5">/</span>
-        <span class="text-sky-700">Vaccine Requests</span>
-    </div>
+    
     <div class="mb-5">
         <h2 id="vaccine-requests-heading" class="text-2xl font-semibold tracking-tight text-slate-900">Vaccine Requests</h2>
         <p class="mt-1 text-sm text-slate-500">Review and manage vaccine requests submitted by Health Workers.</p>

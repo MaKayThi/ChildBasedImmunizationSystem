@@ -1,12 +1,11 @@
 @extends('layouts.app')
 
-@section('title', 'Village Management')
+@section('title', '')
 
 @section('content')
 <section aria-labelledby="villages-heading">
     <div class="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
-            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-sky-700">Administration / Locations</p>
             <h2 id="villages-heading" class="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Villages Management</h2>
             <p class="mt-1 text-sm text-slate-500">Manage village and ward records across Myanmar's administrative divisions.</p>
         </div>
@@ -84,21 +83,16 @@
                 <table class="w-full min-w-[850px] text-left">
                     <thead>
                         <tr class="table-heading border-b border-slate-100 uppercase tracking-wide">
-                            <th scope="col" class="px-5 py-3.5 font-semibold sm:px-6">Village ID</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold">Village Name</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold">State / Region</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold">District</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold">Township</th>
-                            <th scope="col" class="px-5 py-3.5 text-right font-semibold">Addresses</th>
                             <th scope="col" class="px-5 py-3.5 text-right font-semibold sm:px-6">Action</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @foreach ($villages as $village)
                             <tr class="transition-colors hover:bg-sky-50/50">
-                                <td class="whitespace-nowrap px-5 py-4 text-xs font-medium text-slate-500 sm:px-6">
-                                    {{ $village->source_id }}
-                                </td>
                                 <td class="px-5 py-4">
                                     <p class="text-sm font-semibold text-slate-800">{{ $village->name }}</p>
                                     @if ($village->name_local)
@@ -108,7 +102,6 @@
                                 <td class="px-5 py-4 text-sm text-slate-600">{{ $village->township?->district?->state?->name ?? '—' }}</td>
                                 <td class="px-5 py-4 text-sm text-slate-600">{{ $village->township?->district?->name ?? '—' }}</td>
                                 <td class="px-5 py-4 text-sm text-slate-600">{{ $village->township?->name ?? '—' }}</td>
-                                <td class="px-5 py-4 text-right text-sm font-medium text-slate-700">{{ number_format($village->user_addresses_count) }}</td>
                                 <td class="whitespace-nowrap px-5 py-4 text-right sm:px-6">
                                     <a href="{{ route('role.villages.show', $village) }}" class="inline-flex items-center gap-1 text-sm font-semibold text-sky-700 hover:text-sky-900">
                                         View Details <x-icon name="arrow-right" class="h-4 w-4" />

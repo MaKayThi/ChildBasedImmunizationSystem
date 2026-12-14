@@ -34,18 +34,6 @@
             <x-input-error :messages="$errors->get('name')" class="mt-2" />
         </div>
 
-        <div>
-            <label for="name_local" class="field-label">Local name <span class="text-slate-400">(optional)</span></label>
-            <input id="name_local" name="name_local" type="text" value="{{ old('name_local') }}" maxlength="255" class="input-control" autocomplete="off">
-            <x-input-error :messages="$errors->get('name_local')" class="mt-2" />
-        </div>
-
-        <div>
-            <label for="postal_code" class="field-label">Postal code <span class="text-slate-400">(optional)</span></label>
-            <input id="postal_code" name="postal_code" type="text" value="{{ old('postal_code') }}" maxlength="20" class="input-control" autocomplete="postal-code">
-            <x-input-error :messages="$errors->get('postal_code')" class="mt-2" />
-        </div>
-
         <div class="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
             <a href="{{ route('role.villages.index') }}" class="btn-secondary">Cancel</a>
             <button type="submit" class="btn-primary">

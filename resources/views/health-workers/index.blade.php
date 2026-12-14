@@ -1,12 +1,12 @@
 @extends('layouts.app')
 
-@section('title', 'Health Worker Assignment')
+@section('title', '')
 
 @section('content')
 <section aria-labelledby="health-workers-heading">
     <div class="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
-            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-sky-700">Administration / Workforce</p>
+          
             <h2 id="health-workers-heading" class="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Health Workers Management</h2>
             <p class="mt-1 text-sm text-slate-500">Manage health worker accounts and their village assignments.</p>
         </div>
@@ -99,7 +99,6 @@
                         <tr class="table-heading border-b border-slate-100 uppercase tracking-wide">
                             <th scope="col" class="px-5 py-3.5 font-semibold sm:px-6">Worker ID</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold">Name</th>
-                            <th scope="col" class="px-5 py-3.5 font-semibold">Phone</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold">Assigned Villages</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold">Status</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold">Joined Date</th>
@@ -124,7 +123,6 @@
                                         </div>
                                     </div>
                                 </td>
-                                <td class="whitespace-nowrap px-5 py-4 text-sm text-slate-600">{{ $worker->phone ?: '—' }}</td>
                                 <td class="px-5 py-4">
                                     @if ($assigned->isNotEmpty())
                                         <div class="flex max-w-60 flex-wrap gap-1">

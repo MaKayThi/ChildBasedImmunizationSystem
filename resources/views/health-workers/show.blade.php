@@ -27,7 +27,7 @@
     </div>
 
     <div class="mt-4 grid gap-4 sm:grid-cols-3">
-        <article class="surface-card p-5"><p class="text-sm text-slate-500">Phone</p><p class="mt-2 text-base font-semibold text-slate-800">{{ $worker->phone ?: 'Not provided' }}</p></article>
+        <!-- <article class="surface-card p-5"><p class="text-sm text-slate-500">Phone</p><p class="mt-2 text-base font-semibold text-slate-800">{{ $worker->phone ?: 'Not provided' }}</p></article> -->
         <article class="surface-card p-5"><p class="text-sm text-slate-500">Joined</p><p class="mt-2 text-base font-semibold text-slate-800">{{ $worker->created_at?->format('j M Y') ?? '—' }}</p></article>
         <article class="surface-card p-5"><p class="text-sm text-slate-500">Active village assignments</p><p class="mt-2 text-2xl font-semibold text-slate-800">{{ $worker->healthWorkerAssignments->where('is_active', true)->whereNull('ended_at')->count() }}</p></article>
     </div>

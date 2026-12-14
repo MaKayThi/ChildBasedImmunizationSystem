@@ -27,7 +27,8 @@ class VillageManagementTest extends TestCase
             ->assertOk()
             ->assertSee('Villages Management')
             ->assertSee('Mingaladon Village')
-            ->assertSee($ward->source_id)
+            ->assertDontSee('Village ID')
+            ->assertDontSee('Addresses')
             ->assertSee('Village Directory');
 
         $this->get('/super-admin/villages?township_id='.$ward->township_id)
@@ -39,6 +40,12 @@ class VillageManagementTest extends TestCase
     {
         $manager = $this->createVillageManager();
         $township = $this->createTownship('Test Township');
+
+        $this->actingAs($manager)
+            ->get('/super-admin/villages/create')
+            ->assertOk()
+            ->assertDontSee('Local name')
+            ->assertDontSee('Postal code');
 
         $this->actingAs($manager)
             ->post('/super-admin/villages', [
