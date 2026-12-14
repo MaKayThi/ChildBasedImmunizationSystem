@@ -17,7 +17,6 @@ class DashboardController extends Controller
     public function __construct(DashboardService $dashboardService)
     {
         $this->dashboardService = $dashboardService;
-
         parent::__construct($dashboardService);
     }
 
@@ -44,66 +43,20 @@ class DashboardController extends Controller
         }
 
         // Admin dashboard statistics
-        $stats = [];
-        $accountStatus = null;
-
-        $cbimsData = $this->dashboardService->getCbimsStatistics();
-
-        if ($user->can('manage users')) {
-            $userStatistics = $this->dashboardService->getUserStatistics();
-
-            $stats[] = [
-                'label' => 'Total users',
-                'value' => $userStatistics['total'],
-                'description' => 'All registered workspace accounts',
-                'icon' => 'users-round',
-                'tone' => 'indigo',
-            ];
-
-            $stats[] = [
-                'label' => 'Verified accounts',
-                'value' => $userStatistics['verified'],
-                'description' => 'Accounts with verified email addresses',
-                'icon' => 'check-circle',
-                'tone' => 'emerald',
-            ];
-
-            $accountStatus = [
-                'verified' => $userStatistics['verified'],
-                'pending' => $userStatistics['pending'],
-            ];
-        }
-
-        if ($user->can('manage roles')) {
-            $stats[] = [
-                'label' => 'Roles',
-                'value' => $this->dashboardService->getRoleCount(),
-                'description' => 'Configured access roles',
-                'icon' => 'shield',
-                'tone' => 'amber',
-            ];
-        }
-
-        if ($user->can('manage permissions')) {
-            $stats[] = [
-                'label' => 'Permissions',
-                'value' => $this->dashboardService->getPermissionCount(),
-                'description' => 'Available access rules',
-                'icon' => 'key-round',
-                'tone' => 'violet',
-            ];
-        }
+        $dashboardData = $this->dashboardService->getDashboardData(
+            $user->can('manage users'),
+            $user->can('manage roles'),
+            $user->can('manage permissions')
+        );
 
         return view('dashboard', [
             'canManageUsers' => $user->can('manage users'),
             'activeRole' => $activeRole,
-            'accountStatus' => $accountStatus,
-            'cbimsStats' => $cbimsData['cbimsStats'],
-            'immunizationSummary' => $cbimsData['immunizationSummary'],
-            'recentUsers' => $user->can('manage users')
-                ? $this->dashboardService->getRecentUsers(6)
-                : collect(),
-            'stats' => $stats,
+            'accountStatus' => $dashboardData['accountStatus'],
+            'cbimsStats' => $dashboardData['cbimsStats'],
+            'immunizationSummary' => $dashboardData['immunizationSummary'],
+            'recentUsers' => $dashboardData['recentUsers'],
+            'stats' => $dashboardData['stats'],
         ]);
     }
 }

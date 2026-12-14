@@ -9,6 +9,12 @@
     $statusLabel = $vaccineRequest->status?->label ?: $vaccineRequest->status?->value ?: \Illuminate\Support\Str::headline($statusKey);
 @endphp
 <section class="mx-auto max-w-4xl space-y-5" aria-labelledby="request-detail-heading">
+    @if (session('success'))
+        <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700" role="status">
+            {{ session('success') }}
+        </div>
+    @endif
+
     <a href="{{ route('role.my-vaccine-requests.index') }}" class="inline-flex items-center gap-2 text-sm font-medium text-sky-700 hover:text-sky-900">
         <x-icon name="arrow-left" class="h-4 w-4" /> Back to Vaccine Requests
     </a>
@@ -18,15 +24,25 @@
             <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Request REQ-{{ str_pad((string) $vaccineRequest->request_id, 3, '0', STR_PAD_LEFT) }}</p>
             <h2 id="request-detail-heading" class="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Vaccine Request Details</h2>
         </div>
-        <span @class([
-            'inline-flex rounded-full px-3 py-1.5 text-xs font-semibold',
-            'bg-amber-50 text-amber-700' => $statusKey === 'pending',
-            'bg-blue-50 text-blue-700' => $statusKey === 'approved',
-            'bg-sky-50 text-sky-700' => $statusKey === 'shipped',
-            'bg-emerald-50 text-emerald-700' => $statusKey === 'received',
-            'bg-rose-50 text-rose-700' => $statusKey === 'rejected',
-            'bg-slate-100 text-slate-600' => ! in_array($statusKey, ['pending', 'approved', 'shipped', 'received', 'rejected'], true),
-        ])>{{ $statusLabel }}</span>
+        <div class="flex flex-wrap items-center gap-3">
+            <span @class([
+                'inline-flex rounded-full px-3 py-1.5 text-xs font-semibold',
+                'bg-amber-50 text-amber-700' => $statusKey === 'pending',
+                'bg-blue-50 text-blue-700' => $statusKey === 'approved',
+                'bg-sky-50 text-sky-700' => $statusKey === 'shipped',
+                'bg-emerald-50 text-emerald-700' => $statusKey === 'received',
+                'bg-rose-50 text-rose-700' => $statusKey === 'rejected',
+                'bg-slate-100 text-slate-600' => ! in_array($statusKey, ['pending', 'approved', 'shipped', 'received', 'rejected'], true),
+            ])>{{ $statusLabel }}</span>
+            @if ($statusKey === 'shipped')
+                <form method="POST" action="{{ route('role.my-vaccine-requests.receive', ['vaccineRequest' => $vaccineRequest->request_id]) }}">
+                    @csrf
+                    <button type="submit" class="btn-primary">
+                        Confirm Receipt
+                    </button>
+                </form>
+            @endif
+        </div>
     </header>
 
     <div class="grid gap-4 md:grid-cols-2">
@@ -63,4 +79,5 @@
         </section>
     </div>
 </section>
+
 @endsection

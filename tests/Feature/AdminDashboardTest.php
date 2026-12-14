@@ -131,7 +131,6 @@ class AdminDashboardTest extends TestCase
             'middle_name' => 'Original Middle',
             'last_name' => 'Original Last',
         ]);
-        $user->assignRole($role);
         $originalPassword = $user->password;
 
         $this->actingAs($manager)
@@ -139,8 +138,18 @@ class AdminDashboardTest extends TestCase
                 'first_name' => $user->first_name,
                 'email' => $user->email,
                 'roles_present' => '1',
+                'roles' => [$role->id],
             ])
             ->assertRedirect($this->roleRoute('role.users.show', 'user-manager', ['user' => $user]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertTrue($user->fresh()->hasRole($role));
+
+        $this->put($this->roleRoute('role.users.update', 'user-manager', ['user' => $user]), [
+            'first_name' => $user->first_name,
+            'email' => $user->email,
+            'roles_present' => '1',
+        ])->assertRedirect($this->roleRoute('role.users.show', 'user-manager', ['user' => $user]))
             ->assertSessionHasNoErrors();
 
         $updated = $user->fresh();

@@ -15,6 +15,8 @@ use App\Models\Ward;
 use App\Models\VaccineStockBatch;
 use App\Models\VaccineRequest;
 use App\Models\VaccinationRecord;
+use App\Models\VaccinationSession;
+use App\Models\VaccinationSchedule;
 use App\Models\HealthEducationArticle;
 use App\Models\Child;
 use App\Models\ChildRegistration;
@@ -28,6 +30,9 @@ use App\Policies\HealthEducationPolicy;
 use App\Policies\MyVillagePolicy;
 use App\Policies\ChildManagementPolicy;
 use App\Policies\VaccinationRecordPolicy;
+use App\Policies\MyVaccinationSessionPolicy;
+use App\Policies\MyVaccineRequestPolicy;
+use App\Policies\MyImmunizationMonitoringPolicy;
 
 use App\Policies\ClientProfilePolicy;
 use App\Policies\CommonTablePolicy;
@@ -56,11 +61,12 @@ class AuthServiceProvider extends ServiceProvider
         Ward::class => WardPolicy::class,
         VaccineStockBatch::class => VaccineStockBatchPolicy::class,
         VaccineRequest::class => VaccineRequestPolicy::class,
-        VaccinationRecord::class => ImmunizationMonitoringPolicy::class,
         HealthEducationArticle::class => HealthEducationPolicy::class,
         Child::class => ChildManagementPolicy::class,
         ChildRegistration::class => ChildManagementPolicy::class,
         VaccinationRecord::class => VaccinationRecordPolicy::class,
+        VaccinationSession::class => MyVaccinationSessionPolicy::class,
+        VaccinationSchedule::class => MyImmunizationMonitoringPolicy::class,
     ];
 
     public function boot(): void
@@ -69,6 +75,12 @@ class AuthServiceProvider extends ServiceProvider
         
         Gate::define('view-assigned-villages', [MyVillagePolicy::class, 'viewAny']);
         Gate::define('view-assigned-village', [MyVillagePolicy::class, 'view']);
+        Gate::define('my-vaccine-request.viewAny', [MyVaccineRequestPolicy::class, 'viewAny']);
+        Gate::define('my-vaccine-request.create', [MyVaccineRequestPolicy::class, 'create']);
+        Gate::define('my-vaccine-request.view', [MyVaccineRequestPolicy::class, 'view']);
+        Gate::define('my-vaccine-request.export', [MyVaccineRequestPolicy::class, 'export']);
+        Gate::define('my-vaccine-request.receive', [MyVaccineRequestPolicy::class, 'receive']);
+        Gate::define('immunization-monitoring.viewAny', [ImmunizationMonitoringPolicy::class, 'viewAny']);
 
         /*
          * Scope permission checks inside role-prefixed dashboards to the

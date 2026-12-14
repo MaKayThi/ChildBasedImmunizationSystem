@@ -23,84 +23,25 @@ class DashboardRepository extends BaseRepository implements DashboardInterface
 
     public function getCbimsStatistics(): array
     {
-        $cbimsStats = [];
-
-        $immunizationSummary = [
-            'completed_doses' => 0,
-            'vaccine_requests' => 0,
-            'registered_children' => 0,
-        ];
-
-        if (Schema::hasTable('children')) {
-            $childCount = Child::query()->count();
-
-            $immunizationSummary['registered_children'] = $childCount;
-
-            $cbimsStats[] = [
-                'label' => 'Registered children',
-                'value' => $childCount,
-                'description' => 'Children registered in CBIMS',
-                'icon' => 'users-round',
-                'tone' => 'sky',
-            ];
-        }
-
-        if (Schema::hasTable('wards')) {
-            $cbimsStats[] = [
-                'label' => 'Active villages',
-                'value' => Ward::query()->count(),
-                'description' => 'Wards and villages under coverage',
-                'icon' => 'map-pin',
-                'tone' => 'emerald',
-            ];
-        }
-
-        if (Schema::hasTable('vaccines')) {
-            $cbimsStats[] = [
-                'label' => 'Active vaccines',
-                'value' => Vaccine::query()
-                    ->where('is_active', true)
-                    ->count(),
-                'description' => 'Vaccines available for schedules',
-                'icon' => 'syringe',
-                'tone' => 'cyan',
-            ];
-        }
-
-        if (Schema::hasTable('vaccine_requests')) {
-            $requestCount = VaccineRequest::query()
-                ->whereHas('items')
-                ->count();
-
-            $immunizationSummary['vaccine_requests'] =
-                VaccineRequest::query()->count();
-
-            $cbimsStats[] = [
-                'label' => 'Vaccine requests',
-                'value' => $requestCount,
-                'description' => 'Total vaccine stock requests',
-                'icon' => 'clipboard-list',
-                'tone' => 'amber',
-            ];
-        }
-
-        if (Schema::hasTable('vaccination_records')) {
-            $administeredCount = VaccinationRecord::query()->count();
-
-            $immunizationSummary['completed_doses'] = $administeredCount;
-
-            $cbimsStats[] = [
-                'label' => 'Vaccinations',
-                'value' => $administeredCount,
-                'description' => 'Completed vaccination records',
-                'icon' => 'calendar-check',
-                'tone' => 'violet',
-            ];
-        }
-
         return [
-            'cbimsStats' => array_slice($cbimsStats, 0, 4),
-            'immunizationSummary' => $immunizationSummary,
+            'registered_children' => Schema::hasTable('children')
+                ? Child::query()->count()
+                : null,
+            'active_villages' => Schema::hasTable('wards')
+                ? Ward::query()->count()
+                : null,
+            'active_vaccines' => Schema::hasTable('vaccines')
+                ? Vaccine::query()->where('is_active', true)->count()
+                : null,
+            'vaccine_requests_with_items' => Schema::hasTable('vaccine_requests')
+                ? VaccineRequest::query()->whereHas('items')->count()
+                : null,
+            'total_vaccine_requests' => Schema::hasTable('vaccine_requests')
+                ? VaccineRequest::query()->count()
+                : 0,
+            'completed_doses' => Schema::hasTable('vaccination_records')
+                ? VaccinationRecord::query()->count()
+                : null,
         ];
     }
 

@@ -37,19 +37,30 @@ class MyVillagesService extends Common
         int $userId,
         array $filters
     ): LengthAwarePaginator {
-        return $this->myVillagesRepository->paginateVillages($userId, $filters);
+        /** @var LengthAwarePaginator $villages */
+        $villages = $this->myVillagesRepository->paginateVillages($userId, $filters);
+
+        $villages->getCollection()->transform(
+            fn (object $village): object => $this->addCoverage($village)
+        );
+
+        return $villages;
     }
 
     public function villagesForExport(
         int $userId,
         array $filters
     ): Collection {
-        return $this->myVillagesRepository->villagesForExport($userId, $filters);
+        return $this->myVillagesRepository
+            ->villagesForExport($userId, $filters)
+            ->map(fn (object $village): object => $this->addCoverage($village));
     }
 
     public function findAssignedVillage(int $userId, int $wardId): ?object
     {
-        return $this->myVillagesRepository->findAssignedVillage($userId, $wardId);
+        $village = $this->myVillagesRepository->findAssignedVillage($userId, $wardId);
+
+        return $village ? $this->addCoverage($village) : null;
     }
 
     public function findAssignedWard(int $userId, int $wardId): ?Ward
@@ -60,5 +71,22 @@ class MyVillagesService extends Common
     public function upcomingSessions(int $userId, int $wardId): Collection
     {
         return $this->myVillagesRepository->upcomingSessions($userId, $wardId);
+    }
+
+    private function addCoverage(object $village): object
+    {
+        $village->households = (int) $village->households;
+        $village->children_count = (int) $village->children_count;
+        $village->vaccinated_children = (int) $village->vaccinated_children;
+        $village->due_children = (int) $village->due_children;
+        $village->upcoming_sessions = (int) $village->upcoming_sessions;
+
+        $village->coverage_percent = $village->children_count > 0
+            ? (int) round(
+                $village->vaccinated_children / $village->children_count * 100
+            )
+            : 0;
+
+        return $village;
     }
 }

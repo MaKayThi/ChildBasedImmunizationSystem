@@ -83,31 +83,21 @@ class MyVillagesRepository extends BaseRepository implements MyVillagesInterface
         int $userId,
         array $filters
     ): LengthAwarePaginator {
-        $villages = $this->villageQuery($userId, $filters)
+        return $this->villageQuery($userId, $filters)
             ->paginate(10)
             ->withQueryString();
-
-        $villages->getCollection()->transform(
-            fn (object $village): object => $this->addCoverage($village)
-        );
-
-        return $villages;
     }
 
     public function villagesForExport(
         int $userId,
         array $filters
     ): Collection {
-        return $this->villageQuery($userId, $filters)
-            ->get()
-            ->map(fn (object $village): object => $this->addCoverage($village));
+        return $this->villageQuery($userId, $filters)->get();
     }
 
     public function findAssignedVillage(int $userId, int $wardId): ?object
     {
-        $village = $this->villageQuery($userId, ['ward_id' => $wardId])->first();
-
-        return $village ? $this->addCoverage($village) : null;
+        return $this->villageQuery($userId, ['ward_id' => $wardId])->first();
     }
 
 
@@ -310,20 +300,4 @@ class MyVillagesRepository extends BaseRepository implements MyVillagesInterface
             ->selectRaw('COALESCE(guardians.ward_id, user_addresses.ward_id) AS ward_id');
     }
 
-    private function addCoverage(object $village): object
-    {
-        $village->households = (int) $village->households;
-        $village->children_count = (int) $village->children_count;
-        $village->vaccinated_children = (int) $village->vaccinated_children;
-        $village->due_children = (int) $village->due_children;
-        $village->upcoming_sessions = (int) $village->upcoming_sessions;
-
-        $village->coverage_percent = $village->children_count > 0
-            ? (int) round(
-                $village->vaccinated_children / $village->children_count * 100
-            )
-            : 0;
-
-        return $village;
-    }
 }

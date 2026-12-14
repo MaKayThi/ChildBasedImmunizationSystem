@@ -3,8 +3,8 @@
 namespace App\Services;
 
 use App\Contracts\VaccinationRecordInterface;
+use App\Models\VaccinationRecord;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class VaccinationRecordService extends Common
@@ -64,59 +64,65 @@ class VaccinationRecordService extends Common
         );
     }
 
+    public function getExportRows(Collection $wardIds, array $filters = []): array
+    {
+        return $this->getExportRecords($wardIds, $filters)
+            ->map(function ($record): array {
+                $guardian = $record->child?->guardian;
+                $village = $guardian?->ward;
+
+                if ($guardian && $guardian->ward_id === null) {
+                    $village = $guardian->user?->userAddresses
+                        ?->first()?->ward;
+                }
+
+                return [
+                    $record->child_id,
+                    $record->child?->full_name ?? '',
+                    $village?->name ?? '',
+                    $record->vaccine?->vaccine_name ?? '',
+                    $record->dose_number,
+                    $record->administered_at?->format('Y-m-d') ?? '',
+                    $record->administeredBy?->name ?? '',
+                    $record->verified_by_user_id ? 'Verified' : 'Recorded',
+                ];
+            })
+            ->all();
+    }
+
     public function storeVaccinationRecord(
         array $data,
         int $userId,
         Collection $wardIds
-    ) {
-        return DB::transaction(function () use ($data, $userId, $wardIds) {
-            $childId = (int) $data['child_id'];
-            $vaccineId = (int) $data['vaccine_id'];
-            $doseNumber = (int) $data['dose_number'];
+    ): ?VaccinationRecord {
+        $childId = (int) $data['child_id'];
+        $vaccineId = (int) $data['vaccine_id'];
+        $doseNumber = (int) $data['dose_number'];
 
-            // Confirm the child belongs to an assigned village.
-            if (! $this->vaccinationRecordRepository->childIsAssigned(
-                $childId,
-                $wardIds
-            )) {
-                throw ValidationException::withMessages([
-                    'child_id' => 'You cannot record vaccinations for a child outside your assigned villages.',
-                ]);
-            }
+        if (! $this->vaccinationRecordRepository->childIsAssigned($childId, $wardIds)) {
+            return null;
+        }
 
-            // Prevent duplicate vaccination records.
-            if ($this->vaccinationRecordRepository->vaccinationRecordExists(
-                $childId,
-                $vaccineId,
-                $doseNumber
-            )) {
-                throw ValidationException::withMessages([
-                    'dose_number' => 'This vaccination dose has already been recorded.',
-                ]);
-            }
+        if (! $this->vaccinationRecordRepository->vaccineHasAvailableStock($vaccineId)) {
+            throw ValidationException::withMessages([
+                'vaccine_id' => 'This vaccine has no available stock.',
+            ]);
+        }
 
-            // Set the authenticated Health Worker on the server.
-            $data['administered_by_user_id'] = $userId;
-            $data['created_at'] = now();
+        if ($this->vaccinationRecordRepository->vaccinationRecordExists(
+            $childId,
+            $vaccineId,
+            $doseNumber
+        )) {
+            throw ValidationException::withMessages([
+                'dose_number' => 'This vaccination dose has already been recorded.',
+            ]);
+        }
 
-            // Complete the matching schedule and retrieve its ID.
-        $scheduleId = $this->vaccinationRecordRepository
-            ->completeMatchingSchedule(
-                $childId,
-                $vaccineId,
-                $doseNumber
-            );
+        $data['administered_by_user_id'] = $userId;
+        $data['created_at'] = now();
 
-        // Link the vaccination record to its schedule.
-        $data['schedule_id'] = $scheduleId;
-
-        // Create the vaccination record.
-        $record = $this->vaccinationRecordRepository
-            ->createVaccinationRecord($data);
-           
-            
-
-            return $record;
-        });
+        return $this->vaccinationRecordRepository
+            ->storeVaccinationRecord($data, $userId);
     }
 }

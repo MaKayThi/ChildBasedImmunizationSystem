@@ -36,9 +36,9 @@ class MyVillagesController extends Controller
         ]);
     }
 
-    public function myVillageShow(string $roleSlug, int $ward): View
+    public function myVillageShow(MyVillagesRequest $request, string $roleSlug, int $ward): View
     {
-        $userId = (int) request()->user()->getKey();
+        $userId = (int) $request->user()->getKey();
 
         $assignedWard = $this->myVillagesService->findAssignedWard($userId, $ward);
 

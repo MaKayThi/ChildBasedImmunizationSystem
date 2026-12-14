@@ -27,5 +27,8 @@ interface VaccinationRecordInterface extends BaseInterface
     public function createVaccinationRecord(array $data): Model;
 
     public function completeMatchingSchedule(int $childId,int $vaccineId, int $doseNumber): ?int;
-    
+
+    public function vaccineHasAvailableStock(int $vaccineId): bool;
+
+    public function storeVaccinationRecord(array $data, int $userId): Model;
 }

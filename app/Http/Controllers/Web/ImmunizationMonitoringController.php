@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Web;
 
-use App\Models\VaccinationRecord;
 use App\Http\Controllers\Controller;
 use App\Services\ImmunizationMonitoringService;
 use Illuminate\Contracts\View\View;
@@ -16,7 +15,8 @@ class ImmunizationMonitoringController extends Controller
 
     public function __invoke(): View
     {
-        $this->authorize('viewAny', VaccinationRecord::class);
+        $this->authorize('immunization-monitoring.viewAny');
+
         return view('immunization-monitoring.index', [
             'isHealthWorker' => false,
             ...$this->service->monitoringData(),

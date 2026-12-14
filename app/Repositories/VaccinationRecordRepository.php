@@ -9,12 +9,15 @@ use App\Models\MasterDataItem;
 use App\Models\User;
 use App\Models\Child;
 use App\Models\Vaccine;
+use App\Models\VaccineStock;
+use App\Models\VaccineStockBatch;
 use App\Models\Ward;
 use App\Models\VaccinationSession;
 use Illuminate\Support\Collection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use RuntimeException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class VaccinationRecordRepository extends BaseRepository implements VaccinationRecordInterface
 {
@@ -88,7 +91,6 @@ class VaccinationRecordRepository extends BaseRepository implements VaccinationR
     {
         $children = $this->getAssignedChildren($wardIds);
 
-        // Vaccination recording does not check or deduct central stock.
         $vaccines = Vaccine::query()
             ->where('is_active', true)
             ->orderBy('vaccine_name')
@@ -185,6 +187,62 @@ class VaccinationRecordRepository extends BaseRepository implements VaccinationR
         return VaccinationRecord::create($data);
     }
 
+    public function vaccineHasAvailableStock(int $vaccineId): bool
+    {
+        return VaccineStockBatch::query()
+            ->join('vaccine_stock', 'vaccine_stock_batches.batch_id', '=', 'vaccine_stock.batch_id')
+            ->where('vaccine_stock_batches.vaccine_id', $vaccineId)
+            ->whereDate('vaccine_stock_batches.expiry_date', '>=', today())
+            ->where('vaccine_stock.quantity_on_hand', '>', 0)
+            ->exists();
+    }
+
+    public function storeVaccinationRecord(array $data, int $userId): VaccinationRecord
+    {
+        return DB::transaction(function () use ($data, $userId): VaccinationRecord {
+            $childId = (int) $data['child_id'];
+            $vaccineId = (int) $data['vaccine_id'];
+            $doseNumber = (int) $data['dose_number'];
+
+            $batch = VaccineStockBatch::query()
+                ->join('vaccine_stock', 'vaccine_stock_batches.batch_id', '=', 'vaccine_stock.batch_id')
+                ->where('vaccine_stock_batches.vaccine_id', $vaccineId)
+                ->whereDate('vaccine_stock_batches.expiry_date', '>=', today())
+                ->where('vaccine_stock.quantity_on_hand', '>', 0)
+                ->orderBy('vaccine_stock_batches.expiry_date')
+                ->orderBy('vaccine_stock_batches.batch_id')
+                ->lockForUpdate()
+                ->first(['vaccine_stock_batches.*']);
+
+            if (! $batch) {
+                throw ValidationException::withMessages([
+                    'vaccine_id' => 'This vaccine has no available stock.',
+                ]);
+            }
+
+            $stock = VaccineStock::query()
+                ->where('batch_id', $batch->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $stock->quantity_on_hand = (int) $stock->quantity_on_hand - 1;
+            $stock->save();
+
+            $scheduleId = $this->completeMatchingSchedule(
+                $childId,
+                $vaccineId,
+                $doseNumber
+            );
+
+            $data['batch_id'] = $batch->getKey();
+            $data['schedule_id'] = $scheduleId;
+            $data['administered_by_user_id'] = $userId;
+            $data['created_at'] = now();
+
+            return VaccinationRecord::create($data);
+        });
+    }
+
     public function completeMatchingSchedule(
     int $childId,
     int $vaccineId,
@@ -208,13 +266,9 @@ class VaccinationRecordRepository extends BaseRepository implements VaccinationR
         })
         ->first();
 
-    if (! $completedStatus) {
-        throw new RuntimeException(
-            'The completed status is missing from the status master data category.'
-        );
+    if ($completedStatus) {
+        $schedule->status_value_id = $completedStatus->getKey();
     }
-
-    $schedule->status_value_id = $completedStatus->getKey();
     $schedule->completed_at = now();
     $schedule->save();
 

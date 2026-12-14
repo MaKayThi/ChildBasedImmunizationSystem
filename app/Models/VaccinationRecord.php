@@ -15,6 +15,7 @@ class VaccinationRecord extends BaseModel
         'vaccine_id',
         'schedule_id',
         'session_id',
+        'batch_id',
         'dose_number',
         'administered_at',
         'administered_by_user_id',

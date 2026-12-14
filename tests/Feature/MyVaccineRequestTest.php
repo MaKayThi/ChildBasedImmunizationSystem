@@ -136,6 +136,92 @@ class MyVaccineRequestTest extends TestCase
         ]);
     }
 
+    public function test_requesting_health_worker_can_confirm_receipt_of_a_shipped_request(): void
+    {
+        $this->seedStatuses();
+        [$worker, $assignedWard] = $this->createWorkerWithWards();
+        $vaccine = Vaccine::create(['vaccine_name' => 'BCG', 'is_active' => true]);
+        $request = $this->createRequest($worker, $assignedWard, $vaccine, 'shipped');
+
+        $this->actingAs($worker)
+            ->get(route('role.my-vaccine-requests.show', [
+                'roleSlug' => 'health-worker',
+                'vaccineRequest' => $request,
+            ]))
+            ->assertOk()
+            ->assertSee('Confirm Receipt');
+
+        $this->post(route('role.my-vaccine-requests.receive', [
+            'roleSlug' => 'health-worker',
+            'vaccineRequest' => $request,
+        ]))
+            ->assertRedirect(route('role.my-vaccine-requests.show', [
+                'roleSlug' => 'health-worker',
+                'vaccineRequest' => $request,
+            ]))
+            ->assertSessionHas('success', 'Vaccine request receipt confirmed.');
+
+        $this->assertDatabaseHas('vaccine_requests', [
+            'request_id' => $request->request_id,
+            'status_value_id' => $this->statusId('received'),
+        ]);
+
+        $this->get(route('role.my-vaccine-requests.show', [
+            'roleSlug' => 'health-worker',
+            'vaccineRequest' => $request,
+        ]))
+            ->assertOk()
+            ->assertSee('Received')
+            ->assertDontSee('Confirm Receipt');
+    }
+
+    public function test_receipt_confirmation_rejects_unshipped_and_other_workers_requests(): void
+    {
+        $this->seedStatuses();
+        [$worker, $assignedWard] = $this->createWorkerWithWards();
+        $vaccine = Vaccine::create(['vaccine_name' => 'BCG', 'is_active' => true]);
+        $pendingRequest = $this->createRequest(
+            $worker,
+            $assignedWard,
+            $vaccine,
+            'pending'
+        );
+        $otherWorker = User::factory()->create(['email_verified_at' => now()]);
+        $otherWorker->assignRole($worker->roles()->first());
+        $otherWorkersRequest = $this->createRequest(
+            $otherWorker,
+            $assignedWard,
+            $vaccine,
+            'shipped'
+        );
+
+        $this->actingAs($worker)
+            ->from(route('role.my-vaccine-requests.show', [
+                'roleSlug' => 'health-worker',
+                'vaccineRequest' => $pendingRequest,
+            ]))
+            ->post(route('role.my-vaccine-requests.receive', [
+                'roleSlug' => 'health-worker',
+                'vaccineRequest' => $pendingRequest,
+            ]))
+            ->assertRedirect()
+            ->assertSessionHasErrors('request');
+
+        $this->post(route('role.my-vaccine-requests.receive', [
+            'roleSlug' => 'health-worker',
+            'vaccineRequest' => $otherWorkersRequest,
+        ]))->assertNotFound();
+
+        $this->assertDatabaseHas('vaccine_requests', [
+            'request_id' => $pendingRequest->request_id,
+            'status_value_id' => $this->statusId('pending'),
+        ]);
+        $this->assertDatabaseHas('vaccine_requests', [
+            'request_id' => $otherWorkersRequest->request_id,
+            'status_value_id' => $this->statusId('shipped'),
+        ]);
+    }
+
     public function test_health_worker_cannot_submit_for_unassigned_village_or_duplicate_vaccine_items(): void
     {
         $this->seedStatuses();

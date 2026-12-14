@@ -24,7 +24,7 @@ class VaccinationRecordManagementTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_create_form_shows_only_assigned_children_and_vaccines_with_available_stock(): void
+    public function test_create_form_shows_only_assigned_children_and_all_active_vaccines(): void
     {
         [$worker, $assignedWard, $otherWard] = $this->createWorkerWithWards();
         $this->createChild($assignedWard, 'Assigned Child');
@@ -40,7 +40,7 @@ class VaccinationRecordManagementTest extends TestCase
             ->assertSee('Assigned Child')
             ->assertDontSee('Outside Child')
             ->assertSee('BCG')
-            ->assertDontSee('OPV');
+            ->assertSee('OPV');
     }
 
     public function test_saving_a_record_consumes_earliest_expiring_stock_and_completes_matching_schedule(): void

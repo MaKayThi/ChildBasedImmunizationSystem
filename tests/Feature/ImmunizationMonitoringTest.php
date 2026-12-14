@@ -257,6 +257,51 @@ class ImmunizationMonitoringTest extends TestCase
             ->assertSee('1 doses');
     }
 
+    public function test_monitoring_coverage_bars_reflect_the_coverage_percentage(): void
+    {
+        $manager = $this->createMonitoringManager();
+        $ward = $this->createWard();
+        $vaccine = Vaccine::create([
+            'vaccine_name' => 'Partial Coverage BCG',
+            'is_active' => true,
+        ]);
+        $children = collect(range(1, 2))->map(function (int $number) use ($ward): Child {
+            $parent = User::factory()->create();
+            $guardian = Guardian::create([
+                'user_id' => $parent->id,
+                'ward_id' => $ward->id,
+            ]);
+
+            return Child::create([
+                'guardian_id' => $guardian->guardian_id,
+                'full_name' => 'Coverage Child '.$number,
+                'date_of_birth' => today()->subYears(2),
+            ]);
+        });
+        $batch = VaccineStockBatch::create([
+            'vaccine_id' => $vaccine->vaccine_id,
+            'batch_number' => 'PARTIAL-COVERAGE-01',
+            'expiry_date' => today()->addYear(),
+        ]);
+        VaccinationRecord::create([
+            'child_id' => $children->first()->child_id,
+            'vaccine_id' => $vaccine->vaccine_id,
+            'dose_number' => 1,
+            'batch_id' => $batch->batch_id,
+            'administered_at' => now(),
+            'administered_by_user_id' => $manager->id,
+        ]);
+
+        $this->actingAs($manager)
+            ->get(route('role.immunization-monitoring.index', [
+                'roleSlug' => 'monitoring-admin',
+            ]))
+            ->assertOk()
+            ->assertSee('1 / 2 children')
+            ->assertSee('aria-valuenow="50"', false)
+            ->assertSee('style="width: 50%;"', false);
+    }
+
     public function test_monitoring_dashboard_renders_empty_states_and_requires_monitoring_permission(): void
     {
         $manager = $this->createMonitoringManager();

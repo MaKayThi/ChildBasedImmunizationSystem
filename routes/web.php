@@ -191,25 +191,28 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
             ->name('my-vaccine-requests.')
             ->controller(MyVaccineRequestController::class)
             ->group(function () {
-                Route::get('/', 'index')->name('index');
-                Route::get('/create', 'create')->name('create');
-                Route::post('/', 'store')->name('store');
-                Route::get('/export', 'export')->name('export');
-                Route::get('/{vaccineRequest}', 'show')->whereNumber('vaccineRequest')->name('show');
+                Route::get('/', 'myVaccineRequestsIndex')->name('index');
+                Route::get('/create', 'createMyVaccineRequest')->name('create');
+                Route::post('/', 'storeMyVaccineRequest')->name('store');
+                Route::get('/export', 'exportMyVaccineRequests')->name('export');
+                Route::post('/{vaccineRequest}/receive', 'receiveMyVaccineRequest')
+                    ->whereNumber('vaccineRequest')
+                    ->name('receive');
+                Route::get('/{vaccineRequest}', 'myVaccineRequestShow')->whereNumber('vaccineRequest')->name('show');
             });
 
         Route::prefix('my-vaccination-sessions')
             ->name('my-vaccination-sessions.')
             ->controller(MyVaccinationSessionController::class)
             ->group(function () {
-                Route::get('/', 'index')->name('index');
-                Route::get('/create', 'create')->name('create');
-                Route::post('/', 'store')->name('store');
+                Route::get('/', 'myVaccinationSessionsIndex')->name('index');
+                Route::get('/create', 'createMyVaccinationSession')->name('create');
+                Route::post('/', 'storeMyVaccinationSession')->name('store');
                 Route::get('/export', 'export')->name('export');
                 Route::get('/eligible-children', 'eligibleChildren')->name('eligible-children');
-                Route::get('/{session}/edit', 'edit')->whereNumber('session')->name('edit');
-                Route::put('/{session}', 'update')->whereNumber('session')->name('update');
-                Route::get('/{session}', 'show')->whereNumber('session')->name('show');
+                Route::get('/{session}/edit', 'editMyVaccinationSession')->whereNumber('session')->name('edit');
+                Route::put('/{session}', 'updateMyVaccinationSession')->whereNumber('session')->name('update');
+                Route::get('/{session}', 'myVaccinationSessionShow')->whereNumber('session')->name('show');
             });
 
         Route::get('/immunization-monitoring', ImmunizationMonitoringController::class)
@@ -220,10 +223,10 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
             ->name('my-immunization-monitoring.')
             ->controller(MyImmunizationScheduleController::class)
             ->group(function () {
-                Route::get('/', 'index')->name('index');
-                Route::get('/export', 'export')->name('export');
-                Route::get('/schedules/{schedule}/edit', 'edit')->whereNumber('schedule')->name('edit');
-                Route::put('/schedules/{schedule}', 'update')->whereNumber('schedule')->name('update');
+                Route::get('/', 'myImmunizationMonitoringIndex')->name('index');
+                Route::get('/export', 'exportMyImmunizationMonitoring')->name('export');
+                Route::get('/schedules/{schedule}/edit', 'editMyImmunizationSchedule')->whereNumber('schedule')->name('edit');
+                Route::put('/schedules/{schedule}', 'updateMyImmunizationSchedule')->whereNumber('schedule')->name('update');
             });
 
             Route::prefix('health-workers')

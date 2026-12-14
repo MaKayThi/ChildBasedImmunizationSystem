@@ -1,0 +1,255 @@
+<?php
+
+namespace App\Services;
+
+use App\Contracts\MyImmunizationMonitoringInterface;
+use App\Models\User;
+use App\Models\VaccinationSchedule;
+use Illuminate\Support\LazyCollection;
+use Illuminate\Validation\ValidationException;
+
+class MyImmunizationMonitoringService extends Common
+{
+    public const TABS = [
+        'all' => 'All Schedules',
+        'upcoming' => 'Upcoming',
+        'due-overdue' => 'Due / Overdue',
+        'defaulter-follow-up' => 'Defaulter / Follow-up',
+    ];
+
+    public const STATUSES = [
+        'upcoming' => 'Upcoming',
+        'due' => 'Due',
+        'overdue' => 'Overdue',
+        'completed' => 'Completed',
+    ];
+
+    protected MyImmunizationMonitoringInterface $monitoringRepository;
+
+    public function __construct(MyImmunizationMonitoringInterface $repository)
+    {
+        parent::__construct($repository);
+        $this->monitoringRepository = $repository;
+    }
+
+    public function indexData(User $user, array $filters): array
+    {
+        $filters = $this->normalizeFilters($filters);
+        $wardIds = $this->monitoringRepository->activeWardIds(
+            (int) $user->getKey()
+        );
+        $this->assertVillageFilterAssigned($filters, $wardIds);
+
+        $dueThrough = today()->addDays(30)->toDateString();
+        $counts = $this->monitoringRepository->monitoringCounts(
+            $wardIds,
+            $dueThrough
+        );
+
+        return [
+            'schedules' => $this->monitoringRepository->schedules(
+                $wardIds,
+                $filters,
+                $dueThrough
+            ),
+            'villages' => $this->monitoringRepository->assignedVillages($wardIds),
+            'vaccines' => $this->monitoringRepository->activeVaccines(),
+            'filters' => $filters,
+            'tabs' => self::TABS,
+            'statuses' => self::STATUSES,
+            'stats' => [
+                'upcoming' => $counts['upcoming'],
+                'due_overdue' => $counts['due_overdue'],
+                'completed' => $counts['completed'],
+                'follow_up' => $counts['follow_up'],
+            ],
+            'tabCounts' => [
+                'all' => $counts['all'],
+                'upcoming' => $counts['upcoming'],
+                'due-overdue' => $counts['due_overdue'],
+                'defaulter-follow-up' => $counts['defaulter_follow_up'],
+            ],
+        ];
+    }
+
+    public function exportRows(User $user, array $filters): LazyCollection
+    {
+        $filters = $this->normalizeFilters($filters);
+        $wardIds = $this->monitoringRepository->activeWardIds(
+            (int) $user->getKey()
+        );
+        $this->assertVillageFilterAssigned($filters, $wardIds);
+        $dueThrough = today()->addDays(30)->toDateString();
+
+        return LazyCollection::make(function () use ($wardIds, $filters, $dueThrough) {
+            $afterId = 0;
+            $limit = 500;
+
+            do {
+                $schedules = $this->monitoringRepository->exportChunk(
+                    $wardIds,
+                    $filters,
+                    $dueThrough,
+                    $afterId,
+                    $limit
+                );
+
+                foreach ($schedules as $schedule) {
+                    yield $this->exportRow($schedule);
+                }
+
+                if ($schedules->isEmpty()) {
+                    break;
+                }
+
+                $afterId = (int) $schedules->last()->schedule_id;
+            } while ($schedules->count() === $limit);
+        });
+    }
+
+    public function findScheduleForEdit(
+        int $scheduleId,
+        User $user
+    ): ?VaccinationSchedule {
+        $wardIds = $this->monitoringRepository->activeWardIds(
+            (int) $user->getKey()
+        );
+        $schedule = $this->monitoringRepository->findAssignedSchedule(
+            $scheduleId,
+            $wardIds
+        );
+
+        if (! $schedule || $schedule->completed_at) {
+            return null;
+        }
+
+        return $schedule;
+    }
+
+    public function updateSchedule(
+        int $scheduleId,
+        array $data,
+        User $user
+    ): bool {
+        $wardIds = $this->monitoringRepository->activeWardIds(
+            (int) $user->getKey()
+        );
+        $schedule = $this->monitoringRepository->findAssignedSchedule(
+            $scheduleId,
+            $wardIds
+        );
+
+        if (! $schedule || $schedule->completed_at) {
+            return false;
+        }
+
+        if (! empty($data['reminder_date']) && empty($data['due_date'])) {
+            throw ValidationException::withMessages([
+                'reminder_date' => 'Set a due date before scheduling a reminder.',
+            ]);
+        }
+
+        if (
+            ! empty($data['reminder_date'])
+            && $data['reminder_date'] > $data['due_date']
+        ) {
+            throw ValidationException::withMessages([
+                'reminder_date' => 'The reminder date must be on or before the due date.',
+            ]);
+        }
+
+        return $this->monitoringRepository->updateAssignedSchedule(
+            $scheduleId,
+            $wardIds,
+            $data
+        );
+    }
+
+    private function assertVillageFilterAssigned(array $filters, $wardIds): void
+    {
+        if (
+            ($filters['village_id'] ?? '') !== ''
+            && ! $wardIds->contains((int) $filters['village_id'])
+        ) {
+            throw ValidationException::withMessages([
+                'village_id' => 'Select one of your currently assigned villages.',
+            ]);
+        }
+    }
+
+    private function normalizeFilters(array $filters): array
+    {
+        $defaults = [
+            'search' => '',
+            'village_id' => '',
+            'vaccine_id' => '',
+            'status' => '',
+            'tab' => 'all',
+            'date_from' => '',
+            'date_to' => '',
+        ];
+        $filters = array_replace($defaults, $filters);
+
+        foreach ($filters as $key => $value) {
+            if ($value === null) {
+                $filters[$key] = $defaults[$key];
+            }
+        }
+
+        return $filters;
+    }
+
+    private function exportRow(VaccinationSchedule $schedule): array
+    {
+        return [
+            'SCH-'.str_pad((string) $schedule->schedule_id, 3, '0', STR_PAD_LEFT),
+            'CH-'.str_pad((string) $schedule->child?->child_id, 3, '0', STR_PAD_LEFT),
+            $this->csvCell($schedule->child?->full_name),
+            $this->csvCell($this->villageName($schedule)),
+            $this->csvCell($schedule->vaccine?->vaccine_name),
+            $schedule->dose_number,
+            $schedule->due_date?->format('d M Y') ?? '',
+            $this->scheduleStatus($schedule),
+            $schedule->latestRecord?->administered_at?->format('d M Y') ?? '',
+        ];
+    }
+
+    private function scheduleStatus(VaccinationSchedule $schedule): string
+    {
+        if ($schedule->completed_at) {
+            return 'Completed';
+        }
+
+        if (! $schedule->due_date) {
+            return 'Scheduled';
+        }
+
+        if ($schedule->due_date->lt(today())) {
+            return 'Overdue';
+        }
+
+        if ($schedule->due_date->lte(today()->addDays(30))) {
+            return 'Due';
+        }
+
+        return 'Upcoming';
+    }
+
+    private function villageName(VaccinationSchedule $schedule): string
+    {
+        $guardian = $schedule->child?->guardian;
+
+        return $guardian?->user?->userAddresses?->first()?->ward?->name
+            ?? $guardian?->ward?->name
+            ?? '—';
+    }
+
+    private function csvCell(?string $value): string
+    {
+        $value = (string) $value;
+
+        return preg_match('/^\s*[=+\-@]/', $value) === 1
+            ? "'".$value
+            : $value;
+    }
+}

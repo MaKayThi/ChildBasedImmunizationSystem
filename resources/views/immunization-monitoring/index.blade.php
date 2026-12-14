@@ -83,7 +83,7 @@
                                 <span class="shrink-0 text-xs text-slate-500">{{ number_format($vaccine->children_covered) }} / {{ number_format($stats['registered_children']) }} children <span class="ml-1 font-semibold text-slate-800">{{ $vaccine->coverage_percent }}%</span></span>
                             </div>
                             <div class="h-2.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="{{ $vaccine->vaccine_name }} coverage" aria-valuenow="{{ $vaccine->coverage_percent }}" aria-valuemin="0" aria-valuemax="100">
-                                <div class="h-full rounded-full bg-sky-600 transition-all" @style(['width' => min(100, $vaccine->coverage_percent) . '%'])></div>
+                                <div class="h-full rounded-full bg-sky-600 transition-all" style="width: {{ max(0, min(100, (int) $vaccine->coverage_percent)) }}%;"></div>
                             </div>
                         </div>
                     @endforeach
@@ -116,7 +116,7 @@
                                 <span class="shrink-0 text-xs text-slate-500">{{ number_format($village->vaccinated_children) }} / {{ number_format($village->registered_children) }} children <span class="ml-1 font-semibold text-slate-800">{{ $village->coverage_percent }}%</span></span>
                             </div>
                             <div class="h-2.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="{{ $village->name }} vaccination coverage" aria-valuenow="{{ $village->coverage_percent }}" aria-valuemin="0" aria-valuemax="100">
-                                <div class="h-full rounded-full bg-emerald-500 transition-all" @style(['width' => min(100, $village->coverage_percent) . '%'])></div>
+                                <div class="h-full rounded-full bg-emerald-500 transition-all" style="width: {{ max(0, min(100, (int) $village->coverage_percent)) }}%;"></div>
                             </div>
                         </div>
                     @endforeach

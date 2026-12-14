@@ -96,7 +96,7 @@ class users extends common
             unset($data['roles'], $data['roles_present']);
 
             $user = $this->userRepository->create($data);
-            $user->syncRoles($roles);
+            $this->syncRoleIds($user, $roles);
 
             return $user->load('roles');
         });
@@ -113,10 +113,20 @@ class users extends common
             }
 
             $user->update($data);
-            $user->syncRoles($roles);
+            $this->syncRoleIds($user, $roles);
 
             return $user->refresh()->load('roles');
         });
+    }
+
+    private function syncRoleIds(User $user, array $roleIds): void
+    {
+        $roles = Role::query()
+            ->where('guard_name', 'web')
+            ->whereKey($roleIds)
+            ->get();
+
+        $user->syncRoles($roles);
     }
 
     public function deleteForAdministration(User $user): void

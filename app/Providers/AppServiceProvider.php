@@ -24,6 +24,9 @@ use App\Contracts\UserInterface;
 use App\Contracts\HealthWorkerDashboardInterface;
 use App\Contracts\ChildManagementInterface;
 use App\Contracts\VaccinationRecordInterface;
+use App\Contracts\MyVaccinationSessionInterface;
+use App\Contracts\MyVaccineRequestInterface;
+use App\Contracts\MyImmunizationMonitoringInterface;
 
 use App\Contracts\MyVillagesInterface;
 
@@ -37,6 +40,9 @@ use App\Repositories\HealthEducationRepository;
 use App\Repositories\HealthWorkerDashboardRepository;
 use App\Repositories\MyVillagesRepository;
 use App\Repositories\VaccinationRecordRepository;
+use App\Repositories\MyVaccinationSessionRepository;
+use App\Repositories\MyVaccineRequestRepository;
+use App\Repositories\MyImmunizationMonitoringRepository;
 
 
 use App\Repositories\ClientProfileRepository;
@@ -80,6 +86,9 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(MyVillagesInterface::class, MyVillagesRepository::class);
         $this->app->bind(HealthWorkerDashboardInterface::class,HealthWorkerDashboardRepository::class);
         $this->app->bind(VaccinationRecordInterface::class,VaccinationRecordRepository::class);
+        $this->app->bind(MyVaccinationSessionInterface::class, MyVaccinationSessionRepository::class);
+        $this->app->bind(MyVaccineRequestInterface::class, MyVaccineRequestRepository::class);
+        $this->app->bind(MyImmunizationMonitoringInterface::class, MyImmunizationMonitoringRepository::class);
     
     
         }

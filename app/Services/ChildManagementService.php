@@ -2,194 +2,174 @@
 
 namespace App\Services;
 
+use App\Contracts\ChildManagementInterface;
 use App\Models\Child;
 use App\Models\ChildRegistration;
-use App\Contracts\ChildManagementInterface;
 use App\Models\ImmunizationGuideline;
 use App\Models\MasterDataItem;
 use App\Models\VaccinationSchedule;
 use Carbon\Carbon;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class ChildManagementService extends Common
 {
-    private ChildManagementInterface $childRepository;
+    private const GUARDIAN_RELATIONSHIPS = [
+        'Mother', 'Father', 'Parent', 'Grandparent', 'Sibling', 'Other',
+    ];
 
     public function __construct(ChildManagementInterface $repository)
     {
         parent::__construct($repository);
-
-        $this->childRepository = $repository;
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Child Management Queries
-    |--------------------------------------------------------------------------
-    */
+    /** @return ChildManagementInterface */
+    protected function repo(): ChildManagementInterface
+    {
+        return $this->repository;
+    }
 
     public function activeWardIds(int $userId): Collection
     {
-        return $this->childRepository->activeWardIds($userId);
-    }
-
-    public function assignedWards(Collection $wardIds): EloquentCollection
-    {
-        return $this->childRepository->assignedWards($wardIds);
-    }
-
-    public function genderOptions(): EloquentCollection
-    {
-        return $this->childRepository->genderOptions();
+        return $this->repo()->activeWardIds($userId);
     }
 
     public function isActiveGenderOption(int $genderId): bool
     {
-        return $this->childRepository->isActiveGenderOption($genderId);
+        return $this->repo()->isActiveGenderOption($genderId);
     }
 
-    public function childrenForIndex(
-        array $filters,
-        Collection $wardIds
-    ): LengthAwarePaginator {
-        return $this->childRepository->childrenForIndex(
-            $filters,
-            $wardIds
-        );
-    }
-
-    public function registrationsForIndex(
-        array $filters,
-        Collection $wardIds
-    ): LengthAwarePaginator {
-        return $this->childRepository->registrationsForIndex(
-            $filters,
-            $wardIds
-        );
-    }
-
-    public function childStats(Collection $wardIds): array
+    public function childIsAssigned(int $childId, Collection $wardIds): bool
     {
-        return $this->childRepository->childStats($wardIds);
+        return $this->repo()->childIsAssigned($childId, $wardIds);
     }
 
-    public function workerWards(Collection $wardIds): EloquentCollection
+    public function healthWorkerIndexData(array $filters, int $userId): array
     {
-        return $this->childRepository->workerWards($wardIds);
+        $wardIds = $this->activeWardIds($userId);
+        $tab = $filters['tab'] ?? 'children';
+
+        return [
+            'tab' => $tab,
+            'records' => $tab === 'children'
+                ? $this->repo()->childrenForIndex($filters, $wardIds)
+                : $this->repo()->registrationsForIndex($filters, $wardIds),
+            'filters' => $filters,
+            'villages' => $this->repo()->assignedWards($wardIds),
+            'genderOptions' => $this->repo()->genderOptions(),
+            'stats' => $this->repo()->childStats($wardIds),
+        ];
     }
 
-    public function townshipsForWards(
-        Collection $wardIds
-    ): EloquentCollection {
-        return $this->childRepository->townshipsForWards($wardIds);
+    public function workerCreateData(int $userId): array
+    {
+        $wardIds = $this->activeWardIds($userId);
+
+        return [
+            'villages' => $this->repo()->workerWards($wardIds),
+            'townships' => $this->repo()->townshipsForWards($wardIds),
+            'genderOptions' => $this->repo()->genderOptions(),
+            'guardianRelationships' => self::GUARDIAN_RELATIONSHIPS,
+        ];
     }
 
-    public function childIsAssigned(
-        int $childId,
-        Collection $wardIds
-    ): bool {
-        return $this->childRepository->childIsAssigned(
-            $childId,
-            $wardIds
-        );
+    public function findAssignedChild(int $childId, int $userId): Child
+    {
+        return $this->repo()->findAssignedChild($childId, $this->activeWardIds($userId));
     }
 
-    public function findAssignedChild(
-        int $childId,
-        Collection $wardIds
-    ): Child {
-        return $this->childRepository->findAssignedChild(
-            $childId,
-            $wardIds
-        );
+    public function findAssignedRegistration(int $registrationId, int $userId): ChildRegistration
+    {
+        return $this->repo()->findAssignedRegistration($registrationId, $this->activeWardIds($userId));
     }
 
-    public function findAssignedRegistration(
-        int $registrationId,
-        Collection $wardIds
-    ): ChildRegistration {
-        return $this->childRepository->findAssignedRegistration(
-            $registrationId,
-            $wardIds
-        );
-    }
-
-    public function parentRegistrations(
-        int $userId
-    ): LengthAwarePaginator {
-        return $this->childRepository->parentRegistrations($userId);
+    public function parentRegistrations(int $userId)
+    {
+        return $this->repo()->parentRegistrations($userId);
     }
 
     public function parentFormOptions(): array
     {
-        return $this->childRepository->parentFormOptions();
+        return $this->repo()->parentFormOptions();
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Automatic Vaccination Schedule Generation
-    |--------------------------------------------------------------------------
-    */
+    public function registerChildByHealthWorker(array $data, int $userId): Child
+    {
+        $wardIds = $this->activeWardIds($userId);
+        $ward = $this->repo()->findAssignedWard((int) $data['ward_id'], (int) $data['township_id'], $wardIds);
+
+        if (! $ward) {
+            throw ValidationException::withMessages([
+                'ward_id' => 'Select a village assigned to you in the selected township.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($data, $userId, $ward): Child {
+            $child = $this->repo()->createHealthWorkerChild($data, $userId, (int) $ward->getKey());
+            $this->generateVaccinationSchedules($child);
+
+            return $child;
+        });
+    }
+
+    public function verifyRegistration(ChildRegistration $childRegistration, int $reviewerId): void
+    {
+        DB::transaction(function () use ($childRegistration, $reviewerId): void {
+            $child = $this->repo()->verifyRegistration((int) $childRegistration->getKey(), $reviewerId);
+            $this->generateVaccinationSchedules($child);
+        });
+    }
+
+    public function requestCorrection(ChildRegistration $childRegistration, string $correctionNote, int $reviewerId): void
+    {
+        $this->repo()->requestCorrection((int) $childRegistration->getKey(), $correctionNote, $reviewerId);
+    }
+
+    public function submitParentRegistration(array $data, int $parentUserId): ChildRegistration
+    {
+        return $this->repo()->createParentRegistration($data, $parentUserId);
+    }
+
+    public function resubmitParentRegistration(ChildRegistration $childRegistration, array $data): bool
+    {
+        abort_unless($childRegistration->status === ChildRegistration::STATUS_CORRECTION_REQUESTED, 404);
+
+        return $this->repo()->resubmitParentRegistration((int) $childRegistration->getKey(), $data);
+    }
 
     private function generateVaccinationSchedules(Child $child): void
     {
         $plannedStatus = MasterDataItem::query()
             ->where('key', 'planned')
-            ->whereHas('category', function ($query): void {
-                $query->where('key', 'status');
-            })
+            ->whereHas('category', fn ($query) => $query->where('key', 'status'))
             ->firstOrFail();
 
         $child->loadMissing('sexValue');
-
         $childSex = $child->sexValue?->key;
-
         $dateOfBirth = Carbon::parse($child->date_of_birth);
-
         $today = today()->toDateString();
 
         $guidelines = ImmunizationGuideline::query()
             ->where('is_active', true)
-            ->where(function ($query) use ($today): void {
-                $query->whereNull('effective_from')
-                    ->orWhereDate('effective_from', '<=', $today);
-            })
-            ->where(function ($query) use ($today): void {
-                $query->whereNull('effective_until')
-                    ->orWhereDate('effective_until', '>=', $today);
-            })
-            ->whereHas('vaccine', function ($query): void {
-                $query->where('is_active', true);
-            })
+            ->where(fn ($q) => $q->whereNull('effective_from')->orWhereDate('effective_from', '<=', $today))
+            ->where(fn ($q) => $q->whereNull('effective_until')->orWhereDate('effective_until', '>=', $today))
+            ->whereHas('vaccine', fn ($q) => $q->where('is_active', true))
             ->get();
 
         foreach ($guidelines as $guideline) {
-            // Skip guidelines restricted to another sex.
-            if (
-                $guideline->target_sex !== null
-                && $guideline->target_sex !== $childSex
-            ) {
+            if ($guideline->target_sex !== null && $guideline->target_sex !== $childSex) {
                 continue;
             }
 
-            // Calculate the recommended date from the child's DOB.
             if ($guideline->recommended_age_days !== null) {
-                $dueDate = $dateOfBirth->copy()
-                    ->addDays($guideline->recommended_age_days);
+                $dueDate = $dateOfBirth->copy()->addDays($guideline->recommended_age_days);
             } elseif ($guideline->recommended_age_months !== null) {
-                $dueDate = $dateOfBirth->copy()
-                    ->addMonthsNoOverflow(
-                        $guideline->recommended_age_months
-                    );
+                $dueDate = $dateOfBirth->copy()->addMonthsNoOverflow($guideline->recommended_age_months);
             } else {
                 continue;
             }
 
-            // Avoid duplicate schedules for the same child and dose.
             VaccinationSchedule::query()->firstOrCreate(
                 [
                     'child_id' => $child->getKey(),
@@ -203,112 +183,5 @@ class ChildManagementService extends Common
                 ]
             );
         }
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Health Worker Child Registration
-    |--------------------------------------------------------------------------
-    */
-
-    public function registerChildByHealthWorker(
-        array $data,
-        int $userId,
-        Collection $wardIds
-    ): Child {
-        $ward = $this->childRepository->findAssignedWard(
-            (int) $data['ward_id'],
-            (int) $data['township_id'],
-            $wardIds
-        );
-
-        if (! $ward) {
-            throw ValidationException::withMessages([
-                'ward_id' => 'Select a village assigned to you in the selected township.',
-            ]);
-        }
-
-        return DB::transaction(function () use (
-            $data,
-            $userId,
-            $ward
-        ): Child {
-            $child = $this->childRepository->createHealthWorkerChild(
-                $data,
-                $userId,
-                (int) $ward->getKey()
-            );
-
-            $this->generateVaccinationSchedules($child);
-
-            return $child;
-        });
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Parent Registration Review
-    |--------------------------------------------------------------------------
-    */
-
-    public function verifyRegistration(
-        ChildRegistration $childRegistration,
-        int $reviewerId
-    ): void {
-        DB::transaction(function () use (
-            $childRegistration,
-            $reviewerId
-        ): void {
-            $child = $this->childRepository->verifyRegistration(
-                (int) $childRegistration->getKey(),
-                $reviewerId
-            );
-
-            $this->generateVaccinationSchedules($child);
-        });
-    }
-
-    public function requestCorrection(
-        ChildRegistration $childRegistration,
-        string $correctionNote,
-        int $reviewerId
-    ): void {
-        $this->childRepository->requestCorrection(
-            (int) $childRegistration->getKey(),
-            $correctionNote,
-            $reviewerId
-        );
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Parent Child Registration
-    |--------------------------------------------------------------------------
-    */
-
-    public function submitParentRegistration(
-        array $data,
-        int $parentUserId
-    ): ChildRegistration {
-        return $this->childRepository->createParentRegistration(
-            $data,
-            $parentUserId
-        );
-    }
-
-    public function resubmitParentRegistration(
-        ChildRegistration $childRegistration,
-        array $data
-    ): bool {
-        abort_unless(
-            $childRegistration->status
-                === ChildRegistration::STATUS_CORRECTION_REQUESTED,
-            404
-        );
-
-        return $this->childRepository->resubmitParentRegistration(
-            (int) $childRegistration->getKey(),
-            $data
-        );
     }
 }

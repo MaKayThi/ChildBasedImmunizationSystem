@@ -54,11 +54,13 @@ class VaccinationRecordController extends Controller
             (int) $user->getKey()
         );
 
-        $this->vaccinationRecordService->storeVaccinationRecord(
+        $record = $this->vaccinationRecordService->storeVaccinationRecord(
             $request->validated(),
             (int) $user->getKey(),
             $wardIds
         );
+
+        abort_unless($record, 404);
 
         return redirect()
             ->route('role.vaccination-records.index')
@@ -113,13 +115,13 @@ class VaccinationRecordController extends Controller
             (int) $user->getKey()
         );
 
-        $records = $this->vaccinationRecordService->getExportRecords(
+        $rows = $this->vaccinationRecordService->getExportRows(
             $wardIds,
             $request->validated()
         );
 
         return response()->streamDownload(
-            function () use ($records): void {
+            function () use ($rows): void {
                 $output = fopen('php://output', 'w');
 
                 fputcsv($output, [
@@ -133,28 +135,8 @@ class VaccinationRecordController extends Controller
                     'Status',
                 ]);
 
-                foreach ($records as $record) {
-                    $guardian = $record->child?->guardian;
-
-                    $village = $guardian?->ward;
-
-                    if ($guardian && $guardian->ward_id === null) {
-                        $village = $guardian->user?->userAddresses
-                            ?->first()?->ward;
-                    }
-
-                    fputcsv($output, [
-                        $record->child_id,
-                        $record->child?->full_name ?? '',
-                        $village?->name ?? '',
-                        $record->vaccine?->vaccine_name ?? '',
-                        $record->dose_number,
-                        $record->administered_at?->format('Y-m-d') ?? '',
-                        $record->administeredBy?->name ?? '',
-                        $record->verified_by_user_id
-                            ? 'Verified'
-                            : 'Recorded',
-                    ]);
+                foreach ($rows as $row) {
+                    fputcsv($output, $row);
                 }
 
                 fclose($output);
