@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Vaccination Records')
-@section('description', 'Manage and view actual vaccination records for your assigned villages.')
+@section('title', '')
+@section('description', '')
 
 @section('content')
 <section class="space-y-5" aria-labelledby="vaccination-records-title">

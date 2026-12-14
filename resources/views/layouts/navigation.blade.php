@@ -57,20 +57,6 @@
                 </a>
             </nav>
 
-            <p class="sidebar-label mt-8" :class="{ 'lg:hidden': sidebarCollapsed }">Account</p>
-            <nav class="space-y-1" aria-label="Health worker account">
-                <a href="{{ \App\Support\AdminDashboardAccess::profileUrlFor(auth()->user()) }}" @click="sidebarOpen = false" class="sidebar-link">
-                    <x-icon name="user-round" class="h-[18px] w-[18px] shrink-0" />
-                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Profile Settings</span>
-                </a>
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <button type="submit" class="sidebar-link w-full text-left">
-                        <x-icon name="log-out" class="h-[18px] w-[18px] shrink-0" />
-                        <span :class="{ 'lg:hidden': sidebarCollapsed }">Logout</span>
-                    </button>
-                </form>
-            </nav>
         @else
         @if (isset($availableRoles) && $availableRoles->count() > 1)
             <label for="active-role-switcher" class="sidebar-label">Active role</label>

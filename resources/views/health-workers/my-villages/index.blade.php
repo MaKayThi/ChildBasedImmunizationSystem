@@ -1,13 +1,12 @@
 @extends('layouts.app')
 
-@section('title', 'My Villages')
-@section('description', 'Review your assigned villages, vaccination coverage, and upcoming sessions.')
+@section('title', '')
+@section('description', '')
 
 @section('content')
 <section class="space-y-5" aria-labelledby="my-villages-heading">
     <header class="flex flex-wrap items-end justify-between gap-4">
         <div>
-            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-sky-700">Health Worker Workspace</p>
             <h2 id="my-villages-heading" class="mt-1 text-2xl font-semibold tracking-tight text-slate-900">My Villages</h2>
             <p class="mt-1 text-sm text-slate-500">Review village assignments, household counts, coverage, and upcoming sessions.</p>
         </div>

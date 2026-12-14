@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Vaccine Requests')
-@section('description', 'Track submitted vaccine requests and their approval status.')
+@section('title', '')
+@section('description', '')
 
 @section('content')
 <section class="space-y-5" aria-labelledby="my-vaccine-requests-heading">

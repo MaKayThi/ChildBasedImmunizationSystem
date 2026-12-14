@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Child Management')
-@section('description', 'Manage children registered in your assigned villages.')
+@section('title', '')
+@section('description', '')
 
 @section('content')
 <section class="space-y-5" aria-labelledby="child-management-heading">
@@ -9,7 +9,7 @@
         <div>
         @if ($tab === 'pending')
             <p class="text-xs font-semibold text-slate-500">
-                <a href="{{ route('role.children.index', ['tab' => 'children']) }}" class="hover:text-sky-700">Children</a>
+                <a href="{{ route('role.children.index', ['tab' => 'children']) }}" class="hover:text-sky-700">Child Management </a>
                 <span class="mx-1 text-slate-300">/</span> Pending Verification
             </p>
         @endif

@@ -1,15 +1,10 @@
 @extends('layouts.app')
 
-@section('title', 'Immunization Monitoring')
-@section('description', 'Manage vaccination schedules and follow-up activities in your assigned villages.')
+@section('title', '')
+@section('description', '')
 
 @section('content')
 <section class="space-y-5" aria-labelledby="immunization-schedules-heading">
-    <nav aria-label="Breadcrumb" class="text-xs font-medium text-slate-500">
-        <a href="{{ route('role.dashboard') }}" class="hover:text-sky-700">Health Worker</a>
-        <span class="mx-1.5 text-slate-300">/</span>
-        <span class="text-sky-800">Immunization Monitoring</span>
-    </nav>
 
     <header>
         <h2 id="immunization-schedules-heading" class="text-2xl font-semibold tracking-tight text-slate-900">Immunization Monitoring</h2>

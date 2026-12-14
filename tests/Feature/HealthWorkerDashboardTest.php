@@ -73,7 +73,7 @@ class HealthWorkerDashboardTest extends TestCase
             ->assertSee('Vaccination Records')
             ->assertSee('Vaccine Request')
             ->assertSee('Vaccination Sessions')
-            ->assertSee('Logout')
+            ->assertDontSee('Logout')
             ->assertSee('data-metric="total-children" data-value="1"', false)
             ->assertSee('data-metric="due-for-vaccination" data-value="1"', false)
             ->assertSee('data-metric="overdue-cases" data-value="1"', false)
