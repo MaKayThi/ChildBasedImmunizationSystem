@@ -21,8 +21,8 @@ final class ParentPortalAccess
             ->where('guard_name', 'web')
             ->get(['roles.id', 'roles.name', 'roles.guard_name']);
 
-        if ($roles->isNotEmpty()) {
-            return $roles->contains(fn (Role $role): bool => self::isParentRole($role));
+        if ($roles->contains(fn (Role $role): bool => self::isParentRole($role))) {
+            return true;
         }
 
         return Guardian::query()->where('user_id', $user->getKey())->exists()

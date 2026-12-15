@@ -29,10 +29,17 @@ class ParentChildRegistrationRequest extends FormRequest
                 'after:' . today()->subYears(18)->toDateString(),
             ],
 
+            'township_id' => [
+                'required',
+                'integer',
+                'exists:townships,id',
+            ],
+
             'ward_id' => [
                 'required',
                 'integer',
-                'exists:wards,id',
+                Rule::exists('wards', 'id')
+                    ->where('township_id', $this->input('township_id')),
             ],
 
             'sex_value_id' => [
@@ -51,6 +58,35 @@ class ParentChildRegistrationRequest extends FormRequest
                 'nullable',
                 'string',
                 'max:200',
+            ],
+
+            'prior_vaccinations' => [
+                'nullable',
+                'array',
+                'max:100',
+            ],
+
+            'prior_vaccinations.*' => [
+                'array',
+            ],
+
+            'prior_vaccinations.*.vaccine_id' => [
+                'required',
+                'integer',
+                'exists:vaccines,vaccine_id',
+            ],
+
+            'prior_vaccinations.*.dose_number' => [
+                'required',
+                'integer',
+                'between:1,100',
+            ],
+
+            'prior_vaccinations.*.administered_at' => [
+                'nullable',
+                'date',
+                'before_or_equal:today',
+                'after_or_equal:date_of_birth',
             ],
         ];
     }
@@ -71,6 +107,31 @@ class ParentChildRegistrationRequest extends FormRequest
                     'sex_value_id',
                     'Please select a valid active gender option.'
                 );
+            }
+        });
+
+        $validator->after(function ($validator): void {
+            $priorVaccinations = $this->input('prior_vaccinations', []);
+            if (! is_array($priorVaccinations)) {
+                return;
+            }
+
+            $seen = [];
+
+            foreach ($priorVaccinations as $index => $vaccination) {
+                if (! is_array($vaccination) || empty($vaccination['vaccine_id']) || empty($vaccination['dose_number'])) {
+                    continue;
+                }
+
+                $key = $vaccination['vaccine_id'].':'.$vaccination['dose_number'];
+                if (isset($seen[$key])) {
+                    $validator->errors()->add(
+                        "prior_vaccinations.{$index}.dose_number",
+                        'Each vaccine dose can only be listed once.'
+                    );
+                }
+
+                $seen[$key] = true;
             }
         });
     }

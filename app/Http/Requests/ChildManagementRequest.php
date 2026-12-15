@@ -29,7 +29,7 @@ class ChildManagementRequest extends FormRequest
         $tab = $this->input('tab', 'children');
 
         $allowedStatuses = $tab === 'children'
-            ? ['up_to_date', 'due', 'overdue']
+            ? ['up_to_date', 'due', 'overdue', 'manual_review']
             : [
                 ChildRegistration::STATUS_PENDING,
                 ChildRegistration::STATUS_CORRECTION_REQUESTED,

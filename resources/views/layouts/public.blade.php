@@ -19,7 +19,16 @@
 <body class="min-h-screen bg-white font-sans text-slate-800 antialiased">
 
     <div class="flex min-h-screen flex-col">
-        @php($showParentPortal = auth()->check() && \App\Support\ParentPortalAccess::isParentGuardian(auth()->user()))
+        @php
+            $showParentPortal = auth()->check() && \App\Support\ParentPortalAccess::isParentGuardian(auth()->user());
+            $activeParentMenuItem = $showParentPortal ? match (true) {
+                request()->routeIs('child-registrations.*') => 'register-child',
+                request()->routeIs('parent.children.*') => 'children',
+                request()->routeIs('parent.notifications.*') => 'notifications',
+                request()->routeIs('profile.*') => 'profile',
+                default => null,
+            } : null;
+        @endphp
 
         {{-- Header / Navigation --}}
         <header class="sticky top-0 z-40 border-b border-slate-100 bg-white/95 shadow-sm shadow-slate-900/[0.03] backdrop-blur">
@@ -27,7 +36,8 @@
             <nav
                 x-data="{
                     menuOpen: false,
-                    activeSection: @js(request()->routeIs('health-education.show') ? 'health-education' : 'home'),
+                    isLandingPage: @js(request()->routeIs('home')),
+                    activeSection: @js($activeParentMenuItem !== null ? 'parent-account' : (request()->routeIs('health-education.show') ? 'health-education' : 'home')),
 
                     init() {
                         // Set active menu based on URL hash
@@ -70,6 +80,8 @@ window.addEventListener('scroll', () => {
         this.activeSection = 'health-education';
         return;
     }
+
+    if (!this.isLandingPage) return;
 
     // Home active when scrolling to the top
     if (window.scrollY < 150) {
@@ -219,30 +231,50 @@ window.addEventListener('scroll', () => {
                     @else
 
                         @if ($showParentPortal)
+                            <div x-data="{ open: false }" class="relative">
+                                <button
+                                    type="button"
+                                    @click="open = !open"
+                                    @click.outside="open = false"
+                                    :aria-expanded="open"
+                                    aria-label="Open parent account menu"
+                                    class="flex items-center gap-2 rounded-full border border-sky-100 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-sky-50"
+                                >
+                                    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-sky-100 text-xs font-bold text-sky-700">
+                                        {{ strtoupper(substr(auth()->user()->first_name ?: auth()->user()->name, 0, 1)) }}
+                                    </span>
+                                    <span class="max-w-32 truncate">{{ auth()->user()->name }}</span>
+                                    <x-icon name="chevron-down" class="h-4 w-4 text-slate-400" />
+                                </button>
+                                <div x-cloak x-show="open" x-transition.origin.top.right class="absolute right-0 mt-2 w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+                                    <a href="{{ route('child-registrations.create') }}" class="menu-link" @if ($activeParentMenuItem === 'register-child') aria-current="page" @endif>Register New Child</a>
+                                    <a href="{{ route('parent.children.index') }}" class="menu-link" @if ($activeParentMenuItem === 'children') aria-current="page" @endif>My Children</a>
+                                    <a href="{{ route('parent.notifications.index') }}" class="menu-link" @if ($activeParentMenuItem === 'notifications') aria-current="page" @endif>Notifications</a>
+                                    <a href="{{ route('profile.edit') }}" class="menu-link" @if ($activeParentMenuItem === 'profile') aria-current="page" @endif>My Profile</a>
+                                    <form method="POST" action="{{ route('logout') }}">
+                                        @csrf
+                                        <button type="submit" class="menu-link w-full text-left">Sign out</button>
+                                    </form>
+                                </div>
+                            </div>
+                        @else
                             <a
-                                href="{{ route('parent.dashboard') }}"
+                                href="{{ route('profile.edit') }}"
                                 class="rounded-full border border-sky-200 px-5 py-2.5 text-sm font-semibold text-sky-700 transition hover:bg-sky-50 xl:px-6 xl:py-3"
                             >
-                                Parent Portal
+                                My Profile
                             </a>
+
+                            <form method="POST" action="{{ route('logout') }}">
+                                @csrf
+                                <button
+                                    type="submit"
+                                    class="rounded-full bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-800 xl:px-6 xl:py-3"
+                                >
+                                    Sign out
+                                </button>
+                            </form>
                         @endif
-
-                        <a
-                            href="{{ route('profile.edit') }}"
-                            class="rounded-full border border-sky-200 px-5 py-2.5 text-sm font-semibold text-sky-700 transition hover:bg-sky-50 xl:px-6 xl:py-3"
-                        >
-                            My Profile
-                        </a>
-
-                        <form method="POST" action="{{ route('logout') }}">
-                            @csrf
-                            <button
-                                type="submit"
-                                class="rounded-full bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-800 xl:px-6 xl:py-3"
-                            >
-                                Sign out
-                            </button>
-                        </form>
 
                     @endguest
 
@@ -355,20 +387,21 @@ window.addEventListener('scroll', () => {
                         @else
 
                             @if ($showParentPortal)
+                                <div class="mt-2 space-y-1 border-t border-slate-100 pt-3">
+                                    <p class="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">My Account</p>
+                                    <a href="{{ route('child-registrations.create') }}" class="menu-link" @if ($activeParentMenuItem === 'register-child') aria-current="page" @endif>Register New Child</a>
+                                    <a href="{{ route('parent.children.index') }}" class="menu-link" @if ($activeParentMenuItem === 'children') aria-current="page" @endif>My Children</a>
+                                    <a href="{{ route('parent.notifications.index') }}" class="menu-link" @if ($activeParentMenuItem === 'notifications') aria-current="page" @endif>Notifications</a>
+                                    <a href="{{ route('profile.edit') }}" class="menu-link" @if ($activeParentMenuItem === 'profile') aria-current="page" @endif>My Profile</a>
+                                </div>
+                            @else
                                 <a
-                                    href="{{ route('parent.dashboard') }}"
-                                    class="mt-2 rounded-full border border-sky-200 px-4 py-3 text-center text-sm font-semibold text-sky-700 hover:bg-sky-50"
+                                    href="{{ route('profile.edit') }}"
+                                    class="mt-2 rounded-full bg-sky-700 px-4 py-3 text-center text-sm font-semibold text-white"
                                 >
-                                    Parent Portal
+                                    My Profile
                                 </a>
                             @endif
-
-                            <a
-                                href="{{ route('profile.edit') }}"
-                                class="mt-2 rounded-full bg-sky-700 px-4 py-3 text-center text-sm font-semibold text-white"
-                            >
-                                My Profile
-                            </a>
 
                             <form method="POST" action="{{ route('logout') }}" class="mt-2">
                                 @csrf

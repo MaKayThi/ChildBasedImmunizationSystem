@@ -15,6 +15,7 @@ class MyImmunizationMonitoringService extends Common
         'upcoming' => 'Upcoming',
         'due-overdue' => 'Due / Overdue',
         'defaulter-follow-up' => 'Defaulter / Follow-up',
+        'manual-review' => 'Manual Review',
     ];
 
     public const STATUSES = [
@@ -22,6 +23,7 @@ class MyImmunizationMonitoringService extends Common
         'due' => 'Due',
         'overdue' => 'Overdue',
         'completed' => 'Completed',
+        'manual-review' => 'Manual Review',
     ];
 
     protected MyImmunizationMonitoringInterface $monitoringRepository;
@@ -68,6 +70,7 @@ class MyImmunizationMonitoringService extends Common
                 'upcoming' => $counts['upcoming'],
                 'due-overdue' => $counts['due_overdue'],
                 'defaulter-follow-up' => $counts['defaulter_follow_up'],
+                'manual-review' => $counts['manual_review'],
             ],
         ];
     }
@@ -158,6 +161,27 @@ class MyImmunizationMonitoringService extends Common
             ]);
         }
 
+        if ($schedule->requires_manual_review) {
+            if (empty($data['due_date'])) {
+                throw ValidationException::withMessages([
+                    'due_date' => 'Set a Health Worker reviewed date before clearing manual review.',
+                ]);
+            }
+
+            if (
+                $schedule->child?->date_of_birth
+                && $data['due_date'] < $schedule->child->date_of_birth->toDateString()
+            ) {
+                throw ValidationException::withMessages([
+                    'due_date' => 'The reviewed due date cannot be before the child’s date of birth.',
+                ]);
+            }
+
+            $data['requires_manual_review'] = false;
+            $data['manual_reviewed_by_user_id'] = $user->getKey();
+            $data['manual_reviewed_at'] = now();
+        }
+
         return $this->monitoringRepository->updateAssignedSchedule(
             $scheduleId,
             $wardIds,
@@ -218,6 +242,10 @@ class MyImmunizationMonitoringService extends Common
     {
         if ($schedule->completed_at) {
             return 'Completed';
+        }
+
+        if ($schedule->requires_manual_review) {
+            return 'Manual Review';
         }
 
         if (! $schedule->due_date) {

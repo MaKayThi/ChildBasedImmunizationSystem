@@ -60,7 +60,8 @@
                     @php
                         $hasOverdue = $child->schedules->contains(fn ($schedule) => $schedule->due_date?->lt(today()));
                         $dueSoon = $child->schedules->contains(fn ($schedule) => $schedule->due_date && $schedule->due_date->betweenIncluded(today(), today()->addDays(30)));
-                        $childStatus = $hasOverdue ? 'Overdue' : ($dueSoon ? 'Due Soon' : 'Up to Date');
+                        $hasManualReview = $child->schedules->contains(fn ($schedule) => $schedule->requires_manual_review);
+                        $childStatus = $hasOverdue ? 'Overdue' : ($dueSoon ? 'Due Soon' : ($hasManualReview ? 'Manual Review' : 'Up to Date'));
                     @endphp
                     <article class="flex flex-wrap items-center gap-4 px-5 py-4 sm:px-6">
                         <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-sky-50 text-base font-bold text-sky-700">{{ strtoupper(substr($child->full_name, 0, 1)) }}</span>
@@ -77,6 +78,7 @@
                             'rounded-full px-3 py-1 text-xs font-semibold',
                             'bg-rose-50 text-rose-700' => $childStatus === 'Overdue',
                             'bg-amber-50 text-amber-700' => $childStatus === 'Due Soon',
+                            'bg-violet-50 text-violet-700' => $childStatus === 'Manual Review',
                             'bg-emerald-50 text-emerald-700' => $childStatus === 'Up to Date',
                         ])>{{ $childStatus }}</span>
                         <a href="{{ route('parent.children.show', ['child' => $child]) }}" class="text-sm font-semibold text-sky-700 hover:text-sky-900">View profile</a>
@@ -107,7 +109,7 @@
             <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
                 <div>
                     <h2 id="upcoming-heading" class="text-base font-bold text-slate-900">Upcoming Vaccination</h2>
-                    <p class="mt-1 text-xs text-slate-500">Your next scheduled dose.</p>
+                    <p class="mt-1 text-xs text-slate-500">Your next scheduled dose or review.</p>
                 </div>
                 <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700"><x-icon name="calendar-check" class="h-5 w-5" /></span>
             </div>

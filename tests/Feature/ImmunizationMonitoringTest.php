@@ -257,6 +257,73 @@ class ImmunizationMonitoringTest extends TestCase
             ->assertSee('1 doses');
     }
 
+    public function test_health_worker_can_set_and_audit_a_manually_reviewed_catch_up_date(): void
+    {
+        $role = Role::create(['name' => 'Health Worker', 'guard_name' => 'web']);
+        $worker = User::factory()->create(['email_verified_at' => now()]);
+        $worker->assignRole($role);
+        $ward = $this->createWard();
+        HealthWorkerAssignment::create([
+            'health_worker_id' => $worker->id,
+            'ward_id' => $ward->id,
+            'assigned_at' => today()->toDateString(),
+            'is_active' => true,
+        ]);
+        $parent = User::factory()->create();
+        $guardian = Guardian::create(['user_id' => $parent->id, 'ward_id' => $ward->id]);
+        $child = Child::create([
+            'guardian_id' => $guardian->guardian_id,
+            'full_name' => 'Manual Review Child',
+            'date_of_birth' => today()->subMonths(5),
+        ]);
+        $vaccine = Vaccine::create(['vaccine_name' => 'Manual Review Vaccine', 'is_active' => true]);
+        $schedule = VaccinationSchedule::create([
+            'child_id' => $child->child_id,
+            'vaccine_id' => $vaccine->vaccine_id,
+            'dose_number' => 2,
+            'requires_manual_review' => true,
+            'review_reason' => 'Approved timing guidance is incomplete.',
+        ]);
+
+        $this->actingAs($worker)
+            ->get(route('role.my-immunization-monitoring.index', [
+                'roleSlug' => 'health-worker',
+                'tab' => 'manual-review',
+            ]))
+            ->assertOk()
+            ->assertSee('Manual Review')
+            ->assertSee('Manual Review Child')
+            ->assertSee('Approved timing guidance is incomplete.');
+
+        $this->actingAs($worker)
+            ->get(route('role.my-immunization-monitoring.edit', [
+                'roleSlug' => 'health-worker',
+                'schedule' => $schedule,
+            ]))
+            ->assertOk()
+            ->assertSee('A date is required to complete the manual review.');
+
+        $this->actingAs($worker)
+            ->put(route('role.my-immunization-monitoring.update', [
+                'roleSlug' => 'health-worker',
+                'schedule' => $schedule,
+            ]), [
+                'due_date' => today()->addDays(14)->toDateString(),
+            ])
+            ->assertRedirect(route('role.my-immunization-monitoring.index', ['roleSlug' => 'health-worker']))
+            ->assertSessionHas('success', 'Vaccination schedule updated successfully.');
+
+        $this->assertDatabaseHas('vaccination_schedules', [
+            'schedule_id' => $schedule->schedule_id,
+            'requires_manual_review' => false,
+            'review_reason' => 'Approved timing guidance is incomplete.',
+            'manual_reviewed_by_user_id' => $worker->id,
+        ]);
+        $reviewedSchedule = $schedule->fresh();
+        $this->assertSame(today()->addDays(14)->toDateString(), $reviewedSchedule->due_date->toDateString());
+        $this->assertNotNull($reviewedSchedule->manual_reviewed_at);
+    }
+
     public function test_monitoring_coverage_bars_reflect_the_coverage_percentage(): void
     {
         $manager = $this->createMonitoringManager();

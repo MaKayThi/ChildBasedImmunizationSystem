@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ChildRegistration extends BaseModel
 {
@@ -22,6 +23,8 @@ class ChildRegistration extends BaseModel
         'sex_value_id',
         'birth_weight',
         'place_of_birth',
+        'reported_vaccine_id',
+        'reported_dose_number',
         'status',
         'correction_note',
         'child_id',
@@ -32,6 +35,7 @@ class ChildRegistration extends BaseModel
     protected $casts = [
         'date_of_birth' => 'date',
         'birth_weight' => 'decimal:2',
+        'reported_dose_number' => 'integer',
         'reviewed_at' => 'datetime',
     ];
 
@@ -58,5 +62,15 @@ class ChildRegistration extends BaseModel
     public function sexValue(): BelongsTo
     {
         return $this->belongsTo(MasterDataItem::class, 'sex_value_id');
+    }
+
+    public function reportedVaccine(): BelongsTo
+    {
+        return $this->belongsTo(Vaccine::class, 'reported_vaccine_id', 'vaccine_id');
+    }
+
+    public function priorVaccinations(): HasMany
+    {
+        return $this->hasMany(ChildRegistrationVaccination::class, 'registration_id', 'registration_id');
     }
 }

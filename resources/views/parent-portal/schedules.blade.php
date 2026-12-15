@@ -39,6 +39,8 @@
                                 <td class="px-5 py-4">
                                     @if ($isComplete)
                                         <span class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">Completed</span>
+                                    @elseif ($schedule->requires_manual_review)
+                                        <span class="rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700">Health Worker review</span>
                                     @elseif ($isOverdue)
                                         <span class="rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700">Overdue</span>
                                     @else

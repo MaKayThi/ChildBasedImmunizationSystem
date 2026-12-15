@@ -113,10 +113,14 @@ class ChildManagementService extends Common
         });
     }
 
-    public function verifyRegistration(ChildRegistration $childRegistration, int $reviewerId): void
+    public function verifyRegistration(ChildRegistration $childRegistration, int $reviewerId, array $verificationData = []): void
     {
-        DB::transaction(function () use ($childRegistration, $reviewerId): void {
-            $child = $this->repo()->verifyRegistration((int) $childRegistration->getKey(), $reviewerId);
+        DB::transaction(function () use ($childRegistration, $reviewerId, $verificationData): void {
+            $child = $this->repo()->verifyRegistration(
+                (int) $childRegistration->getKey(),
+                $reviewerId,
+                $verificationData['verified_dose_dates'] ?? []
+            );
             $this->generateVaccinationSchedules($child);
         });
     }
@@ -128,14 +132,25 @@ class ChildManagementService extends Common
 
     public function submitParentRegistration(array $data, int $parentUserId): ChildRegistration
     {
-        return $this->repo()->createParentRegistration($data, $parentUserId);
+        $priorVaccinations = $data['prior_vaccinations'] ?? [];
+        unset($data['township_id']);
+        unset($data['prior_vaccinations']);
+
+        return $this->repo()->createParentRegistration($data, $parentUserId, $priorVaccinations);
     }
 
     public function resubmitParentRegistration(ChildRegistration $childRegistration, array $data): bool
     {
         abort_unless($childRegistration->status === ChildRegistration::STATUS_CORRECTION_REQUESTED, 404);
+        $priorVaccinations = $data['prior_vaccinations'] ?? [];
+        unset($data['township_id']);
+        unset($data['prior_vaccinations']);
 
-        return $this->repo()->resubmitParentRegistration((int) $childRegistration->getKey(), $data);
+        return $this->repo()->resubmitParentRegistration(
+            (int) $childRegistration->getKey(),
+            $data,
+            $priorVaccinations
+        );
     }
 
     private function generateVaccinationSchedules(Child $child): void
@@ -155,18 +170,91 @@ class ChildManagementService extends Common
             ->where(fn ($q) => $q->whereNull('effective_from')->orWhereDate('effective_from', '<=', $today))
             ->where(fn ($q) => $q->whereNull('effective_until')->orWhereDate('effective_until', '>=', $today))
             ->whereHas('vaccine', fn ($q) => $q->where('is_active', true))
+            ->orderBy('vaccine_id')
+            ->orderBy('dose_number')
             ->get();
+        $recordsByVaccine = $child->vaccinationRecords()
+            ->orderBy('administered_at')
+            ->get()
+            ->groupBy('vaccine_id');
 
         foreach ($guidelines as $guideline) {
             if ($guideline->target_sex !== null && $guideline->target_sex !== $childSex) {
                 continue;
             }
 
-            if ($guideline->recommended_age_days !== null) {
-                $dueDate = $dateOfBirth->copy()->addDays($guideline->recommended_age_days);
-            } elseif ($guideline->recommended_age_months !== null) {
-                $dueDate = $dateOfBirth->copy()->addMonthsNoOverflow($guideline->recommended_age_months);
+            $vaccineRecords = $recordsByVaccine->get($guideline->vaccine_id, collect());
+            if ($vaccineRecords->contains('dose_number', $guideline->dose_number)) {
+                continue;
+            }
+
+            $requiresManualReview = false;
+            $reviewReason = null;
+            $dueDate = null;
+
+            if ($vaccineRecords->isEmpty()) {
+                $dueDate = $this->guidelineAgeDate(
+                    $dateOfBirth,
+                    $guideline->recommended_age_days,
+                    $guideline->recommended_age_months
+                );
+            } elseif ($vaccineRecords->contains(fn ($record) => $record->dose_number === null)) {
+                $requiresManualReview = true;
+                $reviewReason = 'Verified history contains a dose without a confirmed dose number.';
             } else {
+                $previousDose = $vaccineRecords
+                    ->where('dose_number', $guideline->dose_number - 1)
+                    ->sortByDesc('administered_at')
+                    ->first();
+                $minimumAgeDate = $this->guidelineAgeDate(
+                    $dateOfBirth,
+                    $guideline->minimum_age_days,
+                    $guideline->minimum_age_months
+                );
+                $minimumIntervalDate = $this->guidelineIntervalDate(
+                    $previousDose?->administered_at,
+                    $guideline->minimum_interval_days,
+                    $guideline->minimum_interval_months
+                );
+
+                if (! $previousDose) {
+                    $requiresManualReview = true;
+                    $reviewReason = 'Verified history is missing the immediately preceding dose needed to calculate catch-up timing.';
+                } elseif (! $minimumAgeDate || ! $minimumIntervalDate) {
+                    $requiresManualReview = true;
+                    $reviewReason = 'Approved minimum-age and minimum-interval guidance is incomplete for this catch-up dose.';
+                } else {
+                    $recommendedDate = $this->guidelineAgeDate(
+                        $dateOfBirth,
+                        $guideline->recommended_age_days,
+                        $guideline->recommended_age_months
+                    );
+                    $dueDate = today();
+                    foreach ([
+                        today(),
+                        $minimumAgeDate,
+                        $minimumIntervalDate,
+                        $recommendedDate,
+                    ] as $candidateDate) {
+                        if ($candidateDate && $candidateDate->gt($dueDate)) {
+                            $dueDate = $candidateDate->copy();
+                        }
+                    }
+
+                    $maximumAgeDate = $this->guidelineAgeDate(
+                        $dateOfBirth,
+                        $guideline->maximum_age_days,
+                        $guideline->maximum_age_months
+                    );
+                    if ($maximumAgeDate && $dueDate->gt($maximumAgeDate)) {
+                        $requiresManualReview = true;
+                        $reviewReason = 'The calculated catch-up date exceeds the approved maximum age.';
+                        $dueDate = null;
+                    }
+                }
+            }
+
+            if (! $requiresManualReview && ! $dueDate) {
                 continue;
             }
 
@@ -178,10 +266,44 @@ class ChildManagementService extends Common
                 ],
                 [
                     'guideline_id' => $guideline->guideline_id,
-                    'due_date' => $dueDate->toDateString(),
+                    'due_date' => $dueDate?->toDateString(),
+                    'requires_manual_review' => $requiresManualReview,
+                    'review_reason' => $reviewReason,
                     'status_value_id' => $plannedStatus->getKey(),
                 ]
             );
         }
+    }
+
+    private function guidelineAgeDate(
+        Carbon $dateOfBirth,
+        ?int $days,
+        ?int $months
+    ): ?Carbon {
+        if ($days !== null) {
+            return $dateOfBirth->copy()->addDays($days);
+        }
+
+        return $months !== null
+            ? $dateOfBirth->copy()->addMonthsNoOverflow($months)
+            : null;
+    }
+
+    private function guidelineIntervalDate(
+        ?Carbon $previousDoseDate,
+        ?int $days,
+        ?int $months
+    ): ?Carbon {
+        if (! $previousDoseDate) {
+            return null;
+        }
+
+        if ($days !== null) {
+            return $previousDoseDate->copy()->addDays($days);
+        }
+
+        return $months !== null
+            ? $previousDoseDate->copy()->addMonthsNoOverflow($months)
+            : null;
     }
 }

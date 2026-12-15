@@ -1,10 +1,10 @@
-@extends('layouts.app')
+@extends('layouts.public')
 
 @section('title', 'My Children')
 @section('description', 'Register a child and track registration verification.')
 
 @section('content')
-<section class="mx-auto max-w-5xl space-y-5" aria-labelledby="my-children-heading">
+<section class="mx-auto max-w-5xl space-y-5 px-4 py-8 sm:px-6" aria-labelledby="my-children-heading">
     <header class="flex flex-wrap items-end justify-between gap-4">
         <div>
             <p class="text-xs font-semibold uppercase tracking-[0.16em] text-sky-700">Parent / Guardian Portal</p>
@@ -37,7 +37,12 @@
                     <tbody class="divide-y divide-slate-100">
                         @foreach ($registrations as $registration)
                             <tr>
-                                <td class="px-5 py-4 text-sm font-semibold text-slate-800 sm:px-6">{{ $registration->child_name }}</td>
+                                <td class="px-5 py-4 text-sm font-semibold text-slate-800 sm:px-6">
+                                    {{ $registration->child_name }}
+                                    @foreach ($registration->priorVaccinations as $vaccination)
+                                        <span class="mt-1 block text-xs font-normal text-slate-500">Parent reported: {{ $vaccination->vaccine?->vaccine_name ?? 'Vaccine' }} · Dose {{ $vaccination->dose_number }}</span>
+                                    @endforeach
+                                </td>
                                 <td class="whitespace-nowrap px-5 py-4 text-sm text-slate-600">{{ $registration->date_of_birth?->format('d M Y') }}</td>
                                 <td class="px-5 py-4 text-sm text-slate-600">{{ $registration->ward?->name ?? 'Village unavailable' }}</td>
                                 <td class="whitespace-nowrap px-5 py-4 text-sm text-slate-600">{{ $registration->created_at?->format('d M Y') }}</td>

@@ -46,12 +46,13 @@
         </span>
     </aside>
 
-    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         @foreach ([
             ['label' => 'Total Children', 'value' => $stats['total_children'], 'caption' => 'Across '.$villages->count().' '.\Illuminate\Support\Str::plural('village', $villages->count()), 'tone' => 'slate'],
             ['label' => 'Up to Date', 'value' => $stats['up_to_date'], 'caption' => 'Children', 'tone' => 'emerald'],
             ['label' => 'Due', 'value' => $stats['due'], 'caption' => 'Children', 'tone' => 'amber'],
             ['label' => 'Overdue', 'value' => $stats['overdue'], 'caption' => 'Children', 'tone' => 'rose'],
+            ['label' => 'Manual Review', 'value' => $stats['manual_review'], 'caption' => 'Children', 'tone' => 'violet'],
         ] as $stat)
             <article data-metric="{{ \Illuminate\Support\Str::slug($stat['label']) }}" data-value="{{ $stat['value'] }}" @class([
                 'surface-card border-t-4 p-4 sm:p-5',
@@ -59,6 +60,7 @@
                 'border-t-emerald-500' => $stat['tone'] === 'emerald',
                 'border-t-amber-400' => $stat['tone'] === 'amber',
                 'border-t-rose-500' => $stat['tone'] === 'rose',
+                'border-t-violet-500' => $stat['tone'] === 'violet',
             ])>
                 <div class="flex items-center justify-between gap-3">
                     <div class="min-w-0">
@@ -74,8 +76,9 @@
                             'bg-emerald-50 text-emerald-700' => $stat['tone'] === 'emerald',
                             'bg-amber-50 text-amber-700' => $stat['tone'] === 'amber',
                             'bg-rose-50 text-rose-700' => $stat['tone'] === 'rose',
+                            'bg-violet-50 text-violet-700' => $stat['tone'] === 'violet',
                         ])>
-                            <x-icon :name="$stat['tone'] === 'emerald' ? 'check' : ($stat['tone'] === 'amber' ? 'clock' : 'triangle-alert')" class="h-4 w-4" />
+                            <x-icon :name="$stat['tone'] === 'emerald' ? 'check' : ($stat['tone'] === 'amber' ? 'clock' : ($stat['tone'] === 'violet' ? 'circle-help' : 'triangle-alert'))" class="h-4 w-4" />
                         </span>
                     @endif
                 </div>
@@ -126,6 +129,7 @@
                         <option value="up_to_date" @selected(($filters['status'] ?? '') === 'up_to_date')>Up to Date</option>
                         <option value="due" @selected(($filters['status'] ?? '') === 'due')>Due</option>
                         <option value="overdue" @selected(($filters['status'] ?? '') === 'overdue')>Overdue</option>
+                        <option value="manual_review" @selected(($filters['status'] ?? '') === 'manual_review')>Manual Review</option>
                     @else
                         <option value="pending" @selected(($filters['status'] ?? '') === 'pending')>Pending</option>
                         <option value="correction_requested" @selected(($filters['status'] ?? '') === 'correction_requested')>Correction</option>
@@ -200,6 +204,8 @@
                                             <span class="rounded-full bg-rose-50 px-2.5 py-1 text-[10px] font-semibold text-rose-700">Overdue</span>
                                         @elseif ($child->due_schedule_count > 0)
                                             <span class="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-semibold text-amber-700">Due</span>
+                                        @elseif ($child->manual_review_schedule_count > 0)
+                                            <span class="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-semibold text-violet-700">Manual Review</span>
                                         @else
                                             <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">Up to Date</span>
                                         @endif

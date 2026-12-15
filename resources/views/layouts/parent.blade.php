@@ -14,7 +14,7 @@
     <div class="flex min-h-screen flex-col">
         <header class="sticky top-0 z-40 border-b border-slate-200 bg-white/95 shadow-sm shadow-slate-900/[0.03] backdrop-blur">
             <div class="mx-auto flex min-h-[76px] max-w-7xl items-center justify-between gap-5 px-4 sm:px-6 lg:px-8">
-                <a href="{{ route('parent.dashboard') }}" class="flex shrink-0 items-center gap-2">
+                <a href="{{ route('home') }}" class="flex shrink-0 items-center gap-2">
                     <img src="{{ asset('images/cbims/cbims_logo.png') }}" alt="CBIMS" class="h-11 w-auto object-contain">
                     <span class="hidden sm:block">
                         <span class="block text-base font-extrabold leading-tight tracking-tight text-slate-800">CBIMS</span>
@@ -24,10 +24,8 @@
 
                 <nav aria-label="Parent portal navigation" class="flex min-w-0 flex-1 items-center justify-center gap-1 overflow-x-auto sm:gap-3">
                     @foreach ([
-                        ['route' => 'parent.dashboard', 'label' => 'Dashboard', 'active' => request()->routeIs('parent.dashboard')],
+                        ['route' => 'home', 'label' => 'Home', 'active' => request()->routeIs('home')],
                         ['route' => 'parent.children.index', 'label' => 'My Children', 'active' => request()->routeIs('parent.children.*')],
-                        ['route' => 'parent.schedules.index', 'label' => 'Vaccination Schedule', 'active' => request()->routeIs('parent.schedules.*')],
-                        ['route' => 'parent.history.index', 'label' => 'History', 'active' => request()->routeIs('parent.history.*')],
                     ] as $item)
                         <a href="{{ route($item['route']) }}"
                             @class([

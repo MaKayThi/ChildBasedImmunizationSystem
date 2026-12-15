@@ -5,17 +5,23 @@ namespace App\Repositories;
 use App\Contracts\ChildManagementInterface;
 use App\Models\Child;
 use App\Models\ChildRegistration;
+use App\Models\VaccinationRecord;
 use App\Models\Guardian;
 use App\Models\HealthWorkerAssignment;
 use App\Models\MasterDataCategory;
 use App\Models\MasterDataItem;
 use App\Models\Township;
 use App\Models\UserAddress;
+use App\Models\Vaccine;
 use App\Models\Ward;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Carbon\Carbon;
 
 class ChildManagementRepository extends BaseRepository implements ChildManagementInterface
 {
@@ -82,11 +88,12 @@ class ChildManagementRepository extends BaseRepository implements ChildManagemen
             ->whereKey($childId)
             ->with($this->getEagerLoads())
             ->with([
-                'guardian.user.userAddresses' => fn (Builder $addressQuery) => $addressQuery
+                'guardian.user.userAddresses' => fn (HasMany $addressQuery) => $addressQuery
                     ->whereIn('ward_id', $wardIds)->where('is_active', true)->whereNull('ended_at')->with('ward'),
                 'guardian.ward',
                 'schedules.vaccine',
                 'vaccinationRecords.vaccine',
+                'vaccinationRecords.verifiedBy:id,first_name,middle_name,last_name',
             ])
             ->firstOrFail();
     }
@@ -99,17 +106,20 @@ class ChildManagementRepository extends BaseRepository implements ChildManagemen
             ->whereNull('completed_at')->whereNotNull('due_date')->whereDate('due_date', '<', $today);
         $dueSchedule = static fn (Builder $query): Builder => $query
             ->whereNull('completed_at')->whereNotNull('due_date')->whereDate('due_date', '>=', $today)->whereDate('due_date', '<=', $dueThrough);
+        $manualReviewSchedule = static fn (Builder $query): Builder => $query
+            ->whereNull('completed_at')->where('requires_manual_review', true);
 
         $query = $this->assignedChildrenQuery($wardIds)
             ->with($this->getEagerLoads())
             ->with([
-                'guardian.user.userAddresses' => fn (Builder $addressQuery) => $addressQuery
+                'guardian.user.userAddresses' => fn (HasMany $addressQuery) => $addressQuery
                     ->whereIn('ward_id', $wardIds)->where('is_active', true)->whereNull('ended_at')->with('ward'),
                 'guardian.ward',
             ])
             ->withCount([
                 'schedules as overdue_schedule_count' => $overdueSchedule,
                 'schedules as due_schedule_count' => $dueSchedule,
+                'schedules as manual_review_schedule_count' => $manualReviewSchedule,
             ]);
 
         if (! empty($filters['search'])) {
@@ -136,8 +146,12 @@ class ChildManagementRepository extends BaseRepository implements ChildManagemen
                 $query->whereHas('schedules', $overdueSchedule);
             } elseif ($filters['status'] === 'due') {
                 $query->whereHas('schedules', $dueSchedule)->whereDoesntHave('schedules', $overdueSchedule);
+            } elseif ($filters['status'] === 'manual_review') {
+                $query->whereHas('schedules', $manualReviewSchedule);
             } else {
-                $query->whereDoesntHave('schedules', $overdueSchedule)->whereDoesntHave('schedules', $dueSchedule);
+                $query->whereDoesntHave('schedules', $overdueSchedule)
+                    ->whereDoesntHave('schedules', $dueSchedule)
+                    ->whereDoesntHave('schedules', $manualReviewSchedule);
             }
         }
 
@@ -183,13 +197,16 @@ class ChildManagementRepository extends BaseRepository implements ChildManagemen
             ->whereNull('completed_at')->whereNotNull('due_date')->whereDate('due_date', '<', $today);
         $dueSchedule = static fn (Builder $query): Builder => $query
             ->whereNull('completed_at')->whereNotNull('due_date')->whereDate('due_date', '>=', $today)->whereDate('due_date', '<=', $dueThrough);
+        $manualReviewSchedule = static fn (Builder $query): Builder => $query
+            ->whereNull('completed_at')->where('requires_manual_review', true);
         $assignedChildren = $this->assignedChildrenQuery($wardIds);
 
         return [
             'total_children' => (clone $assignedChildren)->count(),
-            'up_to_date' => (clone $assignedChildren)->whereDoesntHave('schedules', $overdueSchedule)->whereDoesntHave('schedules', $dueSchedule)->count(),
+            'up_to_date' => (clone $assignedChildren)->whereDoesntHave('schedules', $overdueSchedule)->whereDoesntHave('schedules', $dueSchedule)->whereDoesntHave('schedules', $manualReviewSchedule)->count(),
             'due' => (clone $assignedChildren)->whereHas('schedules', $dueSchedule)->whereDoesntHave('schedules', $overdueSchedule)->count(),
             'overdue' => (clone $assignedChildren)->whereHas('schedules', $overdueSchedule)->count(),
+            'manual_review' => (clone $assignedChildren)->whereHas('schedules', $manualReviewSchedule)->count(),
             'pending' => ChildRegistration::query()->whereIn('ward_id', $wardIds)->where('status', ChildRegistration::STATUS_PENDING)->count(),
             'submitted_today' => ChildRegistration::query()->whereIn('ward_id', $wardIds)->whereDate('created_at', today())->count(),
             'correction_requested' => ChildRegistration::query()->whereIn('ward_id', $wardIds)->where('status', ChildRegistration::STATUS_CORRECTION_REQUESTED)->count(),
@@ -244,10 +261,11 @@ class ChildManagementRepository extends BaseRepository implements ChildManagemen
             ->whereKey($registrationId)->whereIn('ward_id', $wardIds)->firstOrFail();
     }
 
-    public function verifyRegistration(int $registrationId, int $reviewerId): Child
+    public function verifyRegistration(int $registrationId, int $reviewerId, array $verifiedDoseDates): Child
     {
         $registration = ChildRegistration::query()->lockForUpdate()->findOrFail($registrationId);
         abort_unless($registration->status === ChildRegistration::STATUS_PENDING, 409);
+        $priorVaccinations = $registration->priorVaccinations()->lockForUpdate()->get();
 
         $guardian = Guardian::firstOrCreate(['user_id' => $registration->parent_user_id]);
 
@@ -264,6 +282,44 @@ class ChildManagementRepository extends BaseRepository implements ChildManagemen
             ['user_id' => $registration->parent_user_id, 'ward_id' => $registration->ward_id, 'is_active' => true, 'ended_at' => null],
             ['assigned_at' => today()->toDateString(), 'is_primary' => false]
         );
+
+        foreach ($priorVaccinations as $priorVaccination) {
+            $vaccinationId = (int) $priorVaccination->getKey();
+            $administeredAt = $verifiedDoseDates[$vaccinationId] ?? null;
+
+            if (! $administeredAt) {
+                throw ValidationException::withMessages([
+                    'verified_dose_dates.'.$vaccinationId => 'Confirm the administration date for every reported dose before verifying this registration.',
+                ]);
+            }
+
+            $verifiedDate = Carbon::parse($administeredAt)->startOfDay();
+            if (
+                $verifiedDate->lt($registration->date_of_birth)
+                || $verifiedDate->gt(today())
+            ) {
+                throw ValidationException::withMessages([
+                    'verified_dose_dates.'.$vaccinationId => 'The verified administration date must be between the child’s birth date and today.',
+                ]);
+            }
+
+            $priorVaccination->update([
+                'verified_administered_at' => $verifiedDate->toDateString(),
+                'verified_by_user_id' => $reviewerId,
+            ]);
+
+            VaccinationRecord::create([
+                'child_id' => $child->getKey(),
+                'vaccine_id' => $priorVaccination->vaccine_id,
+                'dose_number' => $priorVaccination->dose_number,
+                'administered_at' => $verifiedDate,
+                'administered_by_user_id' => null,
+                'verified_by_user_id' => $reviewerId,
+                'record_source' => VaccinationRecord::SOURCE_PARENT_REPORTED_VERIFIED,
+                'notes' => 'Historical dose reported by parent and verified during child registration review.',
+                'created_at' => now(),
+            ]);
+        }
 
         $registration->update([
             'status' => ChildRegistration::STATUS_VERIFIED,
@@ -293,7 +349,12 @@ class ChildManagementRepository extends BaseRepository implements ChildManagemen
 
     private function registrationEagerLoads(): array
     {
-        return config('eager.models.' . ChildRegistration::class . '.eager_load', []);
+        return array_values(array_unique([
+            ...config('eager.models.' . ChildRegistration::class . '.eager_load', []),
+            'reportedVaccine:vaccine_id,vaccine_name',
+            'priorVaccinations.vaccine:vaccine_id,vaccine_name',
+            'priorVaccinations.verifier:id,first_name,middle_name,last_name',
+        ]));
     }
 
     public function parentRegistrations(int $userId): LengthAwarePaginator
@@ -308,28 +369,62 @@ class ChildManagementRepository extends BaseRepository implements ChildManagemen
     {
         return [
             'villages' => Ward::query()->with(config('eager.models.' . Ward::class . '.eager_load', []))->orderBy('name')->get(),
+            'townships' => Township::query()->with('district.state')->orderBy('name')->get(),
             'sexOptions' => $this->genderOptions(),
+            'vaccines' => Vaccine::query()->orderBy('vaccine_name')->get(['vaccine_id', 'vaccine_name']),
         ];
     }
 
-    public function createParentRegistration(array $data, int $parentUserId): ChildRegistration
+    public function createParentRegistration(array $data, int $parentUserId, array $priorVaccinations): ChildRegistration
     {
-        return ChildRegistration::create([...$data, 'parent_user_id' => $parentUserId, 'status' => ChildRegistration::STATUS_PENDING]);
-    }
-
-    public function resubmitParentRegistration(int $registrationId, array $data): bool
-    {
-        $updated = ChildRegistration::query()
-            ->whereKey($registrationId)->where('status', ChildRegistration::STATUS_CORRECTION_REQUESTED)
-            ->update([
+        return DB::transaction(function () use ($data, $parentUserId, $priorVaccinations): ChildRegistration {
+            $registration = ChildRegistration::create([
                 ...$data,
+                'parent_user_id' => $parentUserId,
                 'status' => ChildRegistration::STATUS_PENDING,
-                'correction_note' => null,
-                'reviewed_by_user_id' => null,
-                'reviewed_at' => null,
-                'updated_at' => now(),
             ]);
 
-        return $updated > 0;
+            $this->createParentVaccinations($registration, $priorVaccinations);
+
+            return $registration;
+        });
+    }
+
+    public function resubmitParentRegistration(int $registrationId, array $data, array $priorVaccinations): bool
+    {
+        return DB::transaction(function () use ($registrationId, $data, $priorVaccinations): bool {
+            $updated = ChildRegistration::query()
+                ->whereKey($registrationId)->where('status', ChildRegistration::STATUS_CORRECTION_REQUESTED)
+                ->update([
+                    ...$data,
+                    'status' => ChildRegistration::STATUS_PENDING,
+                    'correction_note' => null,
+                    'reviewed_by_user_id' => null,
+                    'reviewed_at' => null,
+                    'updated_at' => now(),
+                ]);
+
+            if ($updated === 0) {
+                return false;
+            }
+
+            $registration = ChildRegistration::query()->findOrFail($registrationId);
+            $registration->priorVaccinations()->delete();
+            $this->createParentVaccinations($registration, $priorVaccinations);
+
+            return true;
+        });
+    }
+
+    private function createParentVaccinations(ChildRegistration $registration, array $priorVaccinations): void
+    {
+        $registration->priorVaccinations()->createMany(array_map(
+            static fn (array $vaccination): array => [
+                'vaccine_id' => $vaccination['vaccine_id'],
+                'dose_number' => $vaccination['dose_number'],
+                'reported_administered_at' => $vaccination['administered_at'] ?? null,
+            ],
+            $priorVaccinations
+        ));
     }
 }

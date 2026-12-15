@@ -25,11 +25,19 @@
             <p class="mt-1 text-xs text-slate-600">{{ $schedule->child?->full_name ?? 'Child unavailable' }} · CH-{{ str_pad((string) $schedule->child?->child_id, 3, '0', STR_PAD_LEFT) }}</p>
         </div>
 
+        @if ($schedule->requires_manual_review)
+            <aside class="rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-900">
+                <p class="font-semibold">Manual review required</p>
+                <p class="mt-1">{{ $schedule->review_reason ?: 'No approved timing rule is available for this catch-up dose.' }}</p>
+                <p class="mt-1 text-xs">Enter a date only after reviewing the child’s verified vaccination history and approved guidance. Saving the date records you as the reviewer.</p>
+            </aside>
+        @endif
+
         <div class="grid gap-4 sm:grid-cols-2">
             <div>
                 <label for="due_date" class="field-label">Due Date</label>
                 <input id="due_date" name="due_date" type="date" value="{{ old('due_date', $schedule->due_date?->toDateString()) }}" class="input-control">
-                <p class="mt-1 text-[10px] text-slate-500">Leave blank if the schedule does not have a planned date.</p>
+                <p class="mt-1 text-[10px] text-slate-500">@if ($schedule->requires_manual_review) A date is required to complete the manual review. @else Leave blank if the schedule does not have a planned date. @endif</p>
                 <x-input-error :messages="$errors->get('due_date')" class="mt-1.5" />
             </div>
             <div>

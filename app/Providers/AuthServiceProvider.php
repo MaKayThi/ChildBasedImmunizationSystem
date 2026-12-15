@@ -33,6 +33,7 @@ use App\Policies\VaccinationRecordPolicy;
 use App\Policies\MyVaccinationSessionPolicy;
 use App\Policies\MyVaccineRequestPolicy;
 use App\Policies\MyImmunizationMonitoringPolicy;
+use App\Policies\ParentPortalPolicy;
 
 use App\Policies\ClientProfilePolicy;
 use App\Policies\CommonTablePolicy;
@@ -81,6 +82,8 @@ class AuthServiceProvider extends ServiceProvider
         Gate::define('my-vaccine-request.export', [MyVaccineRequestPolicy::class, 'export']);
         Gate::define('my-vaccine-request.receive', [MyVaccineRequestPolicy::class, 'receive']);
         Gate::define('immunization-monitoring.viewAny', [ImmunizationMonitoringPolicy::class, 'viewAny']);
+        Gate::define('parent-portal.view', [ParentPortalPolicy::class, 'view']);
+        Gate::define('parent-portal.view-child', [ParentPortalPolicy::class, 'viewChild']);
 
         /*
          * Scope permission checks inside role-prefixed dashboards to the

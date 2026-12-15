@@ -1,9 +1,10 @@
-@extends('layouts.parent')
+@extends('layouts.public')
 
 @section('title', $child->full_name)
 
 @section('content')
-<div class="space-y-6">
+<div class="bg-slate-50 py-6 sm:py-8">
+<div class="mx-auto w-full max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
     <a href="{{ route('parent.children.index') }}" class="inline-flex items-center gap-2 text-sm font-semibold text-sky-700 hover:text-sky-900"><x-icon name="arrow-left" class="h-4 w-4" /> Back to My Children</a>
 
     <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
@@ -37,10 +38,14 @@
                     <span @class([
                         'shrink-0 rounded-full px-3 py-1 text-xs font-semibold',
                         'bg-emerald-50 text-emerald-700' => $isComplete,
-                        'bg-amber-50 text-amber-700' => ! $isComplete && $schedule->due_date?->lt(today()),
-                        'bg-sky-50 text-sky-700' => ! $isComplete && ! $schedule->due_date?->lt(today()),
-                    ])>{{ $isComplete ? 'Completed' : ($schedule->due_date?->lt(today()) ? 'Overdue' : 'Upcoming') }}</span>
+                        'bg-violet-50 text-violet-700' => ! $isComplete && $schedule->requires_manual_review,
+                        'bg-amber-50 text-amber-700' => ! $isComplete && ! $schedule->requires_manual_review && $schedule->due_date?->lt(today()),
+                        'bg-sky-50 text-sky-700' => ! $isComplete && ! $schedule->requires_manual_review && ! $schedule->due_date?->lt(today()),
+                    ])>{{ $isComplete ? 'Completed' : ($schedule->requires_manual_review ? 'Health Worker review' : ($schedule->due_date?->lt(today()) ? 'Overdue' : 'Upcoming')) }}</span>
                 </div>
+                @if (! $isComplete && $schedule->requires_manual_review)
+                    <p class="border-b border-slate-100 px-5 pb-4 text-xs text-slate-500 last:border-b-0 sm:px-6">A Health Worker will confirm the appropriate timing using approved immunization guidance.</p>
+                @endif
             @empty
                 <p class="px-6 py-8 text-sm text-slate-500">No vaccination schedules are available.</p>
             @endforelse
@@ -54,11 +59,15 @@
                 <div class="border-b border-slate-100 px-5 py-4 last:border-b-0 sm:px-6">
                     <p class="text-sm font-semibold text-slate-800">{{ $record->vaccine?->vaccine_name ?? 'Vaccination' }} · Dose {{ $record->dose_number }}</p>
                     <p class="mt-1 text-xs text-slate-500">{{ $record->administered_at?->format('d M Y') ?? 'Date unavailable' }}</p>
+                    @if ($record->record_source === \App\Models\VaccinationRecord::SOURCE_PARENT_REPORTED_VERIFIED)
+                        <p class="mt-1 text-xs text-slate-400">Parent reported · Health Worker verified</p>
+                    @endif
                 </div>
             @empty
                 <p class="px-6 py-8 text-sm text-slate-500">No vaccination records are available.</p>
             @endforelse
         </section>
     </div>
+</div>
 </div>
 @endsection

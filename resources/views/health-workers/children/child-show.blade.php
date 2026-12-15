@@ -20,6 +20,8 @@
             <span class="rounded-full bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700">Overdue</span>
         @elseif ($child->schedules->contains(fn ($schedule) => ! $schedule->completed_at && $schedule->due_date && $schedule->due_date->between(today(), today()->addDays(30))))
             <span class="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700">Due</span>
+        @elseif ($child->schedules->contains(fn ($schedule) => ! $schedule->completed_at && $schedule->requires_manual_review))
+            <span class="rounded-full bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-700">Manual Review</span>
         @else
             <span class="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">Up to Date</span>
         @endif
@@ -64,6 +66,8 @@
                         </div>
                         @if ($schedule->completed_at)
                             <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">Completed</span>
+                        @elseif ($schedule->requires_manual_review)
+                            <span class="rounded-full bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-700">Manual Review</span>
                         @elseif ($schedule->due_date?->lt(today()))
                             <span class="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700">Overdue</span>
                         @elseif ($schedule->due_date?->lte(today()->addDays(30)))
@@ -90,6 +94,9 @@
                         <div>
                             <p class="text-sm font-semibold text-slate-800">{{ $record->vaccine?->vaccine_name ?? 'Vaccine' }}{{ $record->dose_number ? ' · Dose '.$record->dose_number : '' }}</p>
                             <p class="mt-1 text-xs text-slate-500">Administered {{ $record->administered_at?->format('d M Y') ?? 'date not recorded' }}</p>
+                            @if ($record->record_source === \App\Models\VaccinationRecord::SOURCE_PARENT_REPORTED_VERIFIED)
+                                <p class="mt-1 text-xs text-slate-400">Parent reported · verified by {{ $record->verifiedBy?->name ?? 'Health Worker' }}</p>
+                            @endif
                         </div>
                         <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">Recorded</span>
                     </div>

@@ -39,7 +39,7 @@ class DashboardController extends Controller
 
         // Parent dashboard
         if ($activeRole && ParentPortalAccess::isParentRole($activeRole)) {
-            return redirect()->route('parent.dashboard');
+            return redirect()->route('home');
         }
 
         // Admin dashboard statistics

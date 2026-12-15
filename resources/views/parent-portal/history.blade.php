@@ -32,7 +32,12 @@
                                 <td class="px-5 py-4 text-sm text-slate-700">{{ $record->vaccine?->vaccine_name ?? '—' }}</td>
                                 <td class="px-5 py-4 text-sm text-slate-700">{{ $record->dose_number }}</td>
                                 <td class="whitespace-nowrap px-5 py-4 text-sm text-slate-600">{{ $record->administered_at?->format('d M Y, g:i A') ?? '—' }}</td>
-                                <td class="px-5 py-4 text-sm text-slate-600">{{ $record->administeredBy?->name ?: 'Health Worker' }}</td>
+                                <td class="px-5 py-4 text-sm text-slate-600">
+                                    {{ $record->administeredBy?->name ?: $record->verifiedBy?->name ?: 'Health Worker' }}
+                                    @if ($record->record_source === \App\Models\VaccinationRecord::SOURCE_PARENT_REPORTED_VERIFIED)
+                                        <span class="mt-1 block text-xs text-slate-400">Parent reported · Health Worker verified</span>
+                                    @endif
+                                </td>
                             </tr>
                         @endforeach
                     </tbody>

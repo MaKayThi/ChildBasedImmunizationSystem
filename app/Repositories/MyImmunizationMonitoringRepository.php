@@ -71,6 +71,11 @@ class MyImmunizationMonitoringRepository extends BaseRepository implements MyImm
             ->whereNotNull('completed_at')
             ->count();
 
+        $manualReview = (clone $baseQuery)
+            ->whereNull('completed_at')
+            ->where('requires_manual_review', true)
+            ->count();
+
         $defaulter = $this->defaulterScheduleQuery($wardIds)->count();
 
         return [
@@ -78,6 +83,7 @@ class MyImmunizationMonitoringRepository extends BaseRepository implements MyImm
             'upcoming' => $upcoming,
             'due_overdue' => $dueOverdue,
             'completed' => $completed,
+            'manual_review' => $manualReview,
             'defaulter_follow_up' => $defaulter,
             'follow_up' => $this->followUpChildCount($wardIds),
         ];
@@ -122,7 +128,7 @@ class MyImmunizationMonitoringRepository extends BaseRepository implements MyImm
                 fn (Builder $query) => $this->scopeChildToVillages($query, $wardIds)
             )
             ->with([
-                'child:child_id,full_name',
+                'child:child_id,full_name,date_of_birth',
                 'vaccine:vaccine_id,vaccine_name',
             ])
             ->first();
@@ -201,6 +207,9 @@ class MyImmunizationMonitoringRepository extends BaseRepository implements MyImm
                 'schedule_id',
                 $this->defaulterScheduleQuery($wardIds)->select('schedule_id')
             );
+        } elseif ($filters['tab'] === 'manual-review') {
+            $query->whereNull('completed_at')
+                ->where('requires_manual_review', true);
         }
 
         if ($filters['status'] === 'upcoming') {
@@ -218,6 +227,9 @@ class MyImmunizationMonitoringRepository extends BaseRepository implements MyImm
                 ->whereDate('due_date', '<', $today);
         } elseif ($filters['status'] === 'completed') {
             $query->whereNotNull('completed_at');
+        } elseif ($filters['status'] === 'manual-review') {
+            $query->whereNull('completed_at')
+                ->where('requires_manual_review', true);
         }
 
         return $query;

@@ -29,6 +29,7 @@ use App\Contracts\MyVaccineRequestInterface;
 use App\Contracts\MyImmunizationMonitoringInterface;
 
 use App\Contracts\MyVillagesInterface;
+use App\Contracts\ParentPortalInterface;
 
 use App\Repositories\DashboardRepository;
 use App\Repositories\VillageRepository;
@@ -43,6 +44,7 @@ use App\Repositories\VaccinationRecordRepository;
 use App\Repositories\MyVaccinationSessionRepository;
 use App\Repositories\MyVaccineRequestRepository;
 use App\Repositories\MyImmunizationMonitoringRepository;
+use App\Repositories\ParentPortalRepository;
 
 
 use App\Repositories\ClientProfileRepository;
@@ -89,6 +91,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(MyVaccinationSessionInterface::class, MyVaccinationSessionRepository::class);
         $this->app->bind(MyVaccineRequestInterface::class, MyVaccineRequestRepository::class);
         $this->app->bind(MyImmunizationMonitoringInterface::class, MyImmunizationMonitoringRepository::class);
+        $this->app->bind(ParentPortalInterface::class, ParentPortalRepository::class);
     
     
         }

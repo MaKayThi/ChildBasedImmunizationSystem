@@ -22,20 +22,52 @@ class ParentPortalTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_parent_role_dashboard_opens_the_parent_portal(): void
+    public function test_parent_role_dashboard_returns_to_the_public_homepage(): void
     {
         $role = Role::create(['name' => 'Parent / Guardian', 'guard_name' => 'web']);
         $parent = User::factory()->create(['email_verified_at' => now()]);
         $parent->assignRole($role);
 
-        $this->assertSame(route('parent.dashboard'), AdminDashboardAccess::dashboardUrlFor($parent));
+        $this->assertSame(route('home'), AdminDashboardAccess::dashboardUrlFor($parent));
 
         $this->actingAs($parent)
             ->get(route('role.dashboard', ['roleSlug' => 'parent-guardian']))
-            ->assertRedirect(route('parent.dashboard'));
+            ->assertRedirect(route('home'));
+
+        $this->get(route('parent.dashboard'))
+            ->assertRedirect(route('home'));
     }
 
-    public function test_web_parent_registration_role_is_assigned_and_login_redirects_to_the_portal(): void
+    public function test_parent_navigation_highlights_the_current_account_page(): void
+    {
+        $role = Role::create(['name' => 'Parent / Guardian', 'guard_name' => 'web']);
+        $parent = User::factory()->create(['email_verified_at' => now()]);
+        $parent->assignRole($role);
+
+        $registrationPage = $this->actingAs($parent)
+            ->get(route('child-registrations.create'))
+            ->assertOk()
+            ->assertDontSee('Vaccination Schedule')
+            ->assertDontSee('Vaccination History');
+        $this->assertMatchesRegularExpression(
+            '/<a href="[^"]+" class="menu-link"\s+aria-current="page"\s*>Register New Child<\/a>/',
+            $registrationPage->getContent()
+        );
+        $registrationPage->assertSee("activeSection: 'parent-account'", false);
+
+        $childrenPage = $this->actingAs($parent)
+            ->get(route('parent.children.index'))
+            ->assertOk()
+            ->assertDontSee('Vaccination Schedule')
+            ->assertDontSee('Vaccination History')
+            ->assertSee('aria-label="Main navigation"', false);
+        $this->assertMatchesRegularExpression(
+            '/<a href="[^"]+" class="menu-link"\s+aria-current="page"\s*>My Children<\/a>/',
+            $childrenPage->getContent()
+        );
+    }
+
+    public function test_web_parent_registration_role_is_assigned_and_login_returns_to_homepage(): void
     {
         $email = 'new-parent@example.test';
         $otp = '123456';
@@ -66,9 +98,15 @@ class ParentPortalTest extends TestCase
         $this->post(route('login'), [
             'email' => $parent->email,
             'password' => 'password',
-        ])->assertRedirect(route('parent.dashboard', absolute: false));
+        ])->assertRedirect(route('home', absolute: false));
 
-        $this->get(route('home'))->assertOk()->assertSee('Parent Portal');
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee(route('child-registrations.create'), false)
+            ->assertSee(route('parent.children.index'), false)
+            ->assertDontSee(route('parent.schedules.index'), false)
+            ->assertDontSee(route('parent.history.index'), false)
+            ->assertDontSee('Parent Portal');
     }
 
     public function test_existing_parent_without_a_role_is_recognized_from_their_guardian_profile(): void
@@ -76,7 +114,28 @@ class ParentPortalTest extends TestCase
         $parent = User::factory()->create();
         Guardian::create(['user_id' => $parent->id]);
 
-        $this->assertSame(route('parent.dashboard'), AdminDashboardAccess::dashboardUrlFor($parent));
+        $this->assertSame(route('home'), AdminDashboardAccess::dashboardUrlFor($parent));
+    }
+
+    public function test_parent_role_is_used_for_login_even_when_another_role_is_active(): void
+    {
+        $parentRole = Role::create(['name' => 'Parent / Guardian', 'guard_name' => 'web']);
+        $otherRole = Role::create(['name' => 'Local Administrator', 'guard_name' => 'web']);
+        $parent = User::factory()->create(['email_verified_at' => now()]);
+        $parent->assignRole([$parentRole, $otherRole]);
+
+        session(['active_role_id' => $otherRole->id]);
+
+        $this->assertSame(route('home'), AdminDashboardAccess::dashboardUrlFor($parent));
+
+        $this->actingAs($parent)
+            ->get(route('home'))
+            ->assertOk()
+            ->assertSee(route('child-registrations.create'), false)
+            ->assertSee(route('parent.children.index'), false)
+            ->assertDontSee(route('parent.schedules.index'), false)
+            ->assertDontSee(route('parent.history.index'), false)
+            ->assertDontSee('Parent Portal');
     }
 
     public function test_admin_and_health_worker_menus_do_not_show_parent_portal_links(): void
@@ -182,13 +241,10 @@ class ParentPortalTest extends TestCase
         ]);
 
         $this->actingAs($parent)
-            ->get(route('parent.dashboard'))
+            ->get(route('home'))
             ->assertOk()
-            ->assertSee('Parent Dashboard')
-            ->assertSee('My Child')
-            ->assertSee('Upcoming Doses')
-            ->assertSee('Overdue Doses')
-            ->assertSee('Your child has an upcoming dose')
+            ->assertSee(route('child-registrations.create'), false)
+            ->assertSee(route('parent.children.index'), false)
             ->assertDontSee('Private Child')
             ->assertDontSee('Private parent update');
 
@@ -196,7 +252,15 @@ class ParentPortalTest extends TestCase
             ->get(route('parent.children.index'))
             ->assertOk()
             ->assertSee('My Child')
+            ->assertSee('aria-label="Main navigation"', false)
             ->assertDontSee('Private Child');
+
+        $this->actingAs($parent)
+            ->get(route('parent.children.show', ['child' => $child]))
+            ->assertOk()
+            ->assertSee('My Child')
+            ->assertSee('aria-label="Main navigation"', false)
+            ->assertSee('aria-current="page"', false);
 
         $this->actingAs($parent)
             ->get(route('parent.schedules.index'))

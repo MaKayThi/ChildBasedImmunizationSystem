@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Child;
 use App\Models\ChildRegistration;
+use App\Models\ImmunizationGuideline;
 use App\Models\Country;
 use App\Models\District;
 use App\Models\Guardian;
@@ -16,6 +17,7 @@ use App\Models\Township;
 use App\Models\User;
 use App\Models\UserAddress;
 use App\Models\VaccinationSchedule;
+use App\Models\VaccinationRecord;
 use App\Models\Vaccine;
 use App\Models\Ward;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -28,6 +30,10 @@ class ChildManagementTest extends TestCase
     public function test_parent_can_submit_a_child_registration_and_only_sees_their_own_submissions(): void
     {
         [, $parent, $assignedWard] = $this->createUsersAndWards();
+        $vaccine = Vaccine::create([
+            'vaccine_name' => 'Parent Reported BCG',
+            'is_active' => true,
+        ]);
 
         ChildRegistration::create([
             'parent_user_id' => User::factory()->create()->id,
@@ -41,25 +47,81 @@ class ChildManagementTest extends TestCase
             ->get(route('child-registrations.create'))
             ->assertOk()
             ->assertSee('Register New Child')
-            ->assertSee('Submit for Verification');
+            ->assertSee('Submit for Verification')
+            ->assertSee('Immunization Schedule')
+            ->assertSee('Health Education')
+            ->assertSee('Parent Reported BCG')
+            ->assertSee('Add previous dose')
+            ->assertSee('Dose number')
+            ->assertSee('name="township_id"', false)
+            ->assertSee('Select township');
+
+        $otherTownship = Township::create([
+            'district_id' => $assignedWard->township->district_id,
+            'source_id' => 'child-management-other-township',
+            'name' => 'Other Child Management Township',
+        ]);
+        $otherTownshipWard = $otherTownship->wards()->create([
+            'source_id' => 'child-management-other-township-village',
+            'name' => 'Other Township Village',
+        ]);
+
+        $this->actingAs($parent)
+            ->post(route('child-registrations.store'), [
+                'child_name' => 'Wrong Village Child',
+                'date_of_birth' => today()->subYears(2)->toDateString(),
+                'township_id' => $assignedWard->township_id,
+                'ward_id' => $otherTownshipWard->id,
+            ])
+            ->assertSessionHasErrors('ward_id');
+
+        $this->assertDatabaseMissing('child_registrations', [
+            'parent_user_id' => $parent->id,
+            'child_name' => 'Wrong Village Child',
+        ]);
+
+        $this->actingAs($parent)
+            ->post(route('child-registrations.store'), [
+                'child_name' => 'Incomplete Vaccination Child',
+                'date_of_birth' => today()->subYears(2)->toDateString(),
+                'township_id' => $assignedWard->township_id,
+                'ward_id' => $assignedWard->id,
+                'prior_vaccinations' => [[
+                    'vaccine_id' => $vaccine->vaccine_id,
+                ]],
+            ])
+            ->assertSessionHasErrors('prior_vaccinations.0.dose_number');
 
         $this->actingAs($parent)
             ->post(route('child-registrations.store'), [
                 'child_name' => 'My Child',
                 'date_of_birth' => today()->subYears(2)->toDateString(),
+                'township_id' => $assignedWard->township_id,
                 'ward_id' => $assignedWard->id,
                 'birth_weight' => '3.25',
+                'prior_vaccinations' => [[
+                    'vaccine_id' => $vaccine->vaccine_id,
+                    'dose_number' => 2,
+                ]],
             ])
             ->assertRedirect(route('child-registrations.index'))
             ->assertSessionHas('success');
 
         $registration = ChildRegistration::query()->where('parent_user_id', $parent->id)->firstOrFail();
         $this->assertSame(ChildRegistration::STATUS_PENDING, $registration->status);
+        $this->assertDatabaseHas('child_registration_vaccinations', [
+            'registration_id' => $registration->registration_id,
+            'vaccine_id' => $vaccine->vaccine_id,
+            'dose_number' => 2,
+            'reported_administered_at' => null,
+        ]);
 
         $this->actingAs($parent)
             ->get(route('child-registrations.index'))
             ->assertOk()
             ->assertSee('My Child')
+            ->assertSee('Parent Reported BCG')
+            ->assertSee('Dose 2')
             ->assertDontSee('Another Parent Child');
 
     }
@@ -117,6 +179,7 @@ class ChildManagementTest extends TestCase
             ->put(route('child-registrations.update', ['childRegistration' => $registration]), [
                 'child_name' => 'Corrected Child Name',
                 'date_of_birth' => today()->subYears(3)->toDateString(),
+                'township_id' => $assignedWard->township_id,
                 'ward_id' => $assignedWard->id,
             ])
             ->assertRedirect(route('child-registrations.index'));
@@ -148,6 +211,172 @@ class ChildManagementTest extends TestCase
             ->assertNotFound();
 
         $this->assertSame(1, Child::query()->count());
+    }
+
+    public function test_health_worker_can_review_parent_reported_vaccination_details(): void
+    {
+        [$worker, $parent, $assignedWard] = $this->createUsersAndWards();
+        $vaccine = Vaccine::create([
+            'vaccine_name' => 'Reported BCG',
+            'is_active' => true,
+        ]);
+        $registration = ChildRegistration::create([
+            'parent_user_id' => $parent->id,
+            'ward_id' => $assignedWard->id,
+            'child_name' => 'Reported Vaccination Child',
+            'date_of_birth' => today()->subYears(2)->toDateString(),
+            'status' => ChildRegistration::STATUS_PENDING,
+        ]);
+        $registration->priorVaccinations()->create([
+            'vaccine_id' => $vaccine->vaccine_id,
+            'dose_number' => 2,
+        ]);
+
+        $this->actingAs($worker)
+            ->get(route('role.children.registrations.show', [
+                'roleSlug' => 'health-worker',
+                'childRegistration' => $registration,
+            ]))
+            ->assertOk()
+            ->assertSee('Reported BCG')
+            ->assertSee('Dose 2')
+            ->assertSee('Confirm or correct the administration date')
+            ->assertSee('not official vaccination records');
+    }
+
+    public function test_verified_prior_dose_drives_catch_up_schedule_using_approved_minimum_interval(): void
+    {
+        [$worker, $parent, $assignedWard] = $this->createUsersAndWards();
+        $vaccine = Vaccine::create(['vaccine_name' => 'Catch-up Vaccine', 'is_active' => true]);
+        ImmunizationGuideline::create([
+            'vaccine_id' => $vaccine->vaccine_id,
+            'guideline_name' => 'Catch-up Vaccine Dose 1',
+            'version' => 'test',
+            'dose_number' => 1,
+            'recommended_age_days' => 0,
+            'is_active' => true,
+        ]);
+        ImmunizationGuideline::create([
+            'vaccine_id' => $vaccine->vaccine_id,
+            'guideline_name' => 'Catch-up Vaccine Dose 2',
+            'version' => 'test',
+            'dose_number' => 2,
+            'recommended_age_days' => 30,
+            'minimum_age_days' => 60,
+            'minimum_interval_days' => 28,
+            'is_active' => true,
+        ]);
+
+        $registration = ChildRegistration::create([
+            'parent_user_id' => $parent->id,
+            'ward_id' => $assignedWard->id,
+            'child_name' => 'Catch-up Child',
+            'date_of_birth' => today()->subDays(100)->toDateString(),
+            'status' => ChildRegistration::STATUS_PENDING,
+        ]);
+        $priorVaccination = $registration->priorVaccinations()->create([
+            'vaccine_id' => $vaccine->vaccine_id,
+            'dose_number' => 1,
+            'reported_administered_at' => today()->subDays(10)->toDateString(),
+        ]);
+
+        $this->actingAs($worker)
+            ->post(route('role.children.registrations.verify', [
+                'roleSlug' => 'health-worker',
+                'childRegistration' => $registration,
+            ]), [
+                'confirm_previous_vaccinations' => '1',
+                'verified_dose_dates' => [
+                    $priorVaccination->getKey() => today()->subDays(10)->toDateString(),
+                ],
+            ])
+            ->assertRedirect(route('role.children.index', ['roleSlug' => 'health-worker', 'tab' => 'children']));
+
+        $registration->refresh();
+        $this->assertDatabaseHas('vaccination_records', [
+            'child_id' => $registration->child_id,
+            'vaccine_id' => $vaccine->vaccine_id,
+            'dose_number' => 1,
+            'administered_by_user_id' => null,
+            'record_source' => VaccinationRecord::SOURCE_PARENT_REPORTED_VERIFIED,
+        ]);
+        $this->assertDatabaseMissing('vaccination_schedules', [
+            'child_id' => $registration->child_id,
+            'vaccine_id' => $vaccine->vaccine_id,
+            'dose_number' => 1,
+        ]);
+        $catchUpSchedule = VaccinationSchedule::query()
+            ->where('child_id', $registration->child_id)
+            ->where('vaccine_id', $vaccine->vaccine_id)
+            ->where('dose_number', 2)
+            ->firstOrFail();
+        $this->assertSame(today()->addDays(18)->toDateString(), $catchUpSchedule->due_date->toDateString());
+        $this->assertFalse($catchUpSchedule->requires_manual_review);
+        $this->assertDatabaseHas('vaccination_schedules', [
+            'child_id' => $registration->child_id,
+            'vaccine_id' => $vaccine->vaccine_id,
+            'dose_number' => 2,
+            'requires_manual_review' => false,
+        ]);
+    }
+
+    public function test_catch_up_dose_without_approved_minimum_rules_is_created_for_manual_review(): void
+    {
+        [$worker, $parent, $assignedWard] = $this->createUsersAndWards();
+        $vaccine = Vaccine::create(['vaccine_name' => 'Review Vaccine', 'is_active' => true]);
+        ImmunizationGuideline::create([
+            'vaccine_id' => $vaccine->vaccine_id,
+            'guideline_name' => 'Review Vaccine Dose 1',
+            'version' => 'test',
+            'dose_number' => 1,
+            'recommended_age_days' => 0,
+            'is_active' => true,
+        ]);
+        ImmunizationGuideline::create([
+            'vaccine_id' => $vaccine->vaccine_id,
+            'guideline_name' => 'Review Vaccine Dose 2',
+            'version' => 'test',
+            'dose_number' => 2,
+            'recommended_age_days' => 30,
+            'is_active' => true,
+        ]);
+        $registration = ChildRegistration::create([
+            'parent_user_id' => $parent->id,
+            'ward_id' => $assignedWard->id,
+            'child_name' => 'Manual Review Catch-up Child',
+            'date_of_birth' => today()->subDays(100)->toDateString(),
+            'status' => ChildRegistration::STATUS_PENDING,
+        ]);
+        $priorVaccination = $registration->priorVaccinations()->create([
+            'vaccine_id' => $vaccine->vaccine_id,
+            'dose_number' => 1,
+            'reported_administered_at' => today()->subDays(10)->toDateString(),
+        ]);
+
+        $this->actingAs($worker)
+            ->post(route('role.children.registrations.verify', [
+                'roleSlug' => 'health-worker',
+                'childRegistration' => $registration,
+            ]), [
+                'confirm_previous_vaccinations' => '1',
+                'verified_dose_dates' => [
+                    $priorVaccination->getKey() => today()->subDays(10)->toDateString(),
+                ],
+            ])
+            ->assertRedirect(route('role.children.index', ['roleSlug' => 'health-worker', 'tab' => 'children']));
+
+        $this->assertDatabaseHas('vaccination_schedules', [
+            'child_id' => $registration->fresh()->child_id,
+            'vaccine_id' => $vaccine->vaccine_id,
+            'dose_number' => 2,
+            'due_date' => null,
+            'requires_manual_review' => true,
+        ]);
+        $this->actingAs($worker)
+            ->get(route('role.children.index', ['roleSlug' => 'health-worker', 'tab' => 'children']))
+            ->assertOk()
+            ->assertSee('Manual Review')
+            ->assertSee('Manual Review Catch-up Child');
     }
 
     public function test_children_list_matches_assigned_villages_and_vaccination_statuses(): void
@@ -222,6 +451,22 @@ class ChildManagementTest extends TestCase
         $this->actingAs($worker)
             ->get(route('role.children.records.show', ['roleSlug' => 'health-worker', 'child' => $outsideChild]))
             ->assertNotFound();
+    }
+
+    public function test_health_worker_can_open_assigned_children_list_and_details(): void
+    {
+        [$worker, $parent, $assignedWard] = $this->createUsersAndWards();
+        $child = $this->createChildForParent($parent, $assignedWard, 'Assigned Child Details');
+
+        $this->actingAs($worker)
+            ->get(route('role.children.index', ['roleSlug' => 'health-worker', 'tab' => 'children']))
+            ->assertOk()
+            ->assertSee('Assigned Child Details');
+
+        $this->actingAs($worker)
+            ->get(route('role.children.records.show', ['roleSlug' => 'health-worker', 'child' => $child]))
+            ->assertOk()
+            ->assertSee('Assigned Child Details');
     }
 
     public function test_health_worker_can_register_a_child_in_an_assigned_village(): void
@@ -345,6 +590,7 @@ class ChildManagementTest extends TestCase
             ->post(route('child-registrations.store'), [
                 'child_name' => 'Adult Record',
                 'date_of_birth' => today()->subYears(25)->toDateString(),
+                'township_id' => $assignedWard->township_id,
                 'ward_id' => $assignedWard->id,
             ])
             ->assertSessionHasErrors('date_of_birth');
@@ -356,6 +602,23 @@ class ChildManagementTest extends TestCase
      */
     private function createUsersAndWards(): array
     {
+        $statusCategory = MasterDataCategory::query()->firstOrCreate(
+            ['key' => 'status'],
+            ['name' => 'Status', 'is_active' => true]
+        );
+        MasterDataItem::query()->firstOrCreate(
+            [
+                'master_data_category_id' => $statusCategory->id,
+                'key' => 'planned',
+            ],
+            [
+                'value' => 'Planned',
+                'label' => 'Planned',
+                'sort_order' => 1,
+                'is_active' => true,
+            ]
+        );
+
         $role = Role::create(['name' => 'Health Worker', 'guard_name' => 'web']);
         $worker = User::factory()->create(['email_verified_at' => now()]);
         $worker->assignRole($role);

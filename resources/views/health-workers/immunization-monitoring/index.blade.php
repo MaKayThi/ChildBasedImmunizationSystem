@@ -149,11 +149,13 @@
                             @php
                                 $statusLabel = $schedule->completed_at
                                     ? 'Completed'
-                                    : (! $schedule->due_date
-                                        ? 'Scheduled'
-                                        : ($schedule->due_date->lt(today())
-                                            ? 'Overdue'
-                                            : ($schedule->due_date->lte(today()->addDays(30)) ? 'Due' : 'Upcoming')));
+                                    : ($schedule->requires_manual_review
+                                        ? 'Manual Review'
+                                        : (! $schedule->due_date
+                                            ? 'Scheduled'
+                                            : ($schedule->due_date->lt(today())
+                                                ? 'Overdue'
+                                                : ($schedule->due_date->lte(today()->addDays(30)) ? 'Due' : 'Upcoming'))));
                                 $statusKey = \Illuminate\Support\Str::slug($statusLabel);
                                 $child = $schedule->child;
                                 $villageName = $child?->guardian?->user?->userAddresses?->first()?->ward?->name
@@ -177,7 +179,11 @@
                                         'bg-amber-50 text-amber-800' => $statusKey === 'due',
                                         'bg-orange-50 text-orange-800' => $statusKey === 'overdue',
                                         'bg-emerald-50 text-emerald-700' => $statusKey === 'completed',
+                                        'bg-violet-50 text-violet-700' => $statusKey === 'manual-review',
                                     ])>{{ $statusLabel }}</span>
+                                    @if ($schedule->requires_manual_review && $schedule->review_reason)
+                                        <p class="mt-1 max-w-48 text-[9px] text-violet-700">{{ $schedule->review_reason }}</p>
+                                    @endif
                                 </td>
                                 <td class="whitespace-nowrap px-2.5 py-3 text-[10px] text-slate-500">{{ $schedule->latestRecord?->administered_at?->format('d M Y') ?? '—' }}</td>
                                 <td class="whitespace-nowrap px-2.5 py-3 text-right">

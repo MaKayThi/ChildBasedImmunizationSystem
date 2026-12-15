@@ -6,6 +6,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class VaccinationRecord extends BaseModel
 {
+    public const SOURCE_ADMINISTERED = 'administered';
+
+    public const SOURCE_PARENT_REPORTED_VERIFIED = 'parent_reported_verified';
+
     protected $primaryKey = 'record_id';
 
     public $timestamps = false;
@@ -20,6 +24,7 @@ class VaccinationRecord extends BaseModel
         'administered_at',
         'administered_by_user_id',
         'verified_by_user_id',
+        'record_source',
         'notes',
         'created_at',
     ];
@@ -42,5 +47,10 @@ class VaccinationRecord extends BaseModel
     public function administeredBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'administered_by_user_id');
+    }
+
+    public function verifiedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'verified_by_user_id');
     }
 }

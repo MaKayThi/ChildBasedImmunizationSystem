@@ -65,12 +65,8 @@ final class AdminDashboardAccess
     {
         $role = self::activeRole($user);
 
-        if ($role && ParentPortalAccess::isParentRole($role)) {
-            return route('parent.dashboard');
-        }
-
-        if (! $role && ParentPortalAccess::isParentGuardian($user)) {
-            return route('parent.dashboard');
+        if (ParentPortalAccess::isParentGuardian($user)) {
+            return route('home');
         }
 
         return $role

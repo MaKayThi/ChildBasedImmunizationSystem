@@ -82,7 +82,8 @@ interface ChildManagementInterface extends BaseInterface
 
     public function verifyRegistration(
         int $registrationId,
-        int $reviewerId
+        int $reviewerId,
+        array $verifiedDoseDates
     ): Child;
 
     public function requestCorrection(
@@ -100,11 +101,13 @@ interface ChildManagementInterface extends BaseInterface
 
     public function createParentRegistration(
         array $data,
-        int $parentUserId
+        int $parentUserId,
+        array $priorVaccinations
     ): ChildRegistration;
 
     public function resubmitParentRegistration(
         int $registrationId,
-        array $data
+        array $data,
+        array $priorVaccinations
     ): bool;
 }

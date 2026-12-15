@@ -1,9 +1,10 @@
-@extends('layouts.parent')
+@extends('layouts.public')
 
 @section('title', 'My Children')
 
 @section('content')
-<div class="space-y-6">
+<div class="bg-slate-50 py-6 sm:py-8">
+<div class="mx-auto w-full max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
     <header class="flex flex-wrap items-end justify-between gap-4">
         <div>
             <p class="text-xs font-bold uppercase tracking-[0.16em] text-sky-700">Parent Portal</p>
@@ -18,7 +19,8 @@
             @php
                 $hasOverdue = $child->schedules->contains(fn ($schedule) => $schedule->due_date?->lt(today()));
                 $dueSoon = $child->schedules->contains(fn ($schedule) => $schedule->due_date && $schedule->due_date->between(today(), today()->addDays(30)));
-                $childStatus = $hasOverdue ? 'Overdue' : ($dueSoon ? 'Due Soon' : 'Up to Date');
+                $hasManualReview = $child->schedules->contains(fn ($schedule) => $schedule->requires_manual_review);
+                $childStatus = $hasOverdue ? 'Overdue' : ($dueSoon ? 'Due Soon' : ($hasManualReview ? 'Manual Review' : 'Up to Date'));
             @endphp
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div class="flex items-start gap-4">
@@ -31,6 +33,7 @@
                         'rounded-full px-2.5 py-1 text-[11px] font-semibold',
                         'bg-rose-50 text-rose-700' => $childStatus === 'Overdue',
                         'bg-amber-50 text-amber-700' => $childStatus === 'Due Soon',
+                        'bg-violet-50 text-violet-700' => $childStatus === 'Manual Review',
                         'bg-emerald-50 text-emerald-700' => $childStatus === 'Up to Date',
                     ])>{{ $childStatus }}</span>
                 </div>
@@ -70,6 +73,9 @@
                         <dd class="mt-1 truncate text-sm font-semibold text-slate-800">{{ $registration->ward?->name ?? 'Not recorded' }}</dd>
                     </div>
                 </dl>
+                @foreach ($registration->priorVaccinations as $vaccination)
+                    <p class="mt-3 text-xs text-slate-600">Previously administered (parent reported): {{ $vaccination->vaccine?->vaccine_name ?? 'Vaccine' }} · Dose {{ $vaccination->dose_number }}</p>
+                @endforeach
                 @if ($registration->status === \App\Models\ChildRegistration::STATUS_CORRECTION_REQUESTED)
                     <p class="mt-4 rounded-lg bg-white/80 p-3 text-xs leading-5 text-rose-800">{{ $registration->correction_note ?: 'Please review and update this registration.' }}</p>
                     <a href="{{ route('child-registrations.edit', ['childRegistration' => $registration]) }}" class="mt-4 inline-flex text-sm font-semibold text-sky-700 hover:text-sky-900">Update registration</a>
@@ -86,5 +92,6 @@
             <a href="{{ route('child-registrations.create') }}" class="btn-primary mt-5">Register New Child</a>
         </section>
     @endif
+</div>
 </div>
 @endsection

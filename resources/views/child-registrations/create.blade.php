@@ -1,10 +1,10 @@
-@extends('layouts.app')
+@extends('layouts.public')
 
 @section('title', 'Register New Child')
 @section('description', 'Submit your child’s information for Health Worker verification.')
 
 @section('content')
-<section class="mx-auto max-w-3xl space-y-5" aria-labelledby="register-child-heading">
+<section class="mx-auto max-w-3xl space-y-5 px-4 py-8 sm:px-6" aria-labelledby="register-child-heading">
     <a href="{{ route('child-registrations.index') }}" class="inline-flex items-center gap-2 text-sm font-medium text-sky-700 hover:text-sky-900">
         <x-icon name="arrow-left" class="h-4 w-4" /> Back to My Children
     </a>

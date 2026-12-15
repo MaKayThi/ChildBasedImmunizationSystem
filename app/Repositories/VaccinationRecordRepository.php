@@ -15,6 +15,7 @@ use App\Models\Ward;
 use App\Models\VaccinationSession;
 use Illuminate\Support\Collection;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -76,7 +77,7 @@ class VaccinationRecordRepository extends BaseRepository implements VaccinationR
         return $this->assignedChildrenQuery($wardIds)
             ->with([
                 'guardian.ward',
-                'guardian.user.userAddresses' => function (Builder $query) use ($wardIds) {
+                'guardian.user.userAddresses' => function (HasMany $query) use ($wardIds) {
                     $query->whereIn('ward_id', $wardIds)
                         ->where('is_active', true)
                         ->whereNull('ended_at')
@@ -118,7 +119,7 @@ class VaccinationRecordRepository extends BaseRepository implements VaccinationR
         return $this->recordsQuery($wardIds, $filters)
             ->with([
                 'child.guardian.ward',
-                'child.guardian.user.userAddresses' => function (Builder $query) {
+                'child.guardian.user.userAddresses' => function (HasMany $query) {
                     $query->where('is_active', true)
                         ->whereNull('ended_at')
                         ->with('ward');
@@ -158,7 +159,7 @@ class VaccinationRecordRepository extends BaseRepository implements VaccinationR
         return $this->recordsQuery($wardIds, $filters)
             ->with([
                 'child.guardian.ward',
-                'child.guardian.user.userAddresses' => function (Builder $query) {
+                'child.guardian.user.userAddresses' => function (HasMany $query) {
                     $query->where('is_active', true)
                         ->whereNull('ended_at')
                         ->with('ward');

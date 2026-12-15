@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ChildManagementRequest;
 use App\Http\Requests\ChildRegistrationReviewRequest;
+use App\Http\Requests\ChildRegistrationVerificationRequest;
 use App\Http\Requests\ParentChildRegistrationRequest;
 use App\Http\Requests\StoreHealthWorkerChildRequest;
 use App\Models\Child;
@@ -67,10 +68,14 @@ class ChildManagementController extends Controller
         ]);
     }
 
-    public function verify(string $roleSlug, ChildRegistration $childRegistration, Request $request): RedirectResponse
+    public function verify(string $roleSlug, ChildRegistration $childRegistration, ChildRegistrationVerificationRequest $request): RedirectResponse
     {
         Gate::authorize('verify', $childRegistration);
-        $this->service->verifyRegistration($childRegistration, (int) $request->user()->getKey());
+        $this->service->verifyRegistration(
+            $childRegistration,
+            (int) $request->user()->getKey(),
+            $request->validated()
+        );
 
         return redirect()
             ->route('role.children.index', ['roleSlug' => $roleSlug, 'tab' => 'children'])
