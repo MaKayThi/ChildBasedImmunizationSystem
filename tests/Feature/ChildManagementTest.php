@@ -472,6 +472,28 @@ class ChildManagementTest extends TestCase
     public function test_health_worker_can_register_a_child_in_an_assigned_village(): void
     {
         [$worker, , $assignedWard, $otherWard] = $this->createUsersAndWards();
+        $vaccine = Vaccine::create([
+            'vaccine_name' => 'Health Worker History Vaccine',
+            'is_active' => true,
+        ]);
+        ImmunizationGuideline::create([
+            'vaccine_id' => $vaccine->vaccine_id,
+            'guideline_name' => 'Health Worker History Dose 1',
+            'version' => 'test',
+            'dose_number' => 1,
+            'recommended_age_days' => 0,
+            'is_active' => true,
+        ]);
+        ImmunizationGuideline::create([
+            'vaccine_id' => $vaccine->vaccine_id,
+            'guideline_name' => 'Health Worker History Dose 2',
+            'version' => 'test',
+            'dose_number' => 2,
+            'recommended_age_days' => 30,
+            'minimum_age_days' => 60,
+            'minimum_interval_days' => 28,
+            'is_active' => true,
+        ]);
         $genderCategory = MasterDataCategory::query()->firstOrCreate(
             ['key' => 'gender'],
             ['name' => 'Gender', 'is_active' => true]
@@ -489,8 +511,17 @@ class ChildManagementTest extends TestCase
             ->get(route('role.children.create', ['roleSlug' => 'health-worker']))
             ->assertOk()
             ->assertSee('Register New Child')
-            ->assertSee('Parent / Guardian Information')
-            ->assertSee('Assigned Child Village')
+            ->assertSee('Parent / Guardian Name')
+            ->assertSee('Relationship to Child')
+            ->assertSee('Decrease birth weight')
+            ->assertSee('Increase birth weight')
+            ->assertSee('Previous Vaccinations')
+            ->assertSee('Add previous dose')
+            ->assertSee('Health Worker History Vaccine')
+            ->assertSee('Household / Address')
+            ->assertSee('md:grid-cols-2', false)
+            ->assertDontSee('Parent / Guardian Information')
+            ->assertSee('Village')
             ->assertDontSee('Other Child Village');
 
         $this->actingAs($worker)
@@ -498,6 +529,7 @@ class ChildManagementTest extends TestCase
                 'child_name' => 'Directly Registered Child',
                 'sex_value_id' => $gender->id,
                 'date_of_birth' => today()->subYears(2)->toDateString(),
+                'birth_weight' => '3.25',
                 'place_of_birth' => 'Village Clinic',
                 'household_id' => 'FAMILY-27',
                 'guardian_name' => 'Guardian Example',
@@ -507,6 +539,11 @@ class ChildManagementTest extends TestCase
                 'township_id' => $assignedWard->township_id,
                 'ward_id' => $assignedWard->id,
                 'address_detail' => 'Near the clinic',
+                'prior_vaccinations' => [[
+                    'vaccine_id' => $vaccine->vaccine_id,
+                    'dose_number' => 1,
+                    'administered_at' => today()->subDays(10)->toDateString(),
+                ]],
             ])
             ->assertRedirect(route('role.children.index', ['roleSlug' => 'health-worker', 'tab' => 'children']))
             ->assertSessionHas('success');
@@ -517,8 +554,30 @@ class ChildManagementTest extends TestCase
         $this->assertNull($guardian->user_id);
         $this->assertSame($assignedWard->id, $guardian->ward_id);
         $this->assertSame('Mother', $guardian->relationship_note);
+        $this->assertSame('Near the clinic', $guardian->address_detail);
         $this->assertSame('FAMILY-27', $child->household_id);
         $this->assertSame($worker->id, $child->registered_by_user_id);
+        $this->assertSame('3.25', $child->birth_weight);
+        $this->assertDatabaseHas('vaccination_records', [
+            'child_id' => $child->child_id,
+            'vaccine_id' => $vaccine->vaccine_id,
+            'dose_number' => 1,
+            'administered_at' => today()->subDays(10)->startOfDay()->toDateTimeString(),
+            'administered_by_user_id' => null,
+            'record_source' => VaccinationRecord::SOURCE_HEALTH_WORKER_REPORTED,
+        ]);
+        $this->assertDatabaseMissing('vaccination_schedules', [
+            'child_id' => $child->child_id,
+            'vaccine_id' => $vaccine->vaccine_id,
+            'dose_number' => 1,
+        ]);
+        $catchUpSchedule = VaccinationSchedule::query()
+            ->where('child_id', $child->child_id)
+            ->where('vaccine_id', $vaccine->vaccine_id)
+            ->where('dose_number', 2)
+            ->firstOrFail();
+        $this->assertSame(today()->addDays(18)->toDateString(), $catchUpSchedule->due_date->toDateString());
+        $this->assertFalse($catchUpSchedule->requires_manual_review);
 
         $this->actingAs($worker)
             ->get(route('role.children.index', ['roleSlug' => 'health-worker', 'tab' => 'children']))
@@ -540,8 +599,9 @@ class ChildManagementTest extends TestCase
             ->get(route('role.children.records.show', ['roleSlug' => 'health-worker', 'child' => $child]))
             ->assertOk()
             ->assertSee('Guardian Example')
-            ->assertSee('09123456789')
-            ->assertSee('Near the clinic');
+            ->assertSee('Historical dose recorded by Health Worker during registration')
+            ->assertSee('Health Worker History Vaccine')
+            ->assertSee('09123456789');
 
         $this->actingAs($worker)
             ->post(route('role.children.store', ['roleSlug' => 'health-worker']), [
@@ -557,6 +617,49 @@ class ChildManagementTest extends TestCase
             ->assertSessionHasErrors('ward_id');
 
         $this->assertDatabaseMissing('children', ['full_name' => 'Outside Assignment Child']);
+    }
+
+    public function test_health_worker_must_enter_a_date_for_each_previous_dose(): void
+    {
+        [$worker, , $assignedWard] = $this->createUsersAndWards();
+        $genderCategory = MasterDataCategory::query()->firstOrCreate(
+            ['key' => 'gender'],
+            ['name' => 'Gender', 'is_active' => true]
+        );
+        $gender = MasterDataItem::create([
+            'master_data_category_id' => $genderCategory->id,
+            'key' => 'female',
+            'value' => 'Female',
+            'label' => 'Female',
+            'sort_order' => 1,
+            'is_active' => true,
+        ]);
+        $vaccine = Vaccine::create([
+            'vaccine_name' => 'Required Date Vaccine',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($worker)
+            ->post(route('role.children.store', ['roleSlug' => 'health-worker']), [
+                'child_name' => 'Missing Previous Dose Date Child',
+                'sex_value_id' => $gender->id,
+                'date_of_birth' => today()->subYears(2)->toDateString(),
+                'guardian_name' => 'Guardian Example',
+                'relationship' => 'Mother',
+                'guardian_phone' => '09123456789',
+                'township_id' => $assignedWard->township_id,
+                'ward_id' => $assignedWard->id,
+                'prior_vaccinations' => [[
+                    'vaccine_id' => $vaccine->vaccine_id,
+                    'dose_number' => 1,
+                ]],
+            ])
+            ->assertSessionHasErrors('prior_vaccinations.0.administered_at');
+
+        $this->assertDatabaseMissing('children', [
+            'full_name' => 'Missing Previous Dose Date Child',
+        ]);
+        $this->assertDatabaseCount('vaccination_records', 0);
     }
 
     public function test_non_health_worker_role_cannot_open_child_management(): void

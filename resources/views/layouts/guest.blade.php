@@ -19,19 +19,73 @@
 </head>
 <body class="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased">
     @if (request()->routeIs('login') || request()->routeIs('register'))
-        <main class="grid min-h-screen bg-[#e7f2ff] lg:grid-cols-[54%_46%]">
-            <section class="relative flex min-h-[450px] flex-col overflow-hidden bg-gradient-to-br from-[#f7fbff] via-[#eaf4ff] to-[#dcecff] px-6 pt-8 sm:px-10 lg:min-h-screen lg:px-12 lg:pt-9 xl:px-16">
+        <header class="sticky top-0 z-40 border-b border-slate-100 bg-white/95 shadow-sm shadow-slate-900/[0.03] backdrop-blur" x-data="{ menuOpen: false }">
+            <nav class="relative mx-auto flex min-h-[4.5rem] w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8" aria-label="Main navigation">
+                <a href="{{ route('home') }}" class="flex shrink-0 items-center gap-2">
+                    <img src="{{ asset('images/cbims/cbims_logo.png') }}" alt="CBIMS Logo" class="h-12 w-auto object-contain">
+                    <span>
+                        <span class="block text-base font-extrabold leading-tight tracking-tight text-slate-800">CBIMS</span>
+                        <span class="hidden text-[10px] leading-tight text-slate-500 sm:block">Child-Based Immunization<br>Management System</span>
+                    </span>
+                </a>
+
+                <div class="hidden items-center gap-5 xl:flex">
+                    <a href="{{ route('home') }}" class="text-sm font-semibold text-slate-600 transition hover:text-sky-700">Home</a>
+                    <a href="{{ route('home') }}#schedule" class="text-sm font-semibold text-slate-600 transition hover:text-sky-700">Schedule</a>
+                    <a href="{{ route('home') }}#health-education" class="text-sm font-semibold text-slate-600 transition hover:text-sky-700">Health Education</a>
+                    <a href="{{ route('home') }}#about" class="text-sm font-semibold text-slate-600 transition hover:text-sky-700">About Us</a>
+                </div>
+
+                <div class="flex shrink-0 items-center gap-2 sm:gap-3">
+                    <div class="hidden items-center gap-2 sm:flex">
+                        <a href="{{ route('login') }}"
+                            @if (request()->routeIs('login')) aria-current="page" @endif
+                            class="rounded-full border px-4 py-2 text-sm font-semibold transition {{ request()->routeIs('login') ? 'border-sky-700 bg-sky-50 text-sky-700' : 'border-sky-200 text-sky-700 hover:bg-sky-50' }}">
+                            Login
+                        </a>
+                        <a href="{{ route('register') }}"
+                            @if (request()->routeIs('register')) aria-current="page" @endif
+                            class="rounded-full px-4 py-2 text-sm font-semibold text-white transition {{ request()->routeIs('register') ? 'bg-sky-800' : 'bg-sky-700 hover:bg-sky-800' }}">
+                            Register
+                        </a>
+                    </div>
+
+                    <button type="button" class="icon-button bg-white shadow-sm"
+                        x-data="{ dark: document.documentElement.dataset.theme === 'dark' }"
+                        @click="dark = !dark; document.documentElement.dataset.theme = dark ? 'dark' : 'light'; document.documentElement.classList.toggle('dark', dark); localStorage.setItem('theme', dark ? 'dark' : 'light')"
+                        :aria-label="dark ? 'Switch to light theme' : 'Switch to dark theme'">
+                        <x-icon name="sun" class="h-5 w-5" x-show="dark" />
+                        <x-icon name="moon" class="h-5 w-5" x-show="!dark" />
+                    </button>
+
+                    <button type="button" @click="menuOpen = !menuOpen"
+                        class="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 transition hover:bg-sky-50 xl:hidden"
+                        :aria-expanded="menuOpen" aria-label="Toggle navigation">
+                        <x-icon name="menu" class="h-6 w-6" />
+                    </button>
+                </div>
+
+                <div x-cloak x-show="menuOpen" x-transition
+                    class="absolute left-0 right-0 top-full border-b border-sky-100 bg-white px-4 py-3 shadow-lg xl:hidden">
+                    <div class="mx-auto flex max-w-7xl flex-col gap-1">
+                        <a @click="menuOpen = false" href="{{ route('home') }}" class="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-sky-50">Home</a>
+                        <a @click="menuOpen = false" href="{{ route('home') }}#schedule" class="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-sky-50">Immunization Schedule</a>
+                        <a @click="menuOpen = false" href="{{ route('home') }}#health-education" class="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-sky-50">Health Education</a>
+                        <a @click="menuOpen = false" href="{{ route('home') }}#about" class="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-sky-50">About Us</a>
+                        <div class="mt-2 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 sm:hidden">
+                            <a href="{{ route('login') }}" class="rounded-lg border border-sky-200 px-3 py-2.5 text-center text-sm font-semibold text-sky-700">Login</a>
+                            <a href="{{ route('register') }}" class="rounded-lg bg-sky-700 px-3 py-2.5 text-center text-sm font-semibold text-white">Register</a>
+                        </div>
+                    </div>
+                </div>
+            </nav>
+        </header>
+
+        <main class="grid min-h-[calc(100vh-4.5rem)] bg-[#e7f2ff] lg:grid-cols-[54%_46%]">
+            <section class="relative flex min-h-[450px] flex-col overflow-hidden bg-gradient-to-br from-[#f7fbff] via-[#eaf4ff] to-[#dcecff] px-6 pt-8 sm:px-10 lg:min-h-[calc(100vh-4.5rem)] lg:px-12 lg:pt-9 xl:px-16">
                 <div class="pointer-events-none absolute -left-28 -top-32 h-72 w-72 rounded-full bg-white/70"></div>
                 <div class="pointer-events-none absolute -right-28 top-0 h-96 w-96 rounded-full bg-blue-100/60"></div>
                 <div class="pointer-events-none absolute right-[-8rem] top-44 h-[27rem] w-[27rem] rounded-full border-[3rem] border-white/35"></div>
-
-                <a href="{{ route('home') }}" class="relative z-10 flex w-fit items-center gap-4">
-                    <img src="{{ asset('images/cbims/logo.svg') }}" alt="CBIMS logo" class="h-20 w-20 object-contain sm:h-24 sm:w-24">
-                    <span>
-                        <span class="block text-4xl font-extrabold tracking-tight text-[#123567] sm:text-5xl">CBIMS</span>
-                        <span class="mt-2 block text-sm font-bold text-[#17447f] sm:text-base">Healthy Children, Healthier Tomorrow</span>
-                    </span>
-                </a>
 
                 <div class="relative z-10 flex flex-1 items-end justify-center pt-8">
                     <img
@@ -63,14 +117,7 @@
                 </div>
             </section>
 
-            <section class="relative flex min-h-screen items-center justify-center px-5 py-10 sm:px-8">
-                <button type="button" class="icon-button fixed right-4 top-4 z-50 bg-white shadow-sm"
-                    x-data="{ dark: document.documentElement.dataset.theme === 'dark' }"
-                    @click="dark = !dark; document.documentElement.dataset.theme = dark ? 'dark' : 'light'; document.documentElement.classList.toggle('dark', dark); localStorage.setItem('theme', dark ? 'dark' : 'light')"
-                    :aria-label="dark ? 'Switch to light theme' : 'Switch to dark theme'">
-                    <x-icon name="sun" class="h-5 w-5" x-show="dark" />
-                    <x-icon name="moon" class="h-5 w-5" x-show="!dark" />
-                </button>
+            <section class="relative flex min-h-[calc(100vh-4.5rem)] items-center justify-center px-5 py-10 sm:px-8">
                 <div class="w-full max-w-[27rem] rounded-2xl bg-white px-6 py-7 shadow-xl shadow-blue-900/10 sm:px-8 sm:py-8">
                     {{ $slot }}
                 </div>
@@ -116,7 +163,7 @@
             </section>
         </main>
     @endif
-    @if (config('services.recaptcha.site_key'))
+    @if (\App\Support\ReCaptcha::enabled())
         <script src="https://www.google.com/recaptcha/api.js?render={{ config('services.recaptcha.site_key') }}"></script>
         <script data-recaptcha-site-key="{{ config('services.recaptcha.site_key') }}">
             const recaptchaSiteKey = document.currentScript.dataset.recaptchaSiteKey;
@@ -132,8 +179,20 @@
                 }
 
                 try {
-                    const token = await grecaptcha.execute(recaptchaSiteKey, {
-                        action: form.dataset.recaptchaAction
+                    if (!window.grecaptcha || typeof window.grecaptcha.ready !== 'function') {
+                        throw new Error('reCAPTCHA is not available');
+                    }
+
+                    const token = await new Promise((resolve, reject) => {
+                        window.grecaptcha.ready(async () => {
+                            try {
+                                resolve(await window.grecaptcha.execute(recaptchaSiteKey, {
+                                    action: form.dataset.recaptchaAction
+                                }));
+                            } catch (error) {
+                                reject(error);
+                            }
+                        });
                     });
                     const input = form.querySelector('[name="recaptcha_token"]');
                     if (input) input.value = token;

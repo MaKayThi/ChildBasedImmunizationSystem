@@ -67,6 +67,35 @@ class ParentPortalTest extends TestCase
         );
     }
 
+    public function test_parent_profile_stays_in_the_public_landing_layout(): void
+    {
+        $role = Role::create(['name' => 'Parent / Guardian', 'guard_name' => 'web']);
+        $parent = User::factory()->create(['email_verified_at' => now()]);
+        $parent->assignRole($role);
+
+        $this->assertSame(route('profile.edit'), AdminDashboardAccess::profileUrlFor($parent));
+
+        $this->actingAs($parent)
+            ->get(route('profile.edit'))
+            ->assertOk()
+            ->assertSee('aria-label="Main navigation"', false)
+            ->assertSee('My addresses')
+            ->assertDontSee('Dashboard Overview');
+    }
+
+    public function test_parent_notifications_use_the_landing_navigation(): void
+    {
+        $role = Role::create(['name' => 'Parent / Guardian', 'guard_name' => 'web']);
+        $parent = User::factory()->create(['email_verified_at' => now()]);
+        $parent->assignRole($role);
+
+        $this->actingAs($parent)
+            ->get(route('parent.notifications.index'))
+            ->assertOk()
+            ->assertSee('aria-label="Main navigation"', false)
+            ->assertDontSee('aria-label="Parent portal navigation"', false);
+    }
+
     public function test_web_parent_registration_role_is_assigned_and_login_returns_to_homepage(): void
     {
         $email = 'new-parent@example.test';

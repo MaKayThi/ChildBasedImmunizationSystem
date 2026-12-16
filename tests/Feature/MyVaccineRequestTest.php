@@ -50,6 +50,9 @@ class MyVaccineRequestTest extends TestCase
             ->assertSee('Processing Requests')
             ->assertSee('REQ-'.str_pad((string) $mine->request_id, 3, '0', STR_PAD_LEFT))
             ->assertSee('REQ-'.str_pad((string) $otherMine->request_id, 3, '0', STR_PAD_LEFT))
+            ->assertDontSee('name="date_from"', false)
+            ->assertDontSee('name="date_to"', false)
+            ->assertDontSee('Reset')
             ->assertDontSee('REQ-'.str_pad((string) $notMine->request_id, 3, '0', STR_PAD_LEFT));
 
         $this->get(route('role.my-vaccine-requests.index', [

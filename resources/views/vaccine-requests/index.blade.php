@@ -38,7 +38,7 @@
         @endforeach
     </div>
 
-    <section class="surface-card mb-4 p-4" aria-labelledby="request-status-heading">
+    <!-- <section class="surface-card mb-4 p-4" aria-labelledby="request-status-heading">
         <h3 id="request-status-heading" class="mb-2 text-sm font-semibold text-slate-800">Request Status Overview</h3>
         <div class="flex flex-wrap gap-2">
             @foreach ($statusOptions as $key => $label)
@@ -60,7 +60,7 @@
                 </a>
             @endforeach
         </div>
-    </section>
+    </section> -->
 
     <section class="surface-card overflow-hidden" aria-labelledby="all-requests-heading">
         <div class="border-b border-slate-100 px-5 py-4 sm:px-6">

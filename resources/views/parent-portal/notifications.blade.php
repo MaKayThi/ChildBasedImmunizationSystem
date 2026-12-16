@@ -1,4 +1,4 @@
-@extends('layouts.parent')
+@extends('layouts.public')
 
 @section('title', 'Notifications')
 

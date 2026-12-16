@@ -69,6 +69,7 @@ class ChildManagementService extends Common
         return [
             'villages' => $this->repo()->workerWards($wardIds),
             'townships' => $this->repo()->townshipsForWards($wardIds),
+            'vaccines' => $this->repo()->workerVaccines(),
             'genderOptions' => $this->repo()->genderOptions(),
             'guardianRelationships' => self::GUARDIAN_RELATIONSHIPS,
         ];

@@ -57,6 +57,8 @@ interface ChildManagementInterface extends BaseInterface
     // Health worker form options
     public function workerWards(Collection $wardIds): EloquentCollection;
 
+    public function workerVaccines(): EloquentCollection;
+
     public function townshipsForWards(
         Collection $wardIds
     ): EloquentCollection;

@@ -76,6 +76,10 @@ final class AdminDashboardAccess
 
     public static function profileUrlFor(User $user): string
     {
+        if (ParentPortalAccess::isParentGuardian($user)) {
+            return route('profile.edit');
+        }
+
         $role = self::activeRole($user);
 
         return $role

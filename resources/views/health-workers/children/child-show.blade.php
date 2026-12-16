@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Child Details')
-@section('description', 'Review the child profile, village, and immunization history.')
+@section('description', '')
 
 @section('content')
 @php($activeAddress = $child->guardian?->user?->userAddresses?->first())
@@ -44,9 +44,9 @@
                 <div class="flex justify-between gap-4 border-b border-slate-100 pb-3"><dt class="text-sm text-slate-500">Name</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $child->guardian?->full_name ?: $child->guardian?->user?->name ?: 'Not recorded' }}</dd></div>
                 <div class="flex justify-between gap-4 border-b border-slate-100 pb-3"><dt class="text-sm text-slate-500">Email</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $child->guardian?->email ?? $child->guardian?->user?->email ?? 'Not recorded' }}</dd></div>
                 <div class="flex justify-between gap-4 border-b border-slate-100 pb-3"><dt class="text-sm text-slate-500">Phone</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $child->guardian?->phone ?? $child->guardian?->user?->phone ?? 'Not recorded' }}</dd></div>
-                <div class="flex justify-between gap-4 border-b border-slate-100 pb-3"><dt class="text-sm text-slate-500">Relationship</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $child->guardian?->relationship_note ?? 'Not recorded' }}</dd></div>
+               
                 <div class="flex justify-between gap-4 border-b border-slate-100 pb-3"><dt class="text-sm text-slate-500">Village</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $activeAddress?->ward?->name ?? $child->guardian?->ward?->name ?? 'Not recorded' }}</dd></div>
-                <div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Address</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $child->guardian?->address_detail ?? $activeAddress?->address_detail ?? 'Not recorded' }}</dd></div>
+                
             </dl>
         </section>
     </div>
@@ -96,6 +96,8 @@
                             <p class="mt-1 text-xs text-slate-500">Administered {{ $record->administered_at?->format('d M Y') ?? 'date not recorded' }}</p>
                             @if ($record->record_source === \App\Models\VaccinationRecord::SOURCE_PARENT_REPORTED_VERIFIED)
                                 <p class="mt-1 text-xs text-slate-400">Parent reported · verified by {{ $record->verifiedBy?->name ?? 'Health Worker' }}</p>
+                            @elseif ($record->record_source === \App\Models\VaccinationRecord::SOURCE_HEALTH_WORKER_REPORTED)
+                                <p class="mt-1 text-xs text-slate-400">Historical dose recorded by Health Worker during registration</p>
                             @endif
                         </div>
                         <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">Recorded</span>

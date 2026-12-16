@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Vaccine Request Details')
-@section('description', 'Review the requested vaccines and delivery details.')
+@section('title', '')
+@section('description', '')
 
 @section('content')
 @php

@@ -210,6 +210,7 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                 Route::post('/', 'storeMyVaccinationSession')->name('store');
                 Route::get('/export', 'export')->name('export');
                 Route::get('/eligible-children', 'eligibleChildren')->name('eligible-children');
+                Route::post('/{session}/attendance', 'recordAttendance')->whereNumber('session')->name('attendance');
                 Route::get('/{session}/edit', 'editMyVaccinationSession')->whereNumber('session')->name('edit');
                 Route::put('/{session}', 'updateMyVaccinationSession')->whereNumber('session')->name('update');
                 Route::get('/{session}', 'myVaccinationSessionShow')->whereNumber('session')->name('show');

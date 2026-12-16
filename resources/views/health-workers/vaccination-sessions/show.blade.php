@@ -5,26 +5,23 @@
     $statusLabel = $session->status?->label ?: $session->status?->value ?: \Illuminate\Support\Str::headline($statusKey);
     $creatorName = collect([$session->creator?->first_name, $session->creator?->middle_name, $session->creator?->last_name])->filter()->join(' ');
     $canEdit = (int) $session->created_by_user_id === (int) auth()->id() && $statusKey !== 'completed';
+    $canRecordAttendance = $canEdit && $session->session_date?->lte(today());
     $notificationPercent = $session->children_count > 0
         ? min(100, (int) round($session->parents_notified_count / $session->children_count * 100))
         : 0;
     $notificationsRemaining = max(0, $session->children_count - $session->parents_notified_count);
 @endphp
 
-@section('title', 'Vaccination Session Details')
+@section('title', '')
 @section('description', 'View vaccination session details and planned vaccines.')
 
 @section('content')
 <section class="mx-auto max-w-5xl space-y-5" aria-labelledby="vaccination-session-details-heading">
-    <nav aria-label="Breadcrumb" class="text-xs font-medium text-slate-500">
-        <a href="{{ route('role.my-vaccination-sessions.index') }}" class="hover:text-sky-700">Vaccination Sessions</a>
-        <span class="mx-1.5 text-slate-300">/</span>
-        <span class="text-sky-800">Session Details</span>
-    </nav>
+    
 
     <header class="flex flex-wrap items-start justify-between gap-4">
         <div>
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">SES-{{ str_pad((string) $session->session_id, 3, '0', STR_PAD_LEFT) }}</p>
+            <!-- <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">SES-{{ str_pad((string) $session->session_id, 3, '0', STR_PAD_LEFT) }}</p> -->
             <h2 id="vaccination-session-details-heading" class="mt-1 text-2xl font-semibold tracking-tight text-slate-900">{{ $session->session_name }}</h2>
             <p class="mt-1 text-sm text-slate-500">{{ $session->village?->name }} · {{ $session->session_date?->format('d M Y') }}</p>
         </div>
@@ -106,31 +103,89 @@
                 <span class="rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-800">{{ number_format($session->children_count) }} selected</span>
             </div>
             @if ($session->children->isNotEmpty())
+                @if ($canRecordAttendance)
+                    <form method="POST" action="{{ route('role.my-vaccination-sessions.attendance', ['session' => $session]) }}">
+                        @csrf
+                @endif
+                <x-input-error :messages="$errors->get('attendance')" class="mx-5 mt-3" />
                 <div class="overflow-x-auto">
-                    <table class="w-full min-w-[36rem] text-left">
+                    <table class="w-full min-w-[56rem] text-left">
                         <thead>
                             <tr class="table-heading text-[10px] uppercase tracking-wide">
                                 <th scope="col" class="px-5 py-3 font-semibold">Child</th>
                                 <th scope="col" class="px-5 py-3 font-semibold">Age</th>
                                 <th scope="col" class="px-5 py-3 font-semibold">Parent / Guardian</th>
-                                <th scope="col" class="px-5 py-3 font-semibold">Roster</th>
+                                <th scope="col" class="px-5 py-3 font-semibold">Attendance</th>
+                                <th scope="col" class="px-5 py-3 font-semibold">Due Doses / Records</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             @foreach ($session->children as $sessionChild)
                                 @php($child = $sessionChild->child)
+                                @php($attendanceKey = 'attendance.'.$sessionChild->getKey())
+                                @php($recordedScheduleIds = ($child?->vaccinationRecords ?? collect())->pluck('schedule_id')->filter()->map(fn ($id) => (int) $id)->all())
                                 <tr>
                                     <td class="px-5 py-3 text-xs font-medium text-slate-800">{{ $child?->full_name ?? 'Child unavailable' }}</td>
-                                    <td class="px-5 py-3 text-xs text-slate-600">{{ $child?->date_of_birth?->age !== null ? $child->date_of_birth->age.' years' : '—' }}</td>
+                                    <td class="px-5 py-3 text-xs text-slate-600">{{ $child?->age_label ?? '—' }}</td>
                                     <td class="px-5 py-3 text-xs text-slate-600">{{ $child?->guardian?->full_name ?: $child?->guardian?->user?->name ?: '—' }}</td>
                                     <td class="px-5 py-3">
-                                        <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">Selected</span>
+                                        @if ($canRecordAttendance)
+                                            <label class="sr-only" for="attendance-{{ $sessionChild->getKey() }}">Attendance for {{ $child?->full_name }}</label>
+                                            <select id="attendance-{{ $sessionChild->getKey() }}" name="attendance[{{ $sessionChild->getKey() }}][status]" required class="input-control min-w-32 !py-2 text-xs">
+                                                <option value="">Record attendance</option>
+                                                <option value="present" @selected(old($attendanceKey.'.status', $sessionChild->attendanceStatus?->key) === 'present')>Present</option>
+                                                <option value="absent" @selected(old($attendanceKey.'.status', $sessionChild->attendanceStatus?->key) === 'absent')>Absent</option>
+                                            </select>
+                                            <x-input-error :messages="$errors->get($attendanceKey.'.status')" class="mt-1" />
+                                        @else
+                                            <span @class([
+                                                'rounded-full px-2.5 py-1 text-[10px] font-semibold',
+                                                'bg-emerald-50 text-emerald-700' => $sessionChild->attendanceStatus?->key === 'present',
+                                                'bg-amber-50 text-amber-700' => $sessionChild->attendanceStatus?->key === 'absent',
+                                                'bg-slate-100 text-slate-600' => ! in_array($sessionChild->attendanceStatus?->key, ['present', 'absent'], true),
+                                            ])>{{ $sessionChild->attendanceStatus?->label ?? 'Not recorded' }}</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-5 py-3">
+                                        @if (($child?->vaccinationRecords ?? collect())->isNotEmpty())
+                                            <div class="mb-2 flex flex-wrap gap-1">
+                                                @foreach ($child->vaccinationRecords as $record)
+                                                    <span class="rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-700">
+                                                        {{ $record->vaccine?->vaccine_name ?? 'Vaccine' }}{{ $record->dose_number ? ' · Dose '.$record->dose_number : '' }}
+                                                    </span>
+                                                @endforeach
+                                            </div>
+                                        @endif
+                                        @if ($canRecordAttendance && $child)
+                                            @php($dueSchedules = $child->schedules->filter(fn ($schedule) => ! $schedule->completed_at && ! in_array((int) $schedule->schedule_id, $recordedScheduleIds, true)))
+                                            @if ($dueSchedules->isNotEmpty())
+                                                <ul class="space-y-1 text-xs text-slate-700">
+                                                    @foreach ($dueSchedules as $schedule)
+                                                        <li>{{ $schedule->vaccine?->vaccine_name ?? 'Vaccine' }} · Dose {{ $schedule->dose_number }}</li>
+                                                    @endforeach
+                                                </ul>
+                                               
+                                            @else
+                                               
+                                            @endif
+                                        @endif
                                     </td>
                                 </tr>
                             @endforeach
                         </tbody>
                     </table>
                 </div>
+                @if ($canRecordAttendance)
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4">
+                        <p class="text-xs text-slate-500">Mark each child present or absent. Due doses are recorded automatically if present. Absent children enter follow-up due on {{ $session->session_date->format('d M Y') }}.</p>
+                        <button type="submit" class="btn-primary !py-2">
+                            <x-icon name="save" class="h-4 w-4" /> Save Record
+                        </button>
+                    </div>
+                    </form>
+                @elseif ($session->session_date?->isFuture())
+                    <p class="border-t border-slate-100 px-5 py-4 text-xs text-slate-500">Attendance can be recorded on or after the scheduled session date.</p>
+                @endif
             @else
                 <div class="px-5 py-9 text-center">
                     <p class="text-sm font-medium text-slate-700">No eligible children have been selected.</p>

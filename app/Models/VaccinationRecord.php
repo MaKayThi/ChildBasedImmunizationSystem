@@ -10,6 +10,8 @@ class VaccinationRecord extends BaseModel
 
     public const SOURCE_PARENT_REPORTED_VERIFIED = 'parent_reported_verified';
 
+    public const SOURCE_HEALTH_WORKER_REPORTED = 'health_worker_reported';
+
     protected $primaryKey = 'record_id';
 
     public $timestamps = false;

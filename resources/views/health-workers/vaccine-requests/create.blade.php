@@ -1,15 +1,10 @@
 @extends('layouts.app')
 
-@section('title', 'New Vaccine Request')
-@section('description', 'Request vaccine doses for one of your assigned villages.')
+@section('title', '')
+@section('description', '')
 
 @section('content')
 <section class="mx-auto max-w-4xl space-y-5" aria-labelledby="create-vaccine-request-heading">
-    <nav aria-label="Breadcrumb" class="text-xs font-medium text-slate-500">
-        <a href="{{ route('role.my-vaccine-requests.index') }}" class="hover:text-sky-700">Vaccine Requests</a>
-        <span class="mx-1.5 text-slate-300">/</span>
-        <span class="text-sky-800">New Request</span>
-    </nav>
 
     <header>
         <h2 id="create-vaccine-request-heading" class="text-2xl font-semibold tracking-tight text-slate-900">New Vaccine Request</h2>

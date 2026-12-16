@@ -28,6 +28,18 @@ class AuthenticationTest extends TestCase
             ->assertSee('images/cbims/hero-vaccination.png');
     }
 
+    public function test_login_does_not_load_recaptcha_when_server_verification_is_disabled(): void
+    {
+        config([
+            'services.recaptcha.site_key' => 'configured-site-key',
+            'services.recaptcha.secret_key' => null,
+        ]);
+
+        $this->get('/login')
+            ->assertOk()
+            ->assertDontSee('google.com/recaptcha/api.js');
+    }
+
     public function test_authenticated_public_navigation_has_desktop_and_mobile_sign_out_controls(): void
     {
         $response = $this->actingAs(User::factory()->create())->get(route('home'));

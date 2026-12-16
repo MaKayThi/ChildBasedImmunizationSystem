@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Country;
 use App\Models\District;
 use App\Models\Child;
+use App\Models\FollowUpLog;
 use App\Models\Guardian;
 use App\Models\HealthWorkerAssignment;
 use App\Models\MasterDataCategory;
@@ -18,6 +19,8 @@ use App\Models\User;
 use App\Models\VaccinationSession;
 use App\Models\VaccinationSchedule;
 use App\Models\Vaccine;
+use App\Models\VaccineStock;
+use App\Models\VaccineStockBatch;
 use App\Models\Ward;
 use Database\Seeders\MasterDataCategorySeeder;
 use Database\Seeders\MasterDataItemSeeder;
@@ -117,6 +120,186 @@ class MyVaccinationSessionTest extends TestCase
             'roleSlug' => 'health-worker',
             'session' => $session,
         ]))->assertOk()->assertSee('Community Immunization Day')->assertSee('40 planned doses');
+    }
+
+    public function test_session_details_show_child_age_in_days_months_or_years(): void
+    {
+        $this->seedStatuses();
+        [$worker, $assignedWard] = $this->createWorkerWithWards();
+        $vaccine = Vaccine::create(['vaccine_name' => 'BCG', 'is_active' => true]);
+        $session = $this->createSession($worker, $assignedWard, $vaccine, 'Age Labels Session');
+
+        foreach ([
+            ['Newborn Child', today()->subDays(10)],
+            ['Infant Child', today()->subMonths(5)],
+            ['Older Child', today()->subYears(2)],
+        ] as [$name, $dateOfBirth]) {
+            $child = $this->createChild($assignedWard, $name);
+            $child->date_of_birth = $dateOfBirth;
+            $child->save();
+            $session->children()->create(['child_id' => $child->child_id]);
+        }
+
+        $this->actingAs($worker)
+            ->get(route('role.my-vaccination-sessions.show', [
+                'roleSlug' => 'health-worker',
+                'session' => $session,
+            ]))
+            ->assertOk()
+            ->assertSee('10 days')
+            ->assertSee('5 months')
+            ->assertSee('2 years');
+    }
+
+    public function test_attendance_records_administered_doses_and_queues_absent_children_for_follow_up(): void
+    {
+        $this->seedStatuses();
+        [$worker, $assignedWard] = $this->createWorkerWithWards();
+        $vaccine = Vaccine::create(['vaccine_name' => 'BCG', 'is_active' => true]);
+        $session = $this->createSession($worker, $assignedWard, $vaccine, 'Attendance Session');
+        $session->session_date = today();
+        $session->save();
+
+        $presentChild = $this->createChild($assignedWard, 'Present Child');
+        $absentChild = $this->createChild($assignedWard, 'Absent Child');
+        $presentSchedule = VaccinationSchedule::create([
+            'child_id' => $presentChild->child_id,
+            'vaccine_id' => $vaccine->vaccine_id,
+            'dose_number' => 1,
+            'due_date' => today()->toDateString(),
+        ]);
+        VaccinationSchedule::create([
+            'child_id' => $absentChild->child_id,
+            'vaccine_id' => $vaccine->vaccine_id,
+            'dose_number' => 1,
+            'due_date' => today()->toDateString(),
+        ]);
+        $batch = VaccineStockBatch::create([
+            'vaccine_id' => $vaccine->vaccine_id,
+            'batch_number' => 'SESSION-BCG-001',
+            'received_date' => today()->toDateString(),
+            'expiry_date' => today()->addYear()->toDateString(),
+        ]);
+        VaccineStock::create([
+            'batch_id' => $batch->batch_id,
+            'quantity_on_hand' => 2,
+        ]);
+
+        $presentRoster = SessionChild::create([
+            'session_id' => $session->session_id,
+            'child_id' => $presentChild->child_id,
+        ]);
+        $absentRoster = SessionChild::create([
+            'session_id' => $session->session_id,
+            'child_id' => $absentChild->child_id,
+        ]);
+
+        $presentPayload = [
+            'attendance' => [
+                $presentRoster->session_child_id => [
+                    'status' => 'present',
+                ],
+            ],
+        ];
+        $absentPayload = [
+            'attendance' => [
+                $absentRoster->session_child_id => [
+                    'status' => 'absent',
+                ],
+            ],
+        ];
+
+        $this->actingAs($worker)
+            ->get(route('role.my-vaccination-sessions.show', [
+                'roleSlug' => 'health-worker',
+                'session' => $session,
+            ]))
+            ->assertOk()
+            ->assertSee('Save Record')
+            ->assertSee('Present Child')
+            ->assertSee('Absent Child')
+            ->assertSee('BCG · Dose 1')
+            ->assertDontSee('schedule_ids');
+
+        $this->actingAs($worker)
+            ->post(route('role.my-vaccination-sessions.attendance', [
+                'roleSlug' => 'health-worker',
+                'session' => $session,
+            ]), $presentPayload)
+            ->assertRedirect(route('role.my-vaccination-sessions.show', [
+                'roleSlug' => 'health-worker',
+                'session' => $session,
+            ]))
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success', 'Session attendance recorded successfully.');
+
+        $this->assertDatabaseHas('session_children', [
+            'session_child_id' => $presentRoster->session_child_id,
+            'attendance_status_value_id' => $this->statusId('present'),
+        ]);
+        $this->assertDatabaseHas('session_children', [
+            'session_child_id' => $absentRoster->session_child_id,
+            'attendance_status_value_id' => null,
+        ]);
+        $this->assertDatabaseHas('vaccination_records', [
+            'session_id' => $session->session_id,
+            'child_id' => $presentChild->child_id,
+            'schedule_id' => $presentSchedule->schedule_id,
+            'vaccine_id' => $vaccine->vaccine_id,
+            'dose_number' => 1,
+            'batch_id' => $batch->batch_id,
+        ]);
+        $this->assertDatabaseHas('vaccine_stock', [
+            'batch_id' => $batch->batch_id,
+            'quantity_on_hand' => 1,
+        ]);
+        $this->assertNotNull($presentSchedule->fresh()->completed_at);
+
+        $this->assertDatabaseHas('vaccination_sessions', [
+            'session_id' => $session->session_id,
+            'status_value_id' => $this->statusId('planned'),
+        ]);
+
+        $this->actingAs($worker)
+            ->post(route('role.my-vaccination-sessions.attendance', [
+                'roleSlug' => 'health-worker',
+                'session' => $session,
+            ]), $absentPayload)
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('session_children', [
+            'session_child_id' => $absentRoster->session_child_id,
+            'attendance_status_value_id' => $this->statusId('absent'),
+        ]);
+        $this->assertDatabaseHas('vaccination_sessions', [
+            'session_id' => $session->session_id,
+            'status_value_id' => $this->statusId('completed'),
+        ]);
+
+        $followUp = FollowUpLog::query()
+            ->where('session_id', $session->session_id)
+            ->where('child_id', $absentChild->child_id)
+            ->firstOrFail();
+        $this->assertSame(today()->toDateString(), $followUp->next_follow_up_date->toDateString());
+
+        $this->actingAs($worker)
+            ->get(route('role.vaccination-records.index', ['roleSlug' => 'health-worker']))
+            ->assertOk()
+            ->assertSee('Present Child')
+            ->assertSee('BCG')
+            ->assertDontSee('Absent Child');
+
+        $this->actingAs($worker)
+            ->get(route('role.my-immunization-monitoring.index', [
+                'roleSlug' => 'health-worker',
+                'tab' => 'defaulter-follow-up',
+            ]))
+            ->assertOk()
+            ->assertSee('Absent Child')
+            ->assertDontSee('Present Child');
+
+        $this->assertDatabaseCount('vaccination_records', 1);
+        $this->assertDatabaseCount('follow_up_logs', 1);
     }
 
     public function test_health_worker_can_preview_and_select_only_matching_incomplete_due_children(): void

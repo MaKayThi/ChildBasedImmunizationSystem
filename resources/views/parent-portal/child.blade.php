@@ -61,6 +61,8 @@
                     <p class="mt-1 text-xs text-slate-500">{{ $record->administered_at?->format('d M Y') ?? 'Date unavailable' }}</p>
                     @if ($record->record_source === \App\Models\VaccinationRecord::SOURCE_PARENT_REPORTED_VERIFIED)
                         <p class="mt-1 text-xs text-slate-400">Parent reported · Health Worker verified</p>
+                    @elseif ($record->record_source === \App\Models\VaccinationRecord::SOURCE_HEALTH_WORKER_REPORTED)
+                        <p class="mt-1 text-xs text-slate-400">Historical dose recorded by Health Worker</p>
                     @endif
                 </div>
             @empty

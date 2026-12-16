@@ -10,10 +10,10 @@
             <h2 id="vaccination-records-title" class="text-2xl font-semibold tracking-tight text-slate-900">Vaccination Records</h2>
             <p class="mt-1 text-sm text-slate-500">Manage and view actual vaccination records for your assigned villages.</p>
         </div>
-        <a href="{{ route('role.vaccination-records.create') }}" class="btn-primary">
+        <!-- <a href="{{ route('role.vaccination-records.create') }}" class="btn-primary">
             <x-icon name="plus" class="h-4 w-4" />
             Add Vaccination Record
-        </a>
+        </a> -->
     </header>
 
     <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

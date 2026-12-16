@@ -220,6 +220,11 @@ class ChildManagementRepository extends BaseRepository implements ChildManagemen
             ->whereIn('id', $wardIds)->orderBy('name')->get(['id', 'township_id', 'name']);
     }
 
+    public function workerVaccines(): EloquentCollection
+    {
+        return Vaccine::query()->orderBy('vaccine_name')->get(['vaccine_id', 'vaccine_name']);
+    }
+
     public function townshipsForWards(Collection $wardIds): EloquentCollection
     {
         $townshipIds = Ward::query()->whereIn('id', $wardIds)->select('township_id');
@@ -243,15 +248,31 @@ class ChildManagementRepository extends BaseRepository implements ChildManagemen
             'address_detail' => $data['address_detail'] ?? null,
         ]);
 
-        return Child::create([
+        $child = Child::create([
             'guardian_id' => $guardian->getKey(),
             'full_name' => $data['child_name'],
             'date_of_birth' => $data['date_of_birth'],
             'sex_value_id' => $data['sex_value_id'],
+            'birth_weight' => $data['birth_weight'] ?? null,
             'place_of_birth' => $data['place_of_birth'] ?? null,
             'household_id' => $data['household_id'] ?? null,
             'registered_by_user_id' => $userId,
         ]);
+
+        foreach ($data['prior_vaccinations'] ?? [] as $vaccination) {
+            VaccinationRecord::create([
+                'child_id' => $child->getKey(),
+                'vaccine_id' => $vaccination['vaccine_id'],
+                'dose_number' => $vaccination['dose_number'],
+                'administered_at' => Carbon::parse($vaccination['administered_at'])->startOfDay(),
+                'administered_by_user_id' => null,
+                'record_source' => VaccinationRecord::SOURCE_HEALTH_WORKER_REPORTED,
+                'notes' => 'Historical dose recorded by a health worker during child registration.',
+                'created_at' => now(),
+            ]);
+        }
+
+        return $child;
     }
 
     public function findAssignedRegistration(int $registrationId, Collection $wardIds): ChildRegistration

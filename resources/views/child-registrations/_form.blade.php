@@ -57,9 +57,9 @@
         </label>
 
         <label>
-            <span class="mb-1.5 block text-sm font-medium text-slate-700">Sex</span>
+            <span class="mb-1.5 block text-sm font-medium text-slate-700">Gender</span>
             <select name="sex_value_id" class="input-control">
-                <option value="">Select if known</option>
+                <option value="">Select Gender</option>
                 @foreach ($sexOptions as $option)
                     <option value="{{ $option->id }}" @selected((string) old('sex_value_id', $registration?->sex_value_id) === (string) $option->id)>{{ $option->label }}</option>
                 @endforeach
@@ -68,10 +68,16 @@
         </label>
 
         <label>
-            <span class="mb-1.5 block text-sm font-medium text-slate-700">Birth weight (kg)</span>
-            <input type="number" name="birth_weight" value="{{ old('birth_weight', $registration?->birth_weight) }}" min="0.1" max="15" step="0.01" class="input-control" inputmode="decimal">
+            <span class="mb-1.5 block text-sm font-medium text-slate-700">Birth weight (lb)</span>
+            <input type="number" name="birth_weight" value="{{ old('birth_weight', $registration?->birth_weight) }}" min="1" max="15" step="0.1" class="input-control" inputmode="decimal">
             @error('birth_weight')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror
         </label>
+
+         <label>
+                    <span class="field-label">Phone Number <span class="text-rose-600">*</span></span>
+                    <input type="tel" name="guardian_phone" value="{{ old('guardian_phone') }}" maxlength="30" required class="input-control" autocomplete="tel" placeholder="09XXXXXXXXX">
+                    @error('guardian_phone')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror
+                </label>
 
         <label class="sm:col-span-2">
             <span class="mb-1.5 block text-sm font-medium text-slate-700">Place of birth</span>

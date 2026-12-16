@@ -190,12 +190,24 @@ class MyVaccinationSessionRepository extends BaseRepository implements MyVaccina
 
     public function getSessionForView(VaccinationSession $session): VaccinationSession
     {
+        $session->loadMissing('vaccines');
+        $vaccineIds = $session->vaccines->pluck('vaccine_id');
+
         $session->load([
             'village:id,name',
             'creator:id,first_name,middle_name,last_name',
             'status:id,key,value,label',
             'vaccines.vaccine:vaccine_id,vaccine_name',
+            'children.attendanceStatus:id,key,value,label',
             'children.child.guardian.user',
+            'children.child.schedules' => fn (HasMany $query) => $query
+                ->whereIn('vaccine_id', $vaccineIds)
+                ->whereNotNull('due_date')
+                ->whereDate('due_date', '<=', $session->session_date->toDateString()),
+            'children.child.schedules.vaccine:vaccine_id,vaccine_name',
+            'children.child.vaccinationRecords' => fn (HasMany $query) => $query
+                ->where('session_id', $session->session_id)
+                ->with('vaccine:vaccine_id,vaccine_name'),
         ]);
         $session->loadCount('children');
         $session->loadCount([

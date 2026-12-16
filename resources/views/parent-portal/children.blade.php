@@ -7,11 +7,11 @@
 <div class="mx-auto w-full max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
     <header class="flex flex-wrap items-end justify-between gap-4">
         <div>
-            <p class="text-xs font-bold uppercase tracking-[0.16em] text-sky-700">Parent Portal</p>
+            
             <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900">My Children</h1>
             <p class="mt-1 text-sm text-slate-500">View your verified child profiles and registration progress.</p>
         </div>
-        <a href="{{ route('child-registrations.create') }}" class="btn-primary"><x-icon name="plus" class="h-4 w-4" /> Register New Child</a>
+        <!-- <a href="{{ route('child-registrations.create') }}" class="btn-primary"><x-icon name="plus" class="h-4 w-4" /> Register New Child</a> -->
     </header>
 
     <section class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

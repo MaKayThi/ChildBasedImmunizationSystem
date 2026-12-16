@@ -26,6 +26,8 @@ class MasterDataItemSeeder extends Seeder
                 ['key' => 'draft', 'value' => 'Draft', 'label' => 'Draft'],
                 ['key' => 'published', 'value' => 'Published', 'label' => 'Published'],
                 ['key' => 'archived', 'value' => 'Archived', 'label' => 'Archived'],
+                ['key' => 'present', 'value' => 'Present', 'label' => 'Present'],
+                ['key' => 'absent', 'value' => 'Absent', 'label' => 'Absent'],
             ],
             
             'health-education-category' => [

@@ -11,6 +11,7 @@ use App\Models\District;
 use App\Models\State;
 use App\Models\Township;
 use App\Support\AdminDashboardAccess;
+use App\Support\ParentPortalAccess;
 use App\Traits\HasMedia;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -186,7 +187,7 @@ class ProfileController extends Controller
 
     private function legacyProfileRedirect(Request $request): ?RedirectResponse
     {
-        if (! $request->routeIs('profile.*')) {
+        if (! $request->routeIs('profile.*') || ParentPortalAccess::isParentGuardian($request->user())) {
             return null;
         }
 

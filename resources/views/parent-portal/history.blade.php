@@ -36,6 +36,8 @@
                                     {{ $record->administeredBy?->name ?: $record->verifiedBy?->name ?: 'Health Worker' }}
                                     @if ($record->record_source === \App\Models\VaccinationRecord::SOURCE_PARENT_REPORTED_VERIFIED)
                                         <span class="mt-1 block text-xs text-slate-400">Parent reported · Health Worker verified</span>
+                                    @elseif ($record->record_source === \App\Models\VaccinationRecord::SOURCE_HEALTH_WORKER_REPORTED)
+                                        <span class="mt-1 block text-xs text-slate-400">Historical dose recorded by Health Worker</span>
                                     @endif
                                 </td>
                             </tr>

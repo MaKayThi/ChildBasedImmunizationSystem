@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\EligibleMyVaccinationSessionChildrenRequest;
 use App\Http\Requests\MyVaccinationSessionFilterRequest;
 use App\Http\Requests\MyVaccinationSessionRequest;
+use App\Http\Requests\RecordVaccinationSessionAttendanceRequest;
 use App\Models\VaccinationSession;
 use App\Services\MyVaccinationSessionService;
 use Illuminate\Http\JsonResponse;
@@ -169,6 +170,24 @@ class MyVaccinationSessionController extends Controller
         return redirect()
             ->route('role.my-vaccination-sessions.show', ['session' => $session])
             ->with('success', 'Vaccination session updated successfully.');
+    }
+
+    public function recordAttendance(
+        string $roleSlug,
+        VaccinationSession $session,
+        RecordVaccinationSessionAttendanceRequest $request
+    ): RedirectResponse {
+        $this->authorize('update', $session);
+
+        $this->sessionService->recordAttendance(
+            $session,
+            $request->validated('attendance'),
+            $request->user()
+        );
+
+        return redirect()
+            ->route('role.my-vaccination-sessions.show', ['session' => $session])
+            ->with('success', 'Session attendance recorded successfully.');
     }
 
     public function export(

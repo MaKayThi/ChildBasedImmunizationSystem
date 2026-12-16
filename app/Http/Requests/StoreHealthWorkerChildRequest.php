@@ -51,6 +51,12 @@ class StoreHealthWorkerChildRequest extends FormRequest
                 'after:' . today()->subYears(18)->toDateString(),
             ],
 
+            'birth_weight' => [
+                'nullable',
+                'numeric',
+                'between:0.1,15',
+            ],
+
             'place_of_birth' => [
                 'nullable',
                 'string',
@@ -104,12 +110,68 @@ class StoreHealthWorkerChildRequest extends FormRequest
                 'string',
                 'max:255',
             ],
+
+            'prior_vaccinations' => [
+                'nullable',
+                'array',
+                'max:100',
+            ],
+
+            'prior_vaccinations.*' => [
+                'array',
+            ],
+
+            'prior_vaccinations.*.vaccine_id' => [
+                'required',
+                'integer',
+                Rule::exists('vaccines', 'vaccine_id'),
+            ],
+
+            'prior_vaccinations.*.dose_number' => [
+                'required',
+                'integer',
+                'between:1,100',
+            ],
+
+            'prior_vaccinations.*.administered_at' => [
+                'required',
+                'date',
+                'before_or_equal:today',
+                'after_or_equal:date_of_birth',
+            ],
         ];
     }
 
     public function withValidator($validator): void
     {
         $validator->after(function ($validator): void {
+            $seenDoses = [];
+            $priorVaccinations = $this->input('prior_vaccinations', []);
+
+            if (is_array($priorVaccinations)) {
+                foreach ($priorVaccinations as $index => $vaccination) {
+                    if (
+                        ! is_array($vaccination)
+                        || ! isset($vaccination['vaccine_id'], $vaccination['dose_number'])
+                        || ! is_scalar($vaccination['vaccine_id'])
+                        || ! is_scalar($vaccination['dose_number'])
+                    ) {
+                        continue;
+                    }
+
+                    $doseKey = $vaccination['vaccine_id'].':'.$vaccination['dose_number'];
+                    if (isset($seenDoses[$doseKey])) {
+                        $validator->errors()->add(
+                            "prior_vaccinations.$index.dose_number",
+                            'Each vaccine dose can only be entered once.'
+                        );
+                        continue;
+                    }
+
+                    $seenDoses[$doseKey] = true;
+                }
+            }
+
             if (
                 $validator->errors()->has('sex_value_id')
                 || ! $this->filled('sex_value_id')

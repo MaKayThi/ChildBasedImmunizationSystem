@@ -54,9 +54,9 @@
     </div>
 
     <section class="surface-card p-4" aria-label="Filter vaccine requests">
-        <form method="GET" action="{{ route('role.my-vaccine-requests.index') }}" class="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(12rem,1.5fr)_minmax(9rem,.9fr)_minmax(9rem,.8fr)_minmax(9rem,.8fr)_minmax(9rem,.8fr)_auto]">
+        <form method="GET" action="{{ route('role.my-vaccine-requests.index') }}" class="grid gap-3 sm:grid-cols-2 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,.9fr)_auto_auto]">
             <label class="relative">
-                <span class="sr-only">Search request ID or vaccine</span>
+                <span class="sr-only">Search vaccine</span>
                 <x-icon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input type="search" name="search" value="{{ $filters['search'] }}" placeholder="Search Request ID or Vaccine..." class="input-control !pl-9">
             </label>
@@ -78,22 +78,14 @@
                     @endforeach
                 </select>
             </label>
-            <label>
-                <span class="sr-only">Submitted from</span>
-                <input type="date" name="date_from" value="{{ $filters['date_from'] }}" class="input-control" aria-label="Date from">
-            </label>
-            <label>
-                <span class="sr-only">Submitted to</span>
-                <input type="date" name="date_to" value="{{ $filters['date_to'] }}" class="input-control" aria-label="Date to">
-            </label>
+            <button type="submit" class="btn-primary justify-center">
+                <x-icon name="search" class="h-4 w-4" />
+                Search
+            </button>
             <a href="{{ route('role.my-vaccine-requests.export', request()->only(['search', 'village_id', 'status', 'date_from', 'date_to'])) }}" class="btn-secondary justify-center">
                 <x-icon name="download" class="h-4 w-4" />
                 Export
             </a>
-            <div class="flex gap-2 xl:col-span-6">
-                <button type="submit" class="btn-primary">Search</button>
-                <a href="{{ route('role.my-vaccine-requests.index') }}" class="btn-secondary">Reset</a>
-            </div>
         </form>
     </section>
 
