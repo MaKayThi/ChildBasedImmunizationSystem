@@ -4,9 +4,13 @@ namespace App\Repositories;
 
 use App\Contracts\MyVaccinationSessionInterface;
 use App\Models\Child;
+use App\Models\ChildRegistration;
+use App\Models\ImmunizationGuideline;
 use App\Models\SessionChild;
 use App\Models\SessionVaccine;
 use App\Models\User;
+use App\Models\UserAddress;
+use App\Models\VaccinationSchedule;
 use App\Models\VaccinationSession;
 use App\Models\Vaccine;
 use App\Models\Ward;
@@ -16,6 +20,9 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 
 class MyVaccinationSessionRepository extends BaseRepository implements MyVaccinationSessionInterface
 {
@@ -53,6 +60,37 @@ class MyVaccinationSessionRepository extends BaseRepository implements MyVaccina
             ->where('is_active', true)
             ->orderBy('vaccine_name')
             ->get(['vaccine_id', 'vaccine_name']);
+    }
+
+    public function getMilestoneAges(): Collection
+    {
+        return ImmunizationGuideline::query()
+            ->where('is_active', true)
+            ->whereNotNull('recommended_age_months')
+            ->whereHas('vaccine', fn (Builder $query) => $query->where('is_active', true))
+            ->distinct()
+            ->orderBy('recommended_age_months')
+            ->pluck('recommended_age_months');
+    }
+
+    public function getRoutineDoseDefinitions(
+        string $sessionDate,
+        int $milestoneAgeMonths
+    ): Collection {
+        return ImmunizationGuideline::query()
+            ->where('is_active', true)
+            ->where('recommended_age_months', $milestoneAgeMonths)
+            ->where(fn (Builder $query) => $query
+                ->whereNull('effective_from')
+                ->orWhereDate('effective_from', '<=', $sessionDate))
+            ->where(fn (Builder $query) => $query
+                ->whereNull('effective_until')
+                ->orWhereDate('effective_until', '>=', $sessionDate))
+            ->whereHas('vaccine', fn (Builder $query) => $query->where('is_active', true))
+            ->with('vaccine:vaccine_id,vaccine_name')
+            ->orderBy('vaccine_id')
+            ->orderBy('dose_number')
+            ->get();
     }
 
     public function getSessions(Collection $wardIds, array $filters = []): LengthAwarePaginator
@@ -98,36 +136,108 @@ class MyVaccinationSessionRepository extends BaseRepository implements MyVaccina
     public function getEligibleChildren(
         int $wardId,
         array $vaccineIds,
-        string $sessionDate,
-        array $existingChildIds = []
+        string $sessionType,
+        ?int $milestoneAgeMonths,
+        string $sessionDate
     ): EloquentCollection {
-        $scheduleQuery = static fn (Builder|HasMany $query) => $query
+        $vaccineIds = array_map('intval', $vaccineIds);
+        $dueScheduleQuery = static fn (Builder|HasMany $query) => $query
             ->whereIn('vaccine_id', $vaccineIds)
-            ->whereNull('completed_at')
             ->whereNotNull('due_date')
             ->whereDate('due_date', '<=', $sessionDate);
 
-        return Child::query()
-            ->whereHas('guardian', fn (Builder $query) => $query
-                ->where('ward_id', $wardId)
-                ->orWhereHas('user.userAddresses', fn (Builder $addressQuery) => $addressQuery
-                    ->where('ward_id', $wardId)
-                    ->where('is_active', true)
-                    ->whereNull('ended_at')))
-            ->where(function (Builder $query) use ($scheduleQuery, $existingChildIds): void {
-                $query->whereHas('schedules', $scheduleQuery);
-                if ($existingChildIds !== []) {
-                    $query->orWhereIn('children.child_id', $existingChildIds);
-                }
+        $scheduleQuery = function (Builder|HasMany $query) use (
+            $dueScheduleQuery,
+            $sessionType,
+            $milestoneAgeMonths,
+            $sessionDate
+        ) {
+            $dueScheduleQuery($query);
+            return $query->where('requires_manual_review', false)
+                ->whereHas('vaccine', fn (Builder $vaccineQuery) => $vaccineQuery
+                    ->where('is_active', true))
+                ->whereHas('guideline', function (Builder $guidelineQuery) use (
+                    $sessionType,
+                    $milestoneAgeMonths,
+                    $sessionDate
+                ): void {
+                    $guidelineQuery
+                        ->where('is_active', true)
+                        ->where(fn (Builder $query) => $query
+                            ->whereNull('effective_from')
+                            ->orWhereDate('effective_from', '<=', $sessionDate))
+                        ->where(fn (Builder $query) => $query
+                            ->whereNull('effective_until')
+                            ->orWhereDate('effective_until', '>=', $sessionDate));
+
+                    if ($sessionType === 'routine') {
+                        $guidelineQuery->where(
+                            'recommended_age_months',
+                            $milestoneAgeMonths
+                        );
+                    }
+                });
+        };
+
+        $children = Child::query()
+            ->whereNotNull('date_of_birth')
+            ->whereDate('date_of_birth', '<=', $sessionDate)
+            ->whereHas('guardian', function (Builder $query) use ($wardId): void {
+                $query->where(function (Builder $locationQuery) use ($wardId): void {
+                    $locationQuery
+                        ->where('ward_id', $wardId)
+                        ->orWhere(function (Builder $fallbackQuery) use ($wardId): void {
+                            $fallbackQuery
+                                ->whereNull('ward_id')
+                                ->whereHas('user.userAddresses', fn (Builder $addressQuery) => $addressQuery
+                                    ->where('ward_id', $wardId)
+                                    ->where('is_active', true)
+                                    ->whereNull('ended_at'));
+                        });
+                });
             })
+            ->whereHas('schedules', $scheduleQuery)
             ->with([
                 'guardian:guardian_id,user_id,full_name',
                 'guardian.user:id,first_name,middle_name,last_name',
+                'sexValue:id,key',
+                'vaccinationRecords:record_id,child_id,vaccine_id,schedule_id,dose_number,administered_at',
                 'schedules' => fn (HasMany $query) => $scheduleQuery($query)
-                    ->with('vaccine:vaccine_id,vaccine_name'),
+                    ->with(array_merge(
+                        config('eager.models.'.VaccinationSchedule::class.'.eager_load', []),
+                        [
+                        'vaccine:vaccine_id,vaccine_name',
+                        'guideline',
+                        ]
+                    )),
             ])
             ->orderBy('full_name')
             ->get(['child_id', 'guardian_id', 'full_name', 'date_of_birth']);
+
+        $sessionDateValue = Carbon::parse($sessionDate)->startOfDay();
+
+        return $children
+            ->map(function (Child $child) use ($sessionDateValue, $sessionType): Child {
+                $records = $child->vaccinationRecords
+                    ->filter(fn ($record): bool => $record->administered_at
+                        && $record->administered_at->copy()->startOfDay()->lte($sessionDateValue));
+
+                $eligibleSchedules = $child->schedules
+                    ->filter(fn ($schedule): bool => $this->scheduleIsEligible(
+                        $child,
+                        $schedule,
+                        $records,
+                        $sessionDateValue,
+                        $sessionType
+                    ))
+                    ->values();
+
+                $child->setRelation('schedules', $eligibleSchedules);
+
+                return $child;
+            })
+            ->filter(fn (Child $child): bool => $child->schedules->isNotEmpty())
+            ->values();
     }
 
     public function getStatusItem(string $key): ?object
@@ -144,7 +254,7 @@ class MyVaccinationSessionRepository extends BaseRepository implements MyVaccina
     public function createSession(array $data, int $userId, array $childIds): VaccinationSession
     {
         return DB::transaction(function () use ($data, $userId, $childIds): VaccinationSession {
-            $session = VaccinationSession::query()->create([
+            $attributes = [
                 'created_by_user_id' => $userId,
                 'session_name' => trim($data['session_name']),
                 'session_date' => $data['session_date'],
@@ -155,10 +265,15 @@ class MyVaccinationSessionRepository extends BaseRepository implements MyVaccina
                 'status_value_id' => $data['status_value_id'],
                 'notes' => $data['notes'] ?? null,
                 'created_at' => now(),
-            ]);
+            ];
+
+            $this->addSessionTypeAttributes($attributes, $data);
+
+            $session = VaccinationSession::query()->create($attributes);
 
             $this->syncVaccines($session, $data['vaccines']);
             $this->syncChildren($session, $childIds);
+            $this->notifyEligibleParents($session);
 
             return $session;
         });
@@ -170,7 +285,7 @@ class MyVaccinationSessionRepository extends BaseRepository implements MyVaccina
         array $childIds
     ): VaccinationSession {
         return DB::transaction(function () use ($session, $data, $childIds): VaccinationSession {
-            $session->update([
+            $attributes = [
                 'session_name' => trim($data['session_name']),
                 'session_date' => $data['session_date'],
                 'village_id' => $data['village_id'],
@@ -179,7 +294,11 @@ class MyVaccinationSessionRepository extends BaseRepository implements MyVaccina
                 'end_time' => $data['end_time'] ?? null,
                 'status_value_id' => $data['status_value_id'],
                 'notes' => $data['notes'] ?? null,
-            ]);
+            ];
+
+            $this->addSessionTypeAttributes($attributes, $data);
+
+            $session->update($attributes);
 
             $this->syncVaccines($session, $data['vaccines']);
             $this->syncChildren($session, $childIds);
@@ -191,7 +310,6 @@ class MyVaccinationSessionRepository extends BaseRepository implements MyVaccina
     public function getSessionForView(VaccinationSession $session): VaccinationSession
     {
         $session->loadMissing('vaccines');
-        $vaccineIds = $session->vaccines->pluck('vaccine_id');
 
         $session->load([
             'village:id,name',
@@ -200,11 +318,6 @@ class MyVaccinationSessionRepository extends BaseRepository implements MyVaccina
             'vaccines.vaccine:vaccine_id,vaccine_name',
             'children.attendanceStatus:id,key,value,label',
             'children.child.guardian.user',
-            'children.child.schedules' => fn (HasMany $query) => $query
-                ->whereIn('vaccine_id', $vaccineIds)
-                ->whereNotNull('due_date')
-                ->whereDate('due_date', '<=', $session->session_date->toDateString()),
-            'children.child.schedules.vaccine:vaccine_id,vaccine_name',
             'children.child.vaccinationRecords' => fn (HasMany $query) => $query
                 ->where('session_id', $session->session_id)
                 ->with('vaccine:vaccine_id,vaccine_name'),
@@ -216,6 +329,217 @@ class MyVaccinationSessionRepository extends BaseRepository implements MyVaccina
         ]);
 
         return $session;
+    }
+
+    private function scheduleIsEligible(
+        Child $child,
+        VaccinationSchedule $schedule,
+        Collection $records,
+        Carbon $sessionDate,
+        string $sessionType
+    ): bool {
+        $guideline = $schedule->guideline;
+
+        if (
+            ! $guideline
+            || (int) $schedule->vaccine_id !== (int) $guideline->vaccine_id
+            || (int) $schedule->dose_number !== (int) $guideline->dose_number
+            || ! $child->date_of_birth
+            || $schedule->completed_at
+            || $schedule->status?->key === 'completed'
+            || $schedule->isSkippedAt($sessionDate)
+        ) {
+            return false;
+        }
+
+        if (
+            $guideline->target_sex !== null
+            && strtolower((string) $guideline->target_sex)
+                !== strtolower((string) $child->sexValue?->key)
+        ) {
+            return false;
+        }
+
+        $birthDate = Carbon::parse($child->date_of_birth)->startOfDay();
+        $minimumAgeDate = $this->guidelineAgeDate(
+            $birthDate,
+            $guideline->minimum_age_days,
+            $guideline->minimum_age_months
+        );
+        $maximumAgeDate = $this->guidelineAgeDate(
+            $birthDate,
+            $guideline->maximum_age_days,
+            $guideline->maximum_age_months
+        );
+
+        if (
+            ($minimumAgeDate && $sessionDate->lt($minimumAgeDate))
+            || ($maximumAgeDate && $sessionDate->gt($maximumAgeDate))
+        ) {
+            return false;
+        }
+
+        $recommendedDate = $this->guidelineAgeDate(
+            $birthDate,
+            $guideline->recommended_age_days,
+            $guideline->recommended_age_months
+        );
+
+        if (
+            (! $minimumAgeDate && ! $recommendedDate)
+            ||
+            ($sessionType === 'routine' && ! $recommendedDate)
+            || ($recommendedDate && $sessionDate->lt($recommendedDate))
+        ) {
+            return false;
+        }
+
+        if ($records->contains(fn ($record): bool =>
+            (int) $record->vaccine_id === (int) $schedule->vaccine_id
+            && (int) $record->dose_number === (int) $schedule->dose_number
+        )) {
+            return false;
+        }
+
+        if ((int) $schedule->dose_number > 1) {
+            $intervalDays = $guideline->minimum_interval_days;
+            $intervalMonths = $guideline->minimum_interval_months;
+
+            if ($intervalDays === null && $intervalMonths === null) {
+                return false;
+            }
+
+            $previousDose = $records
+                ->filter(fn ($record): bool =>
+                    (int) $record->vaccine_id === (int) $schedule->vaccine_id
+                    && (int) $record->dose_number === (int) $schedule->dose_number - 1
+                )
+                ->sortByDesc('administered_at')
+                ->first();
+
+            $nextEligibleDate = $this->guidelineIntervalDate(
+                $previousDose?->administered_at,
+                $intervalDays,
+                $intervalMonths
+            );
+
+            if (! $nextEligibleDate || $sessionDate->lt($nextEligibleDate)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function notifyEligibleParents(VaccinationSession $session): void
+    {
+        $sessionChildren = $session->children()
+            ->with('child.guardian')
+            ->get();
+        $guardiansByUser = $sessionChildren
+            ->map(fn (SessionChild $sessionChild) => $sessionChild->child?->guardian)
+            ->filter(fn ($guardian): bool => $guardian?->user_id !== null)
+            ->unique('user_id')
+            ->keyBy('user_id');
+
+        if ($guardiansByUser->isEmpty()) {
+            return;
+        }
+
+        $verifiedAddresses = UserAddress::query()
+            ->whereIn('user_id', $guardiansByUser->keys())
+            ->where('is_active', true)
+            ->whereNull('ended_at')
+            ->whereDate('assigned_at', '<=', today()->toDateString())
+            ->whereExists(function ($query): void {
+                $query->selectRaw('1')
+                    ->from('child_registrations')
+                    ->whereColumn(
+                        'child_registrations.parent_user_id',
+                        'user_addresses.user_id'
+                    )
+                    ->whereColumn(
+                        'child_registrations.ward_id',
+                        'user_addresses.ward_id'
+                    )
+                    ->where('child_registrations.status', ChildRegistration::STATUS_VERIFIED)
+                    ->whereNotNull('child_registrations.child_id')
+                    ->whereNotNull('child_registrations.reviewed_at');
+            })
+            ->orderBy('user_id')
+            ->orderByDesc('is_primary')
+            ->orderByDesc('assigned_at')
+            ->orderByDesc('address_id')
+            ->get(['user_id', 'ward_id'])
+            ->unique('user_id')
+            ->keyBy('user_id');
+
+        $sessionName = trim((string) $session->session_name) ?: 'Vaccination session';
+        $sessionDate = $session->session_date?->format('d M Y') ?? 'the scheduled date';
+        $message = $sessionName.' is scheduled for '.$sessionDate;
+
+        if ($session->start_time) {
+            $message .= ' at '.\Illuminate\Support\Carbon::parse($session->start_time)->format('g:i A');
+        }
+
+        if ($session->location) {
+            $message .= ' at '.$session->location;
+        }
+
+        $wardName = $session->village()->value('name');
+        $message .= ' in '.($wardName ?: 'your residential ward').'.';
+
+        foreach ($guardiansByUser as $userId => $guardian) {
+            $address = $verifiedAddresses->get($userId);
+            if ((int) $address?->ward_id !== (int) $session->village_id) {
+                continue;
+            }
+
+            $session->notifications()->firstOrCreate(
+                ['user_id' => (int) $userId],
+                [
+                    'guardian_id' => (int) $guardian->getKey(),
+                    'title_snapshot' => 'Upcoming vaccination session',
+                    'message_snapshot' => $message,
+                    'sent_at' => now(),
+                    'created_at' => now(),
+                ]
+            );
+        }
+    }
+
+    private function guidelineAgeDate(
+        Carbon $dateOfBirth,
+        ?int $days,
+        ?int $months
+    ): ?Carbon {
+        if ($days !== null) {
+            return $dateOfBirth->copy()->addDays($days);
+        }
+
+        return $months !== null
+            ? $dateOfBirth->copy()->addMonthsNoOverflow($months)
+            : null;
+    }
+
+    private function guidelineIntervalDate(
+        ?Carbon $previousDoseDate,
+        ?int $days,
+        ?int $months
+    ): ?Carbon {
+        if (! $previousDoseDate) {
+            return null;
+        }
+
+        $previousDoseDate = $previousDoseDate->copy()->startOfDay();
+
+        if ($days !== null) {
+            return $previousDoseDate->addDays($days);
+        }
+
+        return $months !== null
+            ? $previousDoseDate->addMonthsNoOverflow($months)
+            : null;
     }
 
     public function getSessionForEdit(VaccinationSession $session): VaccinationSession
@@ -279,6 +603,33 @@ class MyVaccinationSessionRepository extends BaseRepository implements MyVaccina
                 ->whereHas('status', fn (Builder $statusQuery) => $statusQuery->where('key', 'completed')))
             ->when(! empty($filters['date_from']), fn (Builder $query) => $query->whereDate('session_date', '>=', $filters['date_from']))
             ->when(! empty($filters['date_to']), fn (Builder $query) => $query->whereDate('session_date', '<=', $filters['date_to']));
+    }
+
+    private function addSessionTypeAttributes(array &$attributes, array $data): void
+    {
+        $sessionType = $data['session_type'] ?? 'catch_up';
+        if (
+            $sessionType === 'routine'
+            && (
+                ! Schema::hasColumn('vaccination_sessions', 'session_type')
+                || ! Schema::hasColumn('vaccination_sessions', 'milestone_age_months')
+            )
+        ) {
+            throw ValidationException::withMessages([
+                'session_type' => 'Routine vaccination sessions require the session-type database migration to be applied.',
+            ]);
+        }
+
+        if (Schema::hasColumn('vaccination_sessions', 'session_type')) {
+            $attributes['session_type'] = $sessionType;
+        }
+
+        if (Schema::hasColumn('vaccination_sessions', 'milestone_age_months')) {
+            $attributes['milestone_age_months'] =
+                ($data['session_type'] ?? 'catch_up') === 'routine'
+                    ? ($data['milestone_age_months'] ?? null)
+                    : null;
+        }
     }
 
     private function syncVaccines(VaccinationSession $session, array $items): void

@@ -7,6 +7,8 @@ use App\Models\Country;
 use App\Models\District;
 use App\Models\Guardian;
 use App\Models\HealthWorkerAssignment;
+use App\Models\MasterDataCategory;
+use App\Models\MasterDataItem;
 use App\Models\Role;
 use App\Models\State;
 use App\Models\Township;
@@ -16,7 +18,10 @@ use App\Models\VaccinationSchedule;
 use App\Models\Vaccine;
 use App\Models\VaccineStock;
 use App\Models\VaccineStockBatch;
+use App\Models\VillageVaccineStock;
 use App\Models\Ward;
+use Database\Seeders\MasterDataCategorySeeder;
+use Database\Seeders\MasterDataItemSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -45,11 +50,22 @@ class VaccinationRecordManagementTest extends TestCase
 
     public function test_saving_a_record_consumes_earliest_expiring_stock_and_completes_matching_schedule(): void
     {
+        $this->seed([MasterDataCategorySeeder::class, MasterDataItemSeeder::class]);
         [$worker, $assignedWard] = $this->createWorkerWithWards();
         $child = $this->createChild($assignedWard, 'Assigned Child');
         $vaccine = Vaccine::create(['vaccine_name' => 'BCG', 'is_active' => true]);
         $laterBatch = $this->createStockBatch($vaccine, 'BCG-LATER', today()->addYears(2), 3);
         $earlierBatch = $this->createStockBatch($vaccine, 'BCG-SOONER', today()->addYear(), 1);
+        $laterVillageStock = VillageVaccineStock::create([
+            'village_id' => $assignedWard->id,
+            'batch_id' => $laterBatch->batch_id,
+            'quantity_on_hand' => 3,
+        ]);
+        $earlierVillageStock = VillageVaccineStock::create([
+            'village_id' => $assignedWard->id,
+            'batch_id' => $earlierBatch->batch_id,
+            'quantity_on_hand' => 1,
+        ]);
         $schedule = VaccinationSchedule::create([
             'child_id' => $child->child_id,
             'vaccine_id' => $vaccine->vaccine_id,
@@ -74,13 +90,23 @@ class VaccinationRecordManagementTest extends TestCase
             'schedule_id' => $schedule->schedule_id,
             'administered_by_user_id' => $worker->id,
         ]);
-        $this->assertDatabaseHas('vaccine_stock', [
-            'batch_id' => $earlierBatch->batch_id,
+        $this->assertDatabaseHas('village_vaccine_stock', [
+            'village_stock_id' => $earlierVillageStock->village_stock_id,
             'quantity_on_hand' => 0,
         ]);
-        $this->assertDatabaseHas('vaccine_stock', [
-            'batch_id' => $laterBatch->batch_id,
+        $this->assertDatabaseHas('village_vaccine_stock', [
+            'village_stock_id' => $laterVillageStock->village_stock_id,
             'quantity_on_hand' => 3,
+        ]);
+        $this->assertDatabaseHas('vaccine_stock', [
+            'batch_id' => $earlierBatch->batch_id,
+            'quantity_on_hand' => 1,
+        ]);
+        $this->assertDatabaseHas('vaccine_stock_transactions', [
+            'village_id' => $assignedWard->id,
+            'reference_type' => 'vaccination_record',
+            'reference_id' => VaccinationRecord::query()->value('record_id'),
+            'quantity_change' => -1,
         ]);
         $this->assertNotNull($schedule->fresh()->completed_at);
     }

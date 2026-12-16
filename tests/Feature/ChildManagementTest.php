@@ -53,8 +53,8 @@ class ChildManagementTest extends TestCase
             ->assertSee('Parent Reported BCG')
             ->assertSee('Add previous dose')
             ->assertSee('Dose number')
-            ->assertSee('name="township_id"', false)
-            ->assertSee('Select township');
+            ->assertDontSee('name="township_id"', false)
+            ->assertDontSee('name="ward_id"', false);
 
         $otherTownship = Township::create([
             'district_id' => $assignedWard->township->district_id,
@@ -73,19 +73,18 @@ class ChildManagementTest extends TestCase
                 'township_id' => $assignedWard->township_id,
                 'ward_id' => $otherTownshipWard->id,
             ])
-            ->assertSessionHasErrors('ward_id');
+            ->assertRedirect(route('child-registrations.index'));
 
-        $this->assertDatabaseMissing('child_registrations', [
+        $this->assertDatabaseHas('child_registrations', [
             'parent_user_id' => $parent->id,
             'child_name' => 'Wrong Village Child',
+            'ward_id' => $assignedWard->id,
         ]);
 
         $this->actingAs($parent)
             ->post(route('child-registrations.store'), [
                 'child_name' => 'Incomplete Vaccination Child',
                 'date_of_birth' => today()->subYears(2)->toDateString(),
-                'township_id' => $assignedWard->township_id,
-                'ward_id' => $assignedWard->id,
                 'prior_vaccinations' => [[
                     'vaccine_id' => $vaccine->vaccine_id,
                 ]],
@@ -96,8 +95,6 @@ class ChildManagementTest extends TestCase
             ->post(route('child-registrations.store'), [
                 'child_name' => 'My Child',
                 'date_of_birth' => today()->subYears(2)->toDateString(),
-                'township_id' => $assignedWard->township_id,
-                'ward_id' => $assignedWard->id,
                 'birth_weight' => '3.25',
                 'prior_vaccinations' => [[
                     'vaccine_id' => $vaccine->vaccine_id,
@@ -107,7 +104,10 @@ class ChildManagementTest extends TestCase
             ->assertRedirect(route('child-registrations.index'))
             ->assertSessionHas('success');
 
-        $registration = ChildRegistration::query()->where('parent_user_id', $parent->id)->firstOrFail();
+        $registration = ChildRegistration::query()
+            ->where('parent_user_id', $parent->id)
+            ->where('child_name', 'My Child')
+            ->firstOrFail();
         $this->assertSame(ChildRegistration::STATUS_PENDING, $registration->status);
         $this->assertDatabaseHas('child_registration_vaccinations', [
             'registration_id' => $registration->registration_id,
@@ -124,6 +124,25 @@ class ChildManagementTest extends TestCase
             ->assertSee('Dose 2')
             ->assertDontSee('Another Parent Child');
 
+    }
+
+    public function test_parent_registration_requires_a_profile_address_with_a_village(): void
+    {
+        [, $parent, $assignedWard] = $this->createUsersAndWards();
+        $parent->addresses()->delete();
+
+        $this->actingAs($parent)
+            ->post(route('child-registrations.store'), [
+                'child_name' => 'Child Without Profile Address',
+                'date_of_birth' => today()->subYears(2)->toDateString(),
+                'ward_id' => $assignedWard->id,
+            ])
+            ->assertSessionHasErrors('ward_id');
+
+        $this->assertDatabaseMissing('child_registrations', [
+            'parent_user_id' => $parent->id,
+            'child_name' => 'Child Without Profile Address',
+        ]);
     }
 
     public function test_health_worker_can_request_correction_and_verify_only_assigned_village_submissions(): void
@@ -179,8 +198,6 @@ class ChildManagementTest extends TestCase
             ->put(route('child-registrations.update', ['childRegistration' => $registration]), [
                 'child_name' => 'Corrected Child Name',
                 'date_of_birth' => today()->subYears(3)->toDateString(),
-                'township_id' => $assignedWard->township_id,
-                'ward_id' => $assignedWard->id,
             ])
             ->assertRedirect(route('child-registrations.index'));
 
@@ -693,8 +710,6 @@ class ChildManagementTest extends TestCase
             ->post(route('child-registrations.store'), [
                 'child_name' => 'Adult Record',
                 'date_of_birth' => today()->subYears(25)->toDateString(),
-                'township_id' => $assignedWard->township_id,
-                'ward_id' => $assignedWard->id,
             ])
             ->assertSessionHasErrors('date_of_birth');
 
@@ -763,6 +778,15 @@ class ChildManagementTest extends TestCase
             'ward_id' => $assignedWard->id,
             'assigned_at' => today()->toDateString(),
             'is_active' => true,
+        ]);
+        $parent->addresses()->create([
+            'country_id' => $country->id,
+            'state_id' => $state->id,
+            'district_id' => $district->id,
+            'township_id' => $township->id,
+            'ward_id' => $assignedWard->id,
+            'address_line_1' => 'Parent profile address',
+            'is_default' => true,
         ]);
 
         return [$worker, $parent, $assignedWard, $otherWard];

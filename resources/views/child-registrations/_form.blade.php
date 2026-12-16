@@ -17,6 +17,14 @@
         @method($method)
     @endif
 
+    <p class="rounded-lg border border-sky-100 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+        Your child’s township and village will be taken from your default profile address.
+        <a href="{{ route('profile.edit') }}" class="font-semibold underline underline-offset-2">Review or update your address</a>.
+    </p>
+    @error('ward_id')
+        <p role="alert" class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{{ $message }}</p>
+    @enderror
+
     <div class="grid gap-4 sm:grid-cols-2">
         <label class="sm:col-span-2">
             <span class="mb-1.5 block text-sm font-medium text-slate-700">Child’s full name <span class="text-rose-600">*</span></span>
@@ -28,32 +36,6 @@
             <span class="mb-1.5 block text-sm font-medium text-slate-700">Date of birth <span class="text-rose-600">*</span></span>
             <input type="date" name="date_of_birth" value="{{ old('date_of_birth', $registration?->date_of_birth?->format('Y-m-d')) }}" max="{{ today()->toDateString() }}" min="{{ today()->subYears(18)->addDay()->toDateString() }}" required class="input-control">
             @error('date_of_birth')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror
-        </label>
-
-        <label>
-            <span class="mb-1.5 block text-sm font-medium text-slate-700">Township <span class="text-rose-600">*</span></span>
-            <select id="township_id" name="township_id" required class="input-control">
-                <option value="">Select township</option>
-                @foreach ($townships as $township)
-                    <option value="{{ $township->id }}" @selected((string) old('township_id', $registration?->ward?->township_id) === (string) $township->id)>
-                        {{ $township->name }}{{ $township->district?->name ? ' · '.$township->district->name : '' }}
-                    </option>
-                @endforeach
-            </select>
-            @error('township_id')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror
-        </label>
-
-        <label>
-            <span class="mb-1.5 block text-sm font-medium text-slate-700">Village <span class="text-rose-600">*</span></span>
-            <select id="ward_id" name="ward_id" required class="input-control" @disabled($villages->isEmpty() || ! old('township_id', $registration?->ward?->township_id))>
-                <option value="">Select village</option>
-                @foreach ($villages as $village)
-                    <option value="{{ $village->id }}" data-township="{{ $village->township_id }}" @selected((string) old('ward_id', $registration?->ward_id) === (string) $village->id)>
-                        {{ $village->name }}
-                    </option>
-                @endforeach
-            </select>
-            @error('ward_id')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror
         </label>
 
         <label>
@@ -125,13 +107,9 @@
         @error('prior_vaccinations')<span class="sm:col-span-2 block text-xs text-rose-600">{{ $message }}</span>@enderror
     </div>
 
-    @if ($villages->isEmpty() || $townships->isEmpty())
-        <p role="alert" class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Village locations are not available right now. Please contact CBIMS support before submitting.</p>
-    @endif
-
     <div class="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
         <a href="{{ route('child-registrations.index') }}" class="btn-secondary">Cancel</a>
-        <button type="submit" class="btn-primary" @disabled($villages->isEmpty() || $townships->isEmpty())>
+        <button type="submit" class="btn-primary">
             <x-icon name="check" class="h-4 w-4" />
             {{ $method === 'POST' ? 'Submit for Verification' : 'Save and Resubmit' }}
         </button>
@@ -186,28 +164,5 @@
             });
         }
 
-        const townshipSelect = document.getElementById('township_id');
-        const villageSelect = document.getElementById('ward_id');
-        if (!townshipSelect || !villageSelect) return;
-
-        const filterVillages = () => {
-            const townshipId = townshipSelect.value;
-            const selectedVillageId = villageSelect.value;
-
-            Array.from(villageSelect.options).forEach((option) => {
-                if (!option.value) return;
-                option.hidden = option.dataset.township !== townshipId;
-                option.disabled = option.hidden;
-            });
-
-            if (selectedVillageId && villageSelect.selectedOptions[0]?.disabled) {
-                villageSelect.value = '';
-            }
-
-            villageSelect.disabled = !townshipId || {{ $villages->isEmpty() ? 'true' : 'false' }};
-        };
-
-        townshipSelect.addEventListener('change', filterVillages);
-        filterVillages();
     })();
 </script>

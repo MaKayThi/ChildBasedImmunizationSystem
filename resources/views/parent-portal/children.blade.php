@@ -17,10 +17,18 @@
     <section class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         @foreach ($children as $child)
             @php
-                $hasOverdue = $child->schedules->contains(fn ($schedule) => $schedule->due_date?->lt(today()));
-                $dueSoon = $child->schedules->contains(fn ($schedule) => $schedule->due_date && $schedule->due_date->between(today(), today()->addDays(30)));
+                $hasOverdue = $child->schedules->contains(fn ($schedule) => ! $schedule->isSkippedAt(today()) && $schedule->due_date?->lte(today()));
+                $dueSoon = $child->schedules->contains(fn ($schedule) => ! $schedule->isSkippedAt(today()) && $schedule->due_date && $schedule->due_date->gt(today()) && $schedule->due_date->lte(today()->addDays(30)));
+                $hasSkipped = $child->schedules->contains(fn ($schedule) => $schedule->isSkippedAt(today()));
                 $hasManualReview = $child->schedules->contains(fn ($schedule) => $schedule->requires_manual_review);
-                $childStatus = $hasOverdue ? 'Overdue' : ($dueSoon ? 'Due Soon' : ($hasManualReview ? 'Manual Review' : 'Up to Date'));
+                $childStatus = $hasOverdue ? 'Overdue' : ($dueSoon ? 'Due Soon' : ($hasSkipped ? 'Skipped' : ($hasManualReview ? 'Manual Review' : 'Up to Date')));
+                $age = $child->date_of_birth?->diff(today());
+                $ageParts = $age ? collect([
+                    $age->y ? $age->y.' '.\Illuminate\Support\Str::plural('year', $age->y) : null,
+                    $age->m ? $age->m.' '.\Illuminate\Support\Str::plural('month', $age->m) : null,
+                    $age->d ? $age->d.' '.\Illuminate\Support\Str::plural('day', $age->d) : null,
+                ])->filter()->implode(', ') : null;
+                $ageLabel = $age ? ($ageParts ?: '0 days') : '—';
             @endphp
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div class="flex items-start gap-4">
@@ -34,17 +42,14 @@
                         'bg-rose-50 text-rose-700' => $childStatus === 'Overdue',
                         'bg-amber-50 text-amber-700' => $childStatus === 'Due Soon',
                         'bg-violet-50 text-violet-700' => $childStatus === 'Manual Review',
+                        'bg-slate-100 text-slate-700' => $childStatus === 'Skipped',
                         'bg-emerald-50 text-emerald-700' => $childStatus === 'Up to Date',
                     ])>{{ $childStatus }}</span>
                 </div>
-                <dl class="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4">
+                <dl class="mt-5 grid grid-cols-1 gap-3 border-t border-slate-100 pt-4">
                     <div>
                         <dt class="text-xs text-slate-500">Age</dt>
-                        <dd class="mt-1 text-sm font-semibold text-slate-800">{{ $child->date_of_birth?->age ?? '—' }}{{ $child->date_of_birth ? ' years' : '' }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs text-slate-500">Village</dt>
-                        <dd class="mt-1 truncate text-sm font-semibold text-slate-800">{{ $child->guardian?->ward?->name ?? 'Not recorded' }}</dd>
+                        <dd class="mt-1 text-sm font-semibold text-slate-800">{{ $ageLabel }}</dd>
                     </div>
                 </dl>
                 <a href="{{ route('parent.children.show', ['child' => $child]) }}" class="mt-5 inline-flex w-full items-center justify-center rounded-xl border border-sky-200 px-4 py-2.5 text-sm font-semibold text-sky-700 transition hover:bg-sky-50">View Child Profile</a>
@@ -63,14 +68,10 @@
                         {{ $registration->status === \App\Models\ChildRegistration::STATUS_CORRECTION_REQUESTED ? 'Correction needed' : 'Pending' }}
                     </span>
                 </div>
-                <dl class="mt-5 grid grid-cols-2 gap-3 border-t border-amber-200/70 pt-4">
+                <dl class="mt-5 grid grid-cols-1 gap-3 border-t border-amber-200/70 pt-4">
                     <div>
                         <dt class="text-xs text-slate-500">Date of birth</dt>
                         <dd class="mt-1 text-sm font-semibold text-slate-800">{{ $registration->date_of_birth?->format('d M Y') ?? '—' }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs text-slate-500">Village</dt>
-                        <dd class="mt-1 truncate text-sm font-semibold text-slate-800">{{ $registration->ward?->name ?? 'Not recorded' }}</dd>
                     </div>
                 </dl>
                 @foreach ($registration->priorVaccinations as $vaccination)

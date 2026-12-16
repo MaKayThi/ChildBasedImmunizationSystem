@@ -15,7 +15,7 @@
         <section class="surface-card flex flex-wrap items-start justify-between gap-4 p-5">
             <div>
                 <div class="flex items-center gap-2">
-                    <h2 class="font-semibold text-slate-900">{{ $address->address_line_1 }}</h2>
+                    <h2 class="font-semibold text-slate-900">{{ $address->address_line_1 ?: $address->ward?->name ?: $address->township?->name ?: 'Saved address' }}</h2>
                     @if ($address->is_default)<span class="rounded-full bg-indigo-50 px-2 py-1 text-xs text-indigo-700">Default</span>@endif
                 </div>
                 <p class="mt-1 text-sm text-slate-600">

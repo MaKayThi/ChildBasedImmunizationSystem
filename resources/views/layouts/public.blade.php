@@ -24,6 +24,7 @@
             $activeParentMenuItem = $showParentPortal ? match (true) {
                 request()->routeIs('child-registrations.*') => 'register-child',
                 request()->routeIs('parent.children.*') => 'children',
+                request()->routeIs('parent.vaccination-sessions.*') => 'vaccination-sessions',
                 request()->routeIs('parent.notifications.*') => 'notifications',
                 request()->routeIs('profile.*') => 'profile',
                 default => null,
@@ -37,7 +38,7 @@
                 x-data="{
                     menuOpen: false,
                     isLandingPage: @js(request()->routeIs('home')),
-                    activeSection: @js($activeParentMenuItem !== null ? 'parent-account' : (request()->routeIs('health-education.show') ? 'health-education' : 'home')),
+                    activeSection: @js($activeParentMenuItem === 'vaccination-sessions' ? 'vaccination-sessions' : ($activeParentMenuItem !== null ? 'parent-account' : (request()->routeIs('health-education.show') ? 'health-education' : 'home'))),
 
                     init() {
                         // Set active menu based on URL hash
@@ -90,7 +91,7 @@ window.addEventListener('scroll', () => {
 });
                     }
                 }"
-                class="relative mx-auto flex min-h-[72px] w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-8"
+                class="relative mx-auto flex min-h-[72px] w-full max-w-screen-2xl items-center justify-between gap-4 px-4 sm:px-6 xl:grid xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:px-6"
                 aria-label="Main navigation"
             >
 
@@ -98,7 +99,7 @@ window.addEventListener('scroll', () => {
                 <a
                     href="{{ route('home') }}"
                     @click="activeSection = 'home'"
-                    class="flex shrink-0 items-center gap-2 lg:justify-self-start"
+                    class="flex shrink-0 items-center gap-2 xl:justify-self-start"
                 >
                     <img
                         src="{{ asset('images/cbims/cbims_logo.png') }}"
@@ -119,20 +120,39 @@ window.addEventListener('scroll', () => {
                 </a>
 
 
-                {{-- Mobile Menu Button --}}
-                <button
-                    type="button"
-                    @click="menuOpen = !menuOpen"
-                    class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-600 transition hover:bg-sky-50 lg:hidden"
-                    :aria-expanded="menuOpen"
-                    aria-label="Toggle navigation"
-                >
-                    <x-icon name="menu" class="h-6 w-6" />
-                </button>
+                <div class="ml-auto flex items-center gap-2 xl:hidden">
+                    @if ($showParentPortal)
+                        <a
+                            href="{{ route('parent.notifications.index') }}"
+                            aria-label="Notifications ({{ $publicNotificationCount }})"
+                            title="Notifications"
+                            @if ($activeParentMenuItem === 'notifications') aria-current="page" @endif
+                            class="relative inline-flex h-10 w-10 items-center justify-center rounded-full {{ $activeParentMenuItem === 'notifications' ? 'bg-sky-50 text-sky-700' : 'text-slate-600' }} transition hover:bg-sky-50 hover:text-sky-700"
+                        >
+                            <x-icon name="bell" class="h-5 w-5" />
+                            @if ($publicNotificationCount > 0)
+                                <span class="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">
+                                    {{ $publicNotificationCount > 9 ? '9+' : $publicNotificationCount }}
+                                </span>
+                            @endif
+                        </a>
+                    @endif
+
+                    {{-- Mobile Menu Button --}}
+                    <button
+                        type="button"
+                        @click="menuOpen = !menuOpen"
+                        class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-600 transition hover:bg-sky-50 xl:hidden"
+                        :aria-expanded="menuOpen"
+                        aria-label="Toggle navigation"
+                    >
+                        <x-icon name="menu" class="h-6 w-6" />
+                    </button>
+                </div>
 
 
                 {{-- Center: Desktop Navigation Links --}}
-                <div class="hidden items-center justify-center gap-4 xl:gap-6 lg:flex lg:justify-self-center">
+                <div class="hidden min-w-0 items-center justify-start gap-2 2xl:gap-5 xl:flex xl:justify-self-start">
 
                     {{-- Home --}}
                     <a
@@ -141,7 +161,7 @@ window.addEventListener('scroll', () => {
                         :class="activeSection === 'home'
                             ? 'border-b-2 border-sky-500 text-sky-700'
                             : 'border-b-2 border-transparent text-slate-600 hover:text-sky-700'"
-                        class="px-1 py-3 text-sm font-semibold transition xl:text-base"
+                        class="px-1 py-3 text-sm font-semibold transition 2xl:text-base"
                     >
                         Home
                     </a>
@@ -153,10 +173,22 @@ window.addEventListener('scroll', () => {
                         :class="activeSection === 'schedule'
                             ? 'border-b-2 border-sky-500 text-sky-700'
                             : 'border-b-2 border-transparent text-slate-600 hover:text-sky-700'"
-                        class="whitespace-nowrap px-1 py-3 text-sm font-semibold transition xl:text-base"
+                        class="whitespace-nowrap px-1 py-3 text-sm font-semibold transition 2xl:text-base"
                     >
                         Immunization Schedule
                     </a>
+
+                    @if ($showParentPortal)
+                        <a
+                            href="{{ route('parent.vaccination-sessions.index') }}"
+                            :class="activeSection === 'vaccination-sessions'
+                                ? 'border-b-2 border-sky-500 text-sky-700'
+                                : 'border-b-2 border-transparent text-slate-600 hover:text-sky-700'"
+                            class="whitespace-nowrap px-1 py-3 text-sm font-semibold transition 2xl:text-base"
+                        >
+                            Vaccination Sessions
+                        </a>
+                    @endif
 
                     {{-- Health Education --}}
                     <a
@@ -165,7 +197,7 @@ window.addEventListener('scroll', () => {
                         :class="activeSection === 'health-education'
                             ? 'border-b-2 border-sky-500 text-sky-700'
                             : 'border-b-2 border-transparent text-slate-600 hover:text-sky-700'"
-                        class="whitespace-nowrap px-1 py-3 text-sm font-semibold transition xl:text-base"
+                        class="whitespace-nowrap px-1 py-3 text-sm font-semibold transition 2xl:text-base"
                     >
                         Health Education
                     </a>
@@ -177,7 +209,7 @@ window.addEventListener('scroll', () => {
                         :class="activeSection === 'vaccines'
                             ? 'border-b-2 border-sky-500 text-sky-700'
                             : 'border-b-2 border-transparent text-slate-600 hover:text-sky-700'"
-                        class="px-1 py-3 text-sm font-semibold transition xl:text-base"
+                        class="px-1 py-3 text-sm font-semibold transition 2xl:text-base"
                     >
                         Vaccines
                     </a>
@@ -189,7 +221,7 @@ window.addEventListener('scroll', () => {
                         :class="activeSection === 'about'
                             ? 'border-b-2 border-sky-500 text-sky-700'
                             : 'border-b-2 border-transparent text-slate-600 hover:text-sky-700'"
-                        class="whitespace-nowrap px-1 py-3 text-sm font-semibold transition xl:text-base"
+                        class="whitespace-nowrap px-1 py-3 text-sm font-semibold transition 2xl:text-base"
                     >
                         About Us
                     </a>
@@ -201,7 +233,7 @@ window.addEventListener('scroll', () => {
                         :class="activeSection === 'contact'
                             ? 'border-b-2 border-sky-500 text-sky-700'
                             : 'border-b-2 border-transparent text-slate-600 hover:text-sky-700'"
-                        class="px-1 py-3 text-sm font-semibold transition xl:text-base"
+                        class="px-1 py-3 text-sm font-semibold transition 2xl:text-base"
                     >
                         Contact
                     </a>
@@ -210,20 +242,20 @@ window.addEventListener('scroll', () => {
 
 
                 {{-- Right: Login and Register Buttons --}}
-                <div class="hidden items-center justify-end gap-3 lg:flex lg:justify-self-end">
+                <div class="hidden items-center justify-end gap-2 xl:flex xl:justify-self-end 2xl:gap-3">
 
                     @guest
 
                         <a
                             href="{{ route('login') }}"
-                            class="rounded-full border border-sky-200 px-5 py-2.5 text-sm font-semibold text-sky-700 transition hover:bg-sky-50 xl:px-6 xl:py-3"
+                            class="rounded-full border border-sky-200 px-5 py-2.5 text-sm font-semibold text-sky-700 transition hover:bg-sky-50 2xl:px-6 2xl:py-3"
                         >
                             Login
                         </a>
 
                         <a
                             href="{{ route('register') }}"
-                            class="rounded-full bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 xl:px-6 xl:py-3"
+                            class="rounded-full bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 2xl:px-6 2xl:py-3"
                         >
                             Register
                         </a>
@@ -231,6 +263,21 @@ window.addEventListener('scroll', () => {
                     @else
 
                         @if ($showParentPortal)
+                            <a
+                                href="{{ route('parent.notifications.index') }}"
+                                aria-label="Notifications ({{ $publicNotificationCount }})"
+                                title="Notifications"
+                                @if ($activeParentMenuItem === 'notifications') aria-current="page" @endif
+                                class="relative inline-flex h-10 w-10 items-center justify-center rounded-full {{ $activeParentMenuItem === 'notifications' ? 'bg-sky-50 text-sky-700' : 'text-slate-500' }} transition hover:bg-sky-50 hover:text-sky-700"
+                            >
+                                <x-icon name="bell" class="h-5 w-5" />
+                                @if ($publicNotificationCount > 0)
+                                    <span class="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">
+                                        {{ $publicNotificationCount > 9 ? '9+' : $publicNotificationCount }}
+                                    </span>
+                                @endif
+                            </a>
+
                             <div x-data="{ open: false }" class="relative">
                                 <button
                                     type="button"
@@ -249,7 +296,6 @@ window.addEventListener('scroll', () => {
                                 <div x-cloak x-show="open" x-transition.origin.top.right class="absolute right-0 mt-2 w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
                                     <a href="{{ route('child-registrations.create') }}" class="menu-link" @if ($activeParentMenuItem === 'register-child') aria-current="page" @endif>Register New Child</a>
                                     <a href="{{ route('parent.children.index') }}" class="menu-link" @if ($activeParentMenuItem === 'children') aria-current="page" @endif>My Children</a>
-                                    <a href="{{ route('parent.notifications.index') }}" class="menu-link" @if ($activeParentMenuItem === 'notifications') aria-current="page" @endif>Notifications</a>
                                     <a href="{{ route('profile.edit') }}" class="menu-link" @if ($activeParentMenuItem === 'profile') aria-current="page" @endif>My Profile</a>
                                     <form method="POST" action="{{ route('logout') }}">
                                         @csrf
@@ -260,7 +306,7 @@ window.addEventListener('scroll', () => {
                         @else
                             <a
                                 href="{{ route('profile.edit') }}"
-                                class="rounded-full border border-sky-200 px-5 py-2.5 text-sm font-semibold text-sky-700 transition hover:bg-sky-50 xl:px-6 xl:py-3"
+                                class="rounded-full border border-sky-200 px-5 py-2.5 text-sm font-semibold text-sky-700 transition hover:bg-sky-50 2xl:px-6 2xl:py-3"
                             >
                                 My Profile
                             </a>
@@ -269,7 +315,7 @@ window.addEventListener('scroll', () => {
                                 @csrf
                                 <button
                                     type="submit"
-                                    class="rounded-full bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-800 xl:px-6 xl:py-3"
+                                    class="rounded-full bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-800 2xl:px-6 2xl:py-3"
                                 >
                                     Sign out
                                 </button>
@@ -286,10 +332,10 @@ window.addEventListener('scroll', () => {
                     x-cloak
                     x-show="menuOpen"
                     x-transition
-                    class="absolute left-0 right-0 top-full border-b border-sky-100 bg-white px-4 py-4 shadow-lg lg:hidden"
+                    class="absolute left-0 right-0 top-full border-b border-sky-100 bg-white px-4 py-4 shadow-lg xl:hidden"
                 >
 
-                    <div class="mx-auto flex max-w-7xl flex-col gap-1">
+                    <div class="mx-auto flex max-w-screen-2xl flex-col gap-1">
 
                         {{-- Home --}}
                         <a
@@ -314,6 +360,19 @@ window.addEventListener('scroll', () => {
                         >
                             Immunization Schedule
                         </a>
+
+                        @if ($showParentPortal)
+                            <a
+                                @click="menuOpen = false; activeSection = 'vaccination-sessions'"
+                                href="{{ route('parent.vaccination-sessions.index') }}"
+                                :class="activeSection === 'vaccination-sessions'
+                                    ? 'bg-sky-50 text-sky-700 font-semibold'
+                                    : 'text-slate-700'"
+                                class="rounded-lg px-3 py-3 text-base font-medium hover:bg-sky-50"
+                            >
+                                Vaccination Sessions
+                            </a>
+                        @endif
 
                         {{-- Health Education --}}
                         <a
@@ -391,7 +450,6 @@ window.addEventListener('scroll', () => {
                                     <p class="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">My Account</p>
                                     <a href="{{ route('child-registrations.create') }}" class="menu-link" @if ($activeParentMenuItem === 'register-child') aria-current="page" @endif>Register New Child</a>
                                     <a href="{{ route('parent.children.index') }}" class="menu-link" @if ($activeParentMenuItem === 'children') aria-current="page" @endif>My Children</a>
-                                    <a href="{{ route('parent.notifications.index') }}" class="menu-link" @if ($activeParentMenuItem === 'notifications') aria-current="page" @endif>Notifications</a>
                                     <a href="{{ route('profile.edit') }}" class="menu-link" @if ($activeParentMenuItem === 'profile') aria-current="page" @endif>My Profile</a>
                                 </div>
                             @else

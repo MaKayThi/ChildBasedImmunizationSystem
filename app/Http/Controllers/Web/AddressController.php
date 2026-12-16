@@ -106,8 +106,6 @@ class AddressController extends Controller
             'district_id' => ['nullable', 'exists:districts,id'],
             'township_id' => ['nullable', 'exists:townships,id'],
             'ward_id' => ['nullable', 'exists:wards,id'],
-            'address_line_1' => ['required', 'string', 'max:255'],
-            'address_line_2' => ['nullable', 'string', 'max:255'],
             'building_name' => ['nullable', 'string', 'max:255'],
             'unit_number' => ['nullable', 'string', 'max:50'],
             'postal_code' => ['nullable', 'string', 'max:20'],

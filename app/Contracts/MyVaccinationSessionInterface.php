@@ -17,13 +17,23 @@ interface MyVaccinationSessionInterface extends BaseInterface
 
     public function activeVaccines(): Collection;
 
+    public function getMilestoneAges(): Collection;
+
+    public function getRoutineDoseDefinitions(string $sessionDate, int $milestoneAgeMonths): Collection;
+
     public function getSessions(Collection $wardIds, array $filters = []): LengthAwarePaginator;
 
     public function getExportSessions(Collection $wardIds, array $filters = []): \Illuminate\Database\Eloquent\Builder;
 
     public function getStatistics(Collection $wardIds): array;
 
-    public function getEligibleChildren(int $wardId, array $vaccineIds, string $sessionDate, array $existingChildIds = []): EloquentCollection;
+    public function getEligibleChildren(
+        int $wardId,
+        array $vaccineIds,
+        string $sessionType,
+        ?int $milestoneAgeMonths,
+        string $sessionDate
+    ): EloquentCollection;
 
     public function getStatusItem(string $key): ?object;
 

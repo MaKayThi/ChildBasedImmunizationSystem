@@ -36,6 +36,11 @@ class ParentPortalService extends Common
         return $this->parentPortalRepository->schedulesForParent($parentId);
     }
 
+    public function vaccinationSessionsForParent(int $parentId): array
+    {
+        return $this->parentPortalRepository->vaccinationSessionsForParent($parentId);
+    }
+
     public function historyForParent(int $parentId): LengthAwarePaginator
     {
         return $this->parentPortalRepository->historyForParent($parentId);
@@ -49,5 +54,13 @@ class ParentPortalService extends Common
     public function notificationCount(int $parentId): int
     {
         return $this->parentPortalRepository->notificationCount($parentId);
+    }
+
+    public function markNotificationAsRead(int $parentId, int $notificationId): bool
+    {
+        return $this->parentPortalRepository->markNotificationAsRead(
+            $parentId,
+            $notificationId
+        );
     }
 }

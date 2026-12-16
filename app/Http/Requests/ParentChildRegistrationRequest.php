@@ -13,6 +13,23 @@ class ParentChildRegistrationRequest extends FormRequest
         return $this->user() !== null;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $user = $this->user();
+        if (! $user) {
+            return;
+        }
+
+        $addresses = $user->addresses()
+            ->orderByDesc('is_default')
+            ->latest()
+            ->get(['ward_id', 'is_default']);
+        $address = $addresses->firstWhere('is_default', true)
+            ?? ($addresses->count() === 1 ? $addresses->first() : null);
+
+        $this->merge(['ward_id' => $address?->ward_id]);
+    }
+
     public function rules(): array
     {
         return [
@@ -29,17 +46,10 @@ class ParentChildRegistrationRequest extends FormRequest
                 'after:' . today()->subYears(18)->toDateString(),
             ],
 
-            'township_id' => [
-                'required',
-                'integer',
-                'exists:townships,id',
-            ],
-
             'ward_id' => [
                 'required',
                 'integer',
-                Rule::exists('wards', 'id')
-                    ->where('township_id', $this->input('township_id')),
+                Rule::exists('wards', 'id'),
             ],
 
             'sex_value_id' => [
@@ -88,6 +98,13 @@ class ParentChildRegistrationRequest extends FormRequest
                 'before_or_equal:today',
                 'after_or_equal:date_of_birth',
             ],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'ward_id.required' => 'Add a profile address with a village, or set one as your default, before registering your child.',
         ];
     }
 

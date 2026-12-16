@@ -16,6 +16,10 @@ interface VaccinationRecordInterface extends BaseInterface
 
     public function childIsAssigned(int $childId, Collection $wardIds): bool;
 
+    public function assignedVillageIdForChild(int $childId, Collection $wardIds): ?int;
+
+    public function assignedSessionVillageId(int $sessionId, Collection $wardIds): ?int;
+
     public function getRecords( Collection $wardIds, array $filters = []): LengthAwarePaginator;
 
     public function getRecordStats(Collection $wardIds): array;

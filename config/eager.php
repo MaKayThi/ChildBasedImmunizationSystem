@@ -81,6 +81,27 @@ return [
         ],
     ],
 
+    App\Models\VaccinationSchedule::class => [
+        'status' => ['label' => 'label'],
+        'eager_load' => [
+            'status:id,key,value,label',
+        ],
+    ],
+
+    App\Models\VaccineStockTransaction::class => [
+        'batch' => ['label' => 'batch_number'],
+        'village' => ['label' => 'name'],
+        'transactionType' => ['label' => 'label'],
+        'performer' => ['label' => 'name'],
+        'eager_load' => [
+            'batch:batch_id,vaccine_id,batch_number,expiry_date,minimum_stock_level',
+            'batch.vaccine:vaccine_id,vaccine_name',
+            'village:id,name',
+            'transactionType:id,key,value,label',
+            'performer:id,first_name,middle_name,last_name',
+        ],
+    ],
+
         App\Models\Guardian::class => [
             'ward' => ['label' => 'name'],
             'eager_load' => [
@@ -175,5 +196,21 @@ return [
     ],
 
     
+    ],
+    'parent_portal' => [
+        'residential_address' => [
+            'ward:id,township_id,name',
+            'ward.township:id,name',
+        ],
+        'vaccination_sessions' => [
+            'status:id,key,value,label',
+            'village:id,township_id,name',
+            'village.township:id,name',
+            'vaccines.vaccine:vaccine_id,vaccine_name',
+        ],
+        'child_due_schedules' => [
+            'child:child_id,full_name',
+            'vaccine:vaccine_id,vaccine_name',
+        ],
     ],
 ];

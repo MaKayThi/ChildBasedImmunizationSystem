@@ -2,8 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\Country;
+use App\Models\District;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\State;
+use App\Models\Township;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -22,7 +26,58 @@ class ProfileTest extends TestCase
             ->actingAs($user)
             ->get('/profile');
 
-        $response->assertOk();
+        $response->assertOk()
+            ->assertDontSee('name="address_line_1"', false)
+            ->assertDontSee('name="address_line_2"', false);
+    }
+
+    public function test_profile_address_can_be_saved_without_address_lines(): void
+    {
+        $country = Country::create(['iso2' => 'MM', 'iso3' => 'MMR', 'name' => 'Myanmar']);
+        $state = State::create([
+            'country_id' => $country->id,
+            'source_id' => 'profile-address-state',
+            'name' => 'Profile Address State',
+        ]);
+        $district = District::create([
+            'state_id' => $state->id,
+            'source_id' => 'profile-address-district',
+            'name' => 'Profile Address District',
+        ]);
+        $township = Township::create([
+            'district_id' => $district->id,
+            'source_id' => 'profile-address-township',
+            'name' => 'Profile Address Township',
+        ]);
+        $ward = $township->wards()->create([
+            'source_id' => 'profile-address-ward',
+            'name' => 'Profile Address Ward',
+        ]);
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->post(route('addresses.store'), [
+                'country_id' => $country->id,
+                'state_id' => $state->id,
+                'district_id' => $district->id,
+                'township_id' => $township->id,
+                'ward_id' => $ward->id,
+                'is_default' => true,
+            ])
+            ->assertRedirect('/profile')
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('addresses', [
+            'addressable_type' => User::class,
+            'addressable_id' => $user->id,
+            'ward_id' => $ward->id,
+            'address_line_1' => null,
+            'address_line_2' => null,
+        ]);
+
+        $this->get(route('addresses.index'))
+            ->assertOk()
+            ->assertSee('Profile Address Ward');
     }
 
     public function test_profile_information_can_be_updated(): void

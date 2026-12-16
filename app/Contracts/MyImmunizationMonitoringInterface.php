@@ -5,6 +5,7 @@ namespace App\Contracts;
 use App\Models\VaccinationSchedule;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection as SupportCollection;
 
 interface MyImmunizationMonitoringInterface extends BaseInterface
@@ -14,6 +15,10 @@ interface MyImmunizationMonitoringInterface extends BaseInterface
     public function assignedVillages(SupportCollection $wardIds): SupportCollection;
 
     public function activeVaccines(): SupportCollection;
+
+    public function scheduleStatusIds(array $keys): array;
+
+    public function refreshScheduleStatuses(Carbon $asOf, array $statusIds): int;
 
     public function monitoringCounts(SupportCollection $wardIds, string $dueThrough): array;
 

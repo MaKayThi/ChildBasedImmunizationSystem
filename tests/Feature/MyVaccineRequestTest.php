@@ -14,7 +14,12 @@ use App\Models\User;
 use App\Models\Vaccine;
 use App\Models\VaccineRequest;
 use App\Models\VaccineRequestItem;
+use App\Models\VaccineStock;
+use App\Models\VaccineStockBatch;
+use App\Models\VaccineStockTransaction;
+use App\Models\VillageVaccineStock;
 use App\Models\Ward;
+use App\Services\VaccineRequestService;
 use Database\Seeders\MasterDataCategorySeeder;
 use Database\Seeders\MasterDataItemSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -88,7 +93,7 @@ class MyVaccineRequestTest extends TestCase
         $this->actingAs($worker)
             ->get(route('role.my-vaccine-requests.create', ['roleSlug' => 'health-worker']))
             ->assertOk()
-            ->assertSee('New Vaccine Request')
+            ->assertSee('Create Vaccine Request')
             ->assertSee($assignedWard->name)
             ->assertDontSee($otherWard->name)
             ->assertSee('BCG')
@@ -139,12 +144,56 @@ class MyVaccineRequestTest extends TestCase
         ]);
     }
 
+    public function test_request_form_shows_stock_balances_only_for_assigned_villages(): void
+    {
+        [$worker, $assignedWard, $otherWard] = $this->createWorkerWithWards();
+        $vaccine = Vaccine::create(['vaccine_name' => 'BCG', 'is_active' => true]);
+        $assignedBatch = VaccineStockBatch::create([
+            'vaccine_id' => $vaccine->vaccine_id,
+            'batch_number' => 'ASSIGNED-STOCK',
+            'received_date' => today()->toDateString(),
+            'expiry_date' => today()->addYear()->toDateString(),
+        ]);
+        $otherBatch = VaccineStockBatch::create([
+            'vaccine_id' => $vaccine->vaccine_id,
+            'batch_number' => 'OTHER-STOCK',
+            'received_date' => today()->toDateString(),
+            'expiry_date' => today()->addYear()->toDateString(),
+        ]);
+        VillageVaccineStock::create([
+            'village_id' => $assignedWard->id,
+            'batch_id' => $assignedBatch->batch_id,
+            'quantity_on_hand' => 17,
+        ]);
+        VillageVaccineStock::create([
+            'village_id' => $otherWard->id,
+            'batch_id' => $otherBatch->batch_id,
+            'quantity_on_hand' => 99,
+        ]);
+
+        $stockBalances = app(\App\Services\MyVaccineRequestService::class)
+            ->createData($worker)['stockBalances'];
+
+        $this->assertSame(17, $stockBalances[$assignedWard->id.':'.$vaccine->vaccine_id]);
+        $this->assertArrayNotHasKey($otherWard->id.':'.$vaccine->vaccine_id, $stockBalances);
+
+        $this->actingAs($worker)
+            ->get(route('role.my-vaccine-requests.create', ['roleSlug' => 'health-worker']))
+            ->assertOk()
+            ->assertSee('Request Summary')
+            ->assertSee('Current Stock');
+    }
+
     public function test_requesting_health_worker_can_confirm_receipt_of_a_shipped_request(): void
     {
         $this->seedStatuses();
         [$worker, $assignedWard] = $this->createWorkerWithWards();
         $vaccine = Vaccine::create(['vaccine_name' => 'BCG', 'is_active' => true]);
         $request = $this->createRequest($worker, $assignedWard, $vaccine, 'shipped');
+        $item = $request->items()->firstOrFail();
+        $item->approved_quantity = 25;
+        $item->save();
+        $batch = $this->createDispatchBatch($request, $item, $vaccine, $worker, 25);
 
         $this->actingAs($worker)
             ->get(route('role.my-vaccine-requests.show', [
@@ -152,12 +201,15 @@ class MyVaccineRequestTest extends TestCase
                 'vaccineRequest' => $request,
             ]))
             ->assertOk()
-            ->assertSee('Confirm Receipt');
+            ->assertSee('Confirm Actual Receipt')
+            ->assertSee('Actually received');
 
         $this->post(route('role.my-vaccine-requests.receive', [
             'roleSlug' => 'health-worker',
             'vaccineRequest' => $request,
-        ]))
+        ]), [
+            'received_quantities' => [$item->request_item_id => 20],
+        ])
             ->assertRedirect(route('role.my-vaccine-requests.show', [
                 'roleSlug' => 'health-worker',
                 'vaccineRequest' => $request,
@@ -168,6 +220,21 @@ class MyVaccineRequestTest extends TestCase
             'request_id' => $request->request_id,
             'status_value_id' => $this->statusId('received'),
         ]);
+        $this->assertDatabaseHas('village_vaccine_stock', [
+            'village_id' => $assignedWard->id,
+            'batch_id' => $batch->batch_id,
+            'quantity_on_hand' => 20,
+        ]);
+        $this->assertDatabaseHas('vaccine_stock_transactions', [
+            'batch_id' => $batch->batch_id,
+            'village_id' => $assignedWard->id,
+            'quantity_change' => 20,
+            'reference_type' => 'vaccine_request_receipt',
+        ]);
+        $this->assertDatabaseHas('vaccine_request_items', [
+            'request_item_id' => $item->request_item_id,
+            'received_quantity' => 20,
+        ]);
 
         $this->get(route('role.my-vaccine-requests.show', [
             'roleSlug' => 'health-worker',
@@ -175,7 +242,141 @@ class MyVaccineRequestTest extends TestCase
         ]))
             ->assertOk()
             ->assertSee('Received')
-            ->assertDontSee('Confirm Receipt');
+            ->assertSee('20 actually received')
+            ->assertDontSee('Confirm Actual Receipt');
+
+        $this->from(route('role.my-vaccine-requests.show', [
+            'roleSlug' => 'health-worker',
+            'vaccineRequest' => $request,
+        ]))->post(route('role.my-vaccine-requests.receive', [
+            'roleSlug' => 'health-worker',
+            'vaccineRequest' => $request,
+        ]), [
+            'received_quantities' => [$item->request_item_id => 20],
+        ])->assertSessionHasErrors('request');
+
+        $this->assertDatabaseHas('village_vaccine_stock', [
+            'village_id' => $assignedWard->id,
+            'batch_id' => $batch->batch_id,
+            'quantity_on_hand' => 20,
+        ]);
+        $this->assertDatabaseCount('vaccine_stock_transactions', 2);
+    }
+
+    public function test_approved_request_does_not_add_village_stock_and_each_vaccine_receives_its_own_balance(): void
+    {
+        $this->seedStatuses();
+        [$worker, $assignedWard] = $this->createWorkerWithWards();
+        $bcg = Vaccine::create(['vaccine_name' => 'BCG', 'is_active' => true]);
+        $opv = Vaccine::create(['vaccine_name' => 'OPV', 'is_active' => true]);
+        $request = $this->createRequest($worker, $assignedWard, $bcg, 'pending');
+        $bcgItem = $request->items()->firstOrFail();
+        $opvItem = VaccineRequestItem::create([
+            'request_id' => $request->request_id,
+            'vaccine_id' => $opv->vaccine_id,
+            'requested_quantity' => 15,
+        ]);
+        $bcgBatch = $this->createCentralBatch($bcg, $bcgItem, 25);
+        $opvBatch = $this->createCentralBatch($opv, $opvItem, 15);
+
+        $this->actingAs($worker);
+        app(VaccineRequestService::class)->approveRequest(
+            (int) $request->request_id,
+            [
+                $bcgItem->request_item_id => 25,
+                $opvItem->request_item_id => 15,
+            ]
+        );
+
+        $this->assertDatabaseCount('village_vaccine_stock', 0);
+        $this->assertDatabaseHas('vaccine_stock', [
+            'batch_id' => $bcgBatch->batch_id,
+            'quantity_on_hand' => 25,
+        ]);
+        app(VaccineRequestService::class)->dispatchRequest(
+            (int) $request->request_id,
+            (int) $worker->id
+        );
+        $this->assertDatabaseHas('vaccine_stock_transactions', [
+            'batch_id' => $bcgBatch->batch_id,
+            'village_id' => null,
+            'quantity_change' => -25,
+        ]);
+        $this->assertDatabaseHas('vaccine_stock_transactions', [
+            'batch_id' => $opvBatch->batch_id,
+            'village_id' => null,
+            'quantity_change' => -15,
+        ]);
+
+        $this->post(route('role.my-vaccine-requests.receive', [
+            'roleSlug' => 'health-worker',
+            'vaccineRequest' => $request,
+        ]), [
+            'received_quantities' => [
+                $bcgItem->request_item_id => 8,
+                $opvItem->request_item_id => 12,
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('village_vaccine_stock', [
+            'village_id' => $assignedWard->id,
+            'batch_id' => $bcgBatch->batch_id,
+            'quantity_on_hand' => 8,
+        ]);
+        $this->assertDatabaseHas('village_vaccine_stock', [
+            'village_id' => $assignedWard->id,
+            'batch_id' => $opvBatch->batch_id,
+            'quantity_on_hand' => 12,
+        ]);
+    }
+
+    public function test_my_vaccine_stock_is_scoped_to_assigned_villages_and_filterable(): void
+    {
+        $this->seedStatuses();
+        [$worker, $assignedWard, $otherWard] = $this->createWorkerWithWards();
+        $vaccine = Vaccine::create(['vaccine_name' => 'Assigned Vaccine', 'is_active' => true]);
+        $otherVaccine = Vaccine::create(['vaccine_name' => 'Other Vaccine', 'is_active' => true]);
+        $request = $this->createRequest($worker, $assignedWard, $vaccine, 'shipped');
+        $item = $request->items()->firstOrFail();
+        $item->approved_quantity = 25;
+        $item->save();
+        $assignedBatch = $this->createDispatchBatch($request, $item, $vaccine, $worker, 25);
+
+        $otherRequest = $this->createRequest($worker, $otherWard, $otherVaccine, 'shipped');
+        $otherItem = $otherRequest->items()->firstOrFail();
+        $otherItem->approved_quantity = 25;
+        $otherItem->save();
+        $otherBatch = $this->createDispatchBatch($otherRequest, $otherItem, $otherVaccine, $worker, 25);
+        $otherStock = VillageVaccineStock::create([
+            'village_id' => $otherWard->id,
+            'batch_id' => $otherBatch->batch_id,
+            'quantity_on_hand' => 15,
+        ]);
+
+        $this->actingAs($worker)->post(route('role.my-vaccine-requests.receive', [
+            'roleSlug' => 'health-worker',
+            'vaccineRequest' => $request,
+        ]), [
+            'received_quantities' => [$item->request_item_id => 20],
+        ])->assertSessionHasNoErrors();
+
+        $this->get(route('role.my-vaccine-stock.index', ['roleSlug' => 'health-worker']))
+            ->assertOk()
+            ->assertSee('My Vaccine Stock')
+            ->assertSee($assignedWard->name)
+            ->assertSee('Assigned Vaccine')
+            ->assertSee('Stock Transaction History')
+            ->assertSee('Receipt')
+            ->assertSee('+20')
+            ->assertSee('Low stock')
+            ->assertSee('20')
+            ->assertDontSee($otherWard->name)
+            ->assertDontSee('Other Vaccine');
+
+        $this->get(route('role.my-vaccine-stock.index', [
+            'roleSlug' => 'health-worker',
+            'village_id' => $otherWard->id,
+        ]))->assertSessionHasErrors('village_id');
     }
 
     public function test_receipt_confirmation_rejects_unshipped_and_other_workers_requests(): void
@@ -189,6 +390,7 @@ class MyVaccineRequestTest extends TestCase
             $vaccine,
             'pending'
         );
+        $pendingItem = $pendingRequest->items()->firstOrFail();
         $otherWorker = User::factory()->create(['email_verified_at' => now()]);
         $otherWorker->assignRole($worker->roles()->first());
         $otherWorkersRequest = $this->createRequest(
@@ -197,6 +399,7 @@ class MyVaccineRequestTest extends TestCase
             $vaccine,
             'shipped'
         );
+        $otherWorkersItem = $otherWorkersRequest->items()->firstOrFail();
 
         $this->actingAs($worker)
             ->from(route('role.my-vaccine-requests.show', [
@@ -206,14 +409,18 @@ class MyVaccineRequestTest extends TestCase
             ->post(route('role.my-vaccine-requests.receive', [
                 'roleSlug' => 'health-worker',
                 'vaccineRequest' => $pendingRequest,
-            ]))
+            ]), [
+                'received_quantities' => [$pendingItem->request_item_id => 0],
+            ])
             ->assertRedirect()
             ->assertSessionHasErrors('request');
 
         $this->post(route('role.my-vaccine-requests.receive', [
             'roleSlug' => 'health-worker',
             'vaccineRequest' => $otherWorkersRequest,
-        ]))->assertNotFound();
+        ]), [
+            'received_quantities' => [$otherWorkersItem->request_item_id => 0],
+        ])->assertNotFound();
 
         $this->assertDatabaseHas('vaccine_requests', [
             'request_id' => $pendingRequest->request_id,
@@ -333,5 +540,54 @@ class MyVaccineRequestTest extends TestCase
             ->firstOrFail();
 
         return (int) $status->getKey();
+    }
+
+    private function createDispatchBatch(
+        VaccineRequest $request,
+        VaccineRequestItem $item,
+        Vaccine $vaccine,
+        User $worker,
+        int $quantity
+    ): VaccineStockBatch {
+        $batch = VaccineStockBatch::create([
+            'vaccine_id' => $vaccine->vaccine_id,
+            'batch_number' => 'DISPATCH-'.$item->request_item_id,
+            'received_date' => today()->toDateString(),
+            'expiry_date' => today()->addYear()->toDateString(),
+        ]);
+        $dispatchTypeId = MasterDataItem::query()
+            ->where('key', 'dispatch')
+            ->whereHas('category', fn ($query) => $query->where('key', 'stock-transaction-type'))
+            ->value('id');
+        VaccineStockTransaction::create([
+            'batch_id' => $batch->batch_id,
+            'transaction_type_value_id' => $dispatchTypeId,
+            'quantity_change' => -$quantity,
+            'reference_type' => 'vaccine_request',
+            'reference_id' => $request->request_id,
+            'performed_by_user_id' => $worker->id,
+            'transaction_date' => now(),
+        ]);
+
+        return $batch;
+    }
+
+    private function createCentralBatch(
+        Vaccine $vaccine,
+        VaccineRequestItem $item,
+        int $quantity
+    ): VaccineStockBatch {
+        $batch = VaccineStockBatch::create([
+            'vaccine_id' => $vaccine->vaccine_id,
+            'batch_number' => 'CENTRAL-'.$item->request_item_id,
+            'received_date' => today()->toDateString(),
+            'expiry_date' => today()->addYear()->toDateString(),
+        ]);
+        VaccineStock::create([
+            'batch_id' => $batch->batch_id,
+            'quantity_on_hand' => $quantity,
+        ]);
+
+        return $batch;
     }
 }

@@ -5,7 +5,9 @@ namespace App\Repositories;
 use App\Contracts\MyImmunizationMonitoringInterface;
 use App\Models\Child;
 use App\Models\FollowUpLog;
+use App\Models\MasterDataItem;
 use App\Models\User;
+use App\Models\VaccinationRecord;
 use App\Models\VaccinationSchedule;
 use App\Models\Vaccine;
 use App\Models\Ward;
@@ -14,6 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection as SupportCollection;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class MyImmunizationMonitoringRepository extends BaseRepository implements MyImmunizationMonitoringInterface
@@ -49,22 +52,123 @@ class MyImmunizationMonitoringRepository extends BaseRepository implements MyImm
             ->get(['vaccine_id', 'vaccine_name']);
     }
 
+    public function scheduleStatusIds(array $keys): array
+    {
+        return MasterDataItem::query()
+            ->whereIn('key', $keys)
+            ->where('is_active', true)
+            ->whereHas('category', fn (Builder $query) => $query
+                ->where('key', 'status')
+                ->where('is_active', true))
+            ->pluck('id', 'key')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+    }
+
+    public function refreshScheduleStatuses(Carbon $asOf, array $statusIds): int
+    {
+        $updated = 0;
+        $completedStatusId = $statusIds['completed'];
+
+        VaccinationSchedule::query()
+            ->where(fn (Builder $query) => $query
+                ->whereNull('completed_at')
+                ->orWhereNull('status_value_id')
+                ->orWhere('status_value_id', '!=', $completedStatusId))
+            ->orderBy('schedule_id')
+            ->chunkById(250, function (Collection $scheduleChunk) use (
+                $asOf,
+                $statusIds,
+                &$updated
+            ): void {
+                DB::transaction(function () use (
+                    $scheduleChunk,
+                    $asOf,
+                    $statusIds,
+                    &$updated
+                ): void {
+                    $schedules = VaccinationSchedule::query()
+                        ->whereIn('schedule_id', $scheduleChunk->pluck('schedule_id'))
+                        ->with(['latestRecord', 'status'])
+                        ->lockForUpdate()
+                        ->get();
+
+                    $recordsByDose = VaccinationRecord::query()
+                        ->whereIn('child_id', $schedules->pluck('child_id')->unique())
+                        ->whereIn('vaccine_id', $schedules->pluck('vaccine_id')->unique())
+                        ->whereIn('dose_number', $schedules->pluck('dose_number')->unique())
+                        ->get([
+                            'record_id',
+                            'schedule_id',
+                            'child_id',
+                            'vaccine_id',
+                            'dose_number',
+                            'administered_at',
+                        ])
+                        ->groupBy(fn (VaccinationRecord $record): string =>
+                            $record->child_id.':'.$record->vaccine_id.':'.$record->dose_number
+                        );
+
+                    foreach ($schedules as $schedule) {
+                        $doseKey = $schedule->child_id.':'
+                            .$schedule->vaccine_id.':'
+                            .$schedule->dose_number;
+                        $record = $recordsByDose->get($doseKey)?->sortBy('administered_at')->first()
+                            ?? $schedule->latestRecord;
+
+                        if (
+                            $schedule->completed_at
+                            || $schedule->status?->key === 'completed'
+                            || $record
+                        ) {
+                            $statusKey = 'completed';
+                            if (! $schedule->completed_at && $record) {
+                                $schedule->completed_at = $record->administered_at;
+                            }
+                        } else {
+                            $statusKey = $schedule->calculatedStatusKey($asOf);
+                        }
+
+                        if (! $statusKey) {
+                            continue;
+                        }
+
+                        $statusId = $statusIds[$statusKey];
+                        if (
+                            (int) $schedule->status_value_id === $statusId
+                            && ! $schedule->isDirty('completed_at')
+                        ) {
+                            continue;
+                        }
+
+                        $schedule->status_value_id = $statusId;
+                        $schedule->save();
+                        $updated++;
+                    }
+                });
+            }, 'schedule_id');
+
+        return $updated;
+    }
+
     public function monitoringCounts(
         SupportCollection $wardIds,
         string $dueThrough
     ): array {
         $baseQuery = $this->scheduleBaseQuery($wardIds);
+        $today = today()->toDateString();
 
         $upcoming = (clone $baseQuery)
             ->whereNull('completed_at')
             ->whereNotNull('due_date')
-            ->whereDate('due_date', '>', $dueThrough)
+            ->whereDate('due_date', '>', $today)
             ->count();
 
         $dueOverdue = (clone $baseQuery)
             ->whereNull('completed_at')
             ->whereNotNull('due_date')
-            ->whereDate('due_date', '<=', $dueThrough)
+            ->whereDate('due_date', '<=', $today)
+            ->whereDoesntHave('status', fn (Builder $query) => $query->where('key', 'skipped'))
             ->count();
 
         $completed = (clone $baseQuery)
@@ -197,11 +301,12 @@ class MyImmunizationMonitoringRepository extends BaseRepository implements MyImm
         if ($filters['tab'] === 'upcoming') {
             $query->whereNull('completed_at')
                 ->whereNotNull('due_date')
-                ->whereDate('due_date', '>', $dueThrough);
+                ->whereDate('due_date', '>', $today);
         } elseif ($filters['tab'] === 'due-overdue') {
             $query->whereNull('completed_at')
                 ->whereNotNull('due_date')
-                ->whereDate('due_date', '<=', $dueThrough);
+                ->whereDate('due_date', '<=', $today)
+                ->whereDoesntHave('status', fn (Builder $statusQuery) => $statusQuery->where('key', 'skipped'));
         } elseif ($filters['tab'] === 'defaulter-follow-up') {
             $query->whereIn(
                 'schedule_id',
@@ -215,18 +320,18 @@ class MyImmunizationMonitoringRepository extends BaseRepository implements MyImm
         if ($filters['status'] === 'upcoming') {
             $query->whereNull('completed_at')
                 ->whereNotNull('due_date')
-                ->whereDate('due_date', '>', $dueThrough);
-        } elseif ($filters['status'] === 'due') {
-            $query->whereNull('completed_at')
-                ->whereNotNull('due_date')
-                ->whereDate('due_date', '>=', $today)
-                ->whereDate('due_date', '<=', $dueThrough);
+                ->whereDate('due_date', '>', $today);
         } elseif ($filters['status'] === 'overdue') {
             $query->whereNull('completed_at')
                 ->whereNotNull('due_date')
-                ->whereDate('due_date', '<', $today);
+                ->whereDate('due_date', '<=', $today)
+                ->whereDoesntHave('status', fn (Builder $statusQuery) => $statusQuery->where('key', 'skipped'));
+        } elseif ($filters['status'] === 'skipped') {
+            $query->whereHas('status', fn (Builder $statusQuery) => $statusQuery->where('key', 'skipped'));
         } elseif ($filters['status'] === 'completed') {
-            $query->whereNotNull('completed_at');
+            $query->where(fn (Builder $statusQuery) => $statusQuery
+                ->whereNotNull('completed_at')
+                ->orWhereHas('status', fn (Builder $itemQuery) => $itemQuery->where('key', 'completed')));
         } elseif ($filters['status'] === 'manual-review') {
             $query->whereNull('completed_at')
                 ->where('requires_manual_review', true);
@@ -241,7 +346,8 @@ class MyImmunizationMonitoringRepository extends BaseRepository implements MyImm
             ->whereHas(
                 'child',
                 fn (Builder $query) => $this->scopeChildToVillages($query, $wardIds)
-            );
+            )
+            ->with(config('eager.models.'.VaccinationSchedule::class.'.eager_load', []));
     }
 
     private function defaulterScheduleQuery(SupportCollection $wardIds): Builder
@@ -254,10 +360,11 @@ class MyImmunizationMonitoringRepository extends BaseRepository implements MyImm
 
         return $this->scheduleBaseQuery($wardIds)
             ->whereNull('completed_at')
+            ->whereDoesntHave('status', fn (Builder $query) => $query->where('key', 'skipped'))
             ->where(function (Builder $query) use ($followUpChildIds): void {
                 $query->where(function (Builder $overdueQuery): void {
                     $overdueQuery->whereNotNull('due_date')
-                        ->whereDate('due_date', '<', today());
+                        ->whereDate('due_date', '<=', today());
                 })->orWhereIn('child_id', $followUpChildIds);
             });
     }
@@ -266,8 +373,9 @@ class MyImmunizationMonitoringRepository extends BaseRepository implements MyImm
     {
         $overdueChildren = $this->scheduleBaseQuery($wardIds)
             ->whereNull('completed_at')
+            ->whereDoesntHave('status', fn (Builder $query) => $query->where('key', 'skipped'))
             ->whereNotNull('due_date')
-            ->whereDate('due_date', '<', today())
+            ->whereDate('due_date', '<=', today())
             ->select('child_id');
         $followUpChildren = FollowUpLog::query()
             ->whereIn('child_id', $this->assignedChildIds($wardIds))
@@ -283,16 +391,19 @@ class MyImmunizationMonitoringRepository extends BaseRepository implements MyImm
 
     private function scheduleRelations(SupportCollection $wardIds): array
     {
-        return [
-            'child.guardian.ward:id,name',
-            'child.guardian.user.userAddresses' => fn (HasMany $query) => $query
-                ->whereIn('ward_id', $wardIds)
-                ->where('is_active', true)
-                ->whereNull('ended_at')
-                ->with('ward:id,name'),
-            'vaccine:vaccine_id,vaccine_name',
-            'latestRecord',
-        ];
+        return array_merge(
+            config('eager.models.'.VaccinationSchedule::class.'.eager_load', []),
+            [
+                'child.guardian.ward:id,name',
+                'child.guardian.user.userAddresses' => fn (HasMany $query) => $query
+                    ->whereIn('ward_id', $wardIds)
+                    ->where('is_active', true)
+                    ->whereNull('ended_at')
+                    ->with('ward:id,name'),
+                'vaccine:vaccine_id,vaccine_name',
+                'latestRecord',
+            ]
+        );
     }
 
     private function scopeChildToVillages(

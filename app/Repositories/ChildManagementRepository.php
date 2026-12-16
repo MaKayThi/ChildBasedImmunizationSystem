@@ -103,9 +103,15 @@ class ChildManagementRepository extends BaseRepository implements ChildManagemen
         $today = today()->toDateString();
         $dueThrough = today()->addDays(30)->toDateString();
         $overdueSchedule = static fn (Builder $query): Builder => $query
-            ->whereNull('completed_at')->whereNotNull('due_date')->whereDate('due_date', '<', $today);
+            ->whereNull('completed_at')
+            ->whereNotNull('due_date')
+            ->whereDate('due_date', '<=', $today)
+            ->whereDoesntHave('status', fn (Builder $statusQuery) => $statusQuery->where('key', 'skipped'));
         $dueSchedule = static fn (Builder $query): Builder => $query
-            ->whereNull('completed_at')->whereNotNull('due_date')->whereDate('due_date', '>=', $today)->whereDate('due_date', '<=', $dueThrough);
+            ->whereNull('completed_at')
+            ->whereNotNull('due_date')
+            ->whereDate('due_date', '>', $today)
+            ->whereDate('due_date', '<=', $dueThrough);
         $manualReviewSchedule = static fn (Builder $query): Builder => $query
             ->whereNull('completed_at')->where('requires_manual_review', true);
 
@@ -194,9 +200,15 @@ class ChildManagementRepository extends BaseRepository implements ChildManagemen
         $today = today()->toDateString();
         $dueThrough = today()->addDays(30)->toDateString();
         $overdueSchedule = static fn (Builder $query): Builder => $query
-            ->whereNull('completed_at')->whereNotNull('due_date')->whereDate('due_date', '<', $today);
+            ->whereNull('completed_at')
+            ->whereNotNull('due_date')
+            ->whereDate('due_date', '<=', $today)
+            ->whereDoesntHave('status', fn (Builder $statusQuery) => $statusQuery->where('key', 'skipped'));
         $dueSchedule = static fn (Builder $query): Builder => $query
-            ->whereNull('completed_at')->whereNotNull('due_date')->whereDate('due_date', '>=', $today)->whereDate('due_date', '<=', $dueThrough);
+            ->whereNull('completed_at')
+            ->whereNotNull('due_date')
+            ->whereDate('due_date', '>', $today)
+            ->whereDate('due_date', '<=', $dueThrough);
         $manualReviewSchedule = static fn (Builder $query): Builder => $query
             ->whereNull('completed_at')->where('requires_manual_review', true);
         $assignedChildren = $this->assignedChildrenQuery($wardIds);
@@ -389,8 +401,6 @@ class ChildManagementRepository extends BaseRepository implements ChildManagemen
     public function parentFormOptions(): array
     {
         return [
-            'villages' => Ward::query()->with(config('eager.models.' . Ward::class . '.eager_load', []))->orderBy('name')->get(),
-            'townships' => Township::query()->with('district.state')->orderBy('name')->get(),
             'sexOptions' => $this->genderOptions(),
             'vaccines' => Vaccine::query()->orderBy('vaccine_name')->get(['vaccine_id', 'vaccine_name']),
         ];

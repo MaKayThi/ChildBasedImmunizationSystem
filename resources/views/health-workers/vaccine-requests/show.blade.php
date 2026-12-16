@@ -34,14 +34,6 @@
                 'bg-rose-50 text-rose-700' => $statusKey === 'rejected',
                 'bg-slate-100 text-slate-600' => ! in_array($statusKey, ['pending', 'approved', 'shipped', 'received', 'rejected'], true),
             ])>{{ $statusLabel }}</span>
-            @if ($statusKey === 'shipped')
-                <form method="POST" action="{{ route('role.my-vaccine-requests.receive', ['vaccineRequest' => $vaccineRequest->request_id]) }}">
-                    @csrf
-                    <button type="submit" class="btn-primary">
-                        Confirm Receipt
-                    </button>
-                </form>
-            @endif
         </div>
     </header>
 
@@ -64,18 +56,58 @@
         <section class="surface-card overflow-hidden" aria-labelledby="request-vaccines-heading">
             <div class="border-b border-slate-100 px-5 py-4">
                 <h3 id="request-vaccines-heading" class="text-base font-semibold text-slate-900">Requested Vaccines</h3>
+                @if ($statusKey === 'shipped')
+                    <p class="mt-1 text-xs text-slate-500">Enter the actual quantities received. Approved quantities are not added to village stock until you confirm receipt.</p>
+                @endif
             </div>
-            <div class="divide-y divide-slate-100">
-                @foreach ($vaccineRequest->items as $item)
-                    <div class="flex items-start justify-between gap-4 px-5 py-4">
-                        <p class="text-sm font-semibold text-slate-800">{{ $item->vaccine?->vaccine_name ?? 'Vaccine unavailable' }}</p>
-                        <div class="shrink-0 text-right">
-                            <p class="text-sm font-semibold text-slate-800">{{ number_format($item->requested_quantity) }} doses requested</p>
-                            <p class="mt-1 text-xs text-slate-500">{{ $item->approved_quantity === null ? 'Awaiting approval' : number_format($item->approved_quantity).' approved' }}</p>
-                        </div>
+            @if ($statusKey === 'shipped')
+                <form method="POST" action="{{ route('role.my-vaccine-requests.receive', ['vaccineRequest' => $vaccineRequest->request_id]) }}">
+                    @csrf
+                    <div class="divide-y divide-slate-100">
+                        @foreach ($vaccineRequest->items as $item)
+                            <div class="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+                                <div>
+                                    <p class="text-sm font-semibold text-slate-800">{{ $item->vaccine?->vaccine_name ?? 'Vaccine unavailable' }}</p>
+                                    <p class="mt-1 text-xs text-slate-500">{{ number_format($item->requested_quantity) }} requested · {{ number_format((int) $item->approved_quantity) }} approved · {{ number_format((int) $item->approved_quantity) }} dispatched</p>
+                                </div>
+                                <label class="w-40 text-right">
+                                    <span class="field-label">Actually received</span>
+                                    <input
+                                        type="number"
+                                        name="received_quantities[{{ $item->request_item_id }}]"
+                                        value="{{ old('received_quantities.'.$item->request_item_id, '') }}"
+                                        min="0"
+                                        max="{{ (int) $item->approved_quantity }}"
+                                        step="1"
+                                        required
+                                        class="input-control text-right"
+                                    >
+                                    <x-input-error :messages="$errors->get('received_quantities.'.$item->request_item_id)" class="mt-1" />
+                                </label>
+                            </div>
+                        @endforeach
                     </div>
-                @endforeach
-            </div>
+                    <x-input-error :messages="$errors->get('received_quantities')" class="mx-5 mt-3" />
+                    <div class="flex justify-end border-t border-slate-100 px-5 py-4">
+                        <button type="submit" class="btn-primary">Confirm Actual Receipt</button>
+                    </div>
+                </form>
+            @else
+                <div class="divide-y divide-slate-100">
+                    @foreach ($vaccineRequest->items as $item)
+                        <div class="flex items-start justify-between gap-4 px-5 py-4">
+                            <p class="text-sm font-semibold text-slate-800">{{ $item->vaccine?->vaccine_name ?? 'Vaccine unavailable' }}</p>
+                            <div class="shrink-0 text-right">
+                                <p class="text-sm font-semibold text-slate-800">{{ number_format($item->requested_quantity) }} doses requested</p>
+                                <p class="mt-1 text-xs text-slate-500">{{ $item->approved_quantity === null ? 'Awaiting approval' : number_format($item->approved_quantity).' approved' }}</p>
+                                @if ($item->received_quantity !== null)
+                                    <p class="mt-1 text-xs text-emerald-700">{{ number_format($item->received_quantity) }} actually received</p>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
         </section>
     </div>
 </section>

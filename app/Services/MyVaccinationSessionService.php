@@ -79,62 +79,138 @@ class MyVaccinationSessionService extends Common
         return [
             'villages' => $this->assignedVillages($wardIds),
             'vaccines' => $this->activeVaccines(),
+            'milestoneAges' => $this->sessionRepository->getMilestoneAges(),
             'statuses' => self::STATUSES,
         ];
     }
 
     public function getEligibleChildren(
         User $user,
-        int $wardId,
+        ?int $wardId,
         array $vaccineIds,
+        string $sessionType,
+        ?int $milestoneAgeMonths,
         string $sessionDate,
         ?VaccinationSession $session = null
     ): array {
-        $wardIds = $this->activeWardIds($user);
-        $this->assertAssignedVillage($wardId, $wardIds);
+        $wardIds = $wardId === null ? collect() : $this->activeWardIds($user);
+        if ($wardId !== null) {
+            $this->assertAssignedVillage($wardId, $wardIds);
+        }
 
-        $existingChildIds = $session?->children()->pluck('child_id')->all() ?? [];
-        $children = $this->sessionRepository->getEligibleChildren(
+        $children = $wardId !== null
+            ? $this->sessionRepository->getEligibleChildren(
+                $wardId,
+                $vaccineIds,
+                $sessionType,
+                $milestoneAgeMonths,
+                $sessionDate
+            )
+            : collect();
+        $eligibleChildIds = $children->pluck('child_id')->map(
+            fn ($id): int => (int) $id
+        )->all();
+
+        $existingChildIds = $session?->children()->pluck('child_id')->map(
+            fn ($id): int => (int) $id
+        )->all() ?? [];
+        $routineDoseDefinitions = collect();
+        $routineVaccineIds = [];
+
+        if ($sessionType === 'routine' && $milestoneAgeMonths !== null) {
+            $routineDoseDefinitions = $this->sessionRepository
+                ->getRoutineDoseDefinitions($sessionDate, $milestoneAgeMonths);
+            $routineVaccineIds = $routineDoseDefinitions
+                ->pluck('vaccine_id')
+                ->map(fn ($id): int => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+        }
+
+        if ($session && $wardId !== null && $this->sessionPlanMatches(
+            $session,
             $wardId,
             $vaccineIds,
-            $sessionDate,
-            $existingChildIds
-        );
+            $sessionType,
+            $milestoneAgeMonths,
+            $sessionDate
+        )) {
+            $existingChildrenQuery = $session->children();
+            if ($eligibleChildIds !== []) {
+                $existingChildrenQuery->whereNotIn('child_id', $eligibleChildIds);
+            }
 
-        return $children->map(fn (Child $child): array => [
-            'id' => (string) $child->child_id,
-            'name' => $child->full_name,
-            'age' => $child->date_of_birth?->age,
-            'guardian' => $child->guardian?->full_name
-                ?: $child->guardian?->user?->name
-                ?: '—',
-            'vaccines' => $child->schedules
-                ->pluck('vaccine.vaccine_name')
-                ->filter()
-                ->unique()
-                ->values(),
-            'already_linked' => in_array(
-                (int) $child->child_id,
-                array_map('intval', $existingChildIds),
-                true
-            ),
-        ])->values()->all();
+            $existingChildrenQuery
+                ->with([
+                    'child.guardian:guardian_id,user_id,full_name',
+                    'child.guardian.user:id,first_name,middle_name,last_name',
+                ])
+                ->get()
+                ->each(function ($sessionChild) use ($children): void {
+                    if (! $sessionChild->child) {
+                        return;
+                    }
+
+                    $sessionChild->child->setRelation('schedules', collect());
+                    $children->push($sessionChild->child);
+                });
+            $children = $children->sortBy('full_name')->values();
+        }
+
+        return [
+            'children' => $children->map(fn (Child $child): array => [
+                'id' => (string) $child->child_id,
+                'name' => $child->full_name,
+                'age' => $this->ageAtDate($child, $sessionDate),
+                'guardian' => $child->guardian?->full_name
+                    ?: $child->guardian?->user?->name
+                    ?: '—',
+                'vaccines' => $child->schedules
+                    ->pluck('vaccine.vaccine_name')
+                    ->filter()
+                    ->unique()
+                    ->values(),
+                'doses' => $child->schedules->map(fn ($schedule): array => [
+                    'vaccine_id' => (int) $schedule->vaccine_id,
+                    'vaccine_name' => $schedule->vaccine?->vaccine_name ?? 'Vaccine',
+                    'dose_number' => (int) $schedule->dose_number,
+                    'due_date' => $schedule->due_date?->toDateString(),
+                ])->values(),
+                'eligible' => $child->schedules->isNotEmpty(),
+                'already_linked' => in_array((int) $child->child_id, $existingChildIds, true),
+            ])->values()->all(),
+            'routine_doses' => $sessionType === 'routine' && $milestoneAgeMonths !== null
+                ? $this->routineDoseData($routineDoseDefinitions, $vaccineIds)
+                : [],
+            'routine_vaccine_ids' => $routineVaccineIds,
+            'routine_vaccines' => $routineDoseDefinitions
+                ->unique('vaccine_id')
+                ->map(fn ($guideline): array => [
+                    'vaccine_id' => (int) $guideline->vaccine_id,
+                    'vaccine_name' => $guideline->vaccine?->vaccine_name ?? 'Vaccine',
+                ])
+                ->values()
+                ->all(),
+        ];
     }
 
     public function createSession(array $data, User $user): VaccinationSession
     {
-        $wardIds = $this->activeWardIds($user);
-        $this->assertAssignedVillage((int) $data['village_id'], $wardIds);
+        return DB::transaction(function () use ($data, $user): VaccinationSession {
+            $wardIds = $this->activeWardIds($user);
+            $this->assertAssignedVillage((int) $data['village_id'], $wardIds);
 
-        $childIds = $this->validatedEligibleChildIds($data);
-        $status = $this->getStatusItem('planned');
-        $data['status_value_id'] = $status->getKey();
+            [$childIds, $data['vaccines']] = $this->validatedSessionPlan($data);
+            $status = $this->getStatusItem('planned');
+            $data['status_value_id'] = $status->getKey();
 
-        return $this->sessionRepository->createSession(
-            $data,
-            (int) $user->getKey(),
-            $childIds
-        );
+            return $this->sessionRepository->createSession(
+                $data,
+                (int) $user->getKey(),
+                $childIds
+            );
+        });
     }
 
     public function updateSession(
@@ -146,43 +222,45 @@ class MyVaccinationSessionService extends Common
             return null;
         }
 
-        $wardIds = $this->activeWardIds($user);
-        $this->assertAssignedVillage((int) $data['village_id'], $wardIds);
+        return DB::transaction(function () use ($session, $data, $user): VaccinationSession {
+            $wardIds = $this->activeWardIds($user);
+            $this->assertAssignedVillage((int) $data['village_id'], $wardIds);
 
-        if (
-            $data['status'] === 'completed'
-            && $data['session_date'] > today()->toDateString()
-        ) {
-            throw ValidationException::withMessages([
-                'status' => 'A future session cannot be marked completed.',
-            ]);
-        }
+            if (
+                $data['status'] === 'completed'
+                && $data['session_date'] > today()->toDateString()
+            ) {
+                throw ValidationException::withMessages([
+                    'status' => 'A future session cannot be marked completed.',
+                ]);
+            }
 
-        $childIds = $this->validatedEligibleChildIds($data, $session);
-        if ($this->sessionRepository->hasProtectedChildren($session, $childIds)) {
-            throw ValidationException::withMessages([
-                'children' => 'Children with attendance details or notes cannot be removed from a session.',
-            ]);
-        }
+            [$childIds, $data['vaccines']] = $this->validatedSessionPlan($data, $session);
+            if ($this->sessionRepository->hasProtectedChildren($session, $childIds)) {
+                throw ValidationException::withMessages([
+                    'children' => 'Children with attendance details or notes cannot be removed from a session.',
+                ]);
+            }
 
-        $newVaccineIds = array_map('intval', array_column($data['vaccines'], 'vaccine_id'));
-        if (VaccinationRecord::query()
-            ->where('session_id', $session->session_id)
-            ->whereNotIn('vaccine_id', $newVaccineIds)
-            ->exists()) {
-            throw ValidationException::withMessages([
-                'vaccines' => 'A vaccine with recorded doses cannot be removed from this session.',
-            ]);
-        }
+            $newVaccineIds = array_map('intval', array_column($data['vaccines'], 'vaccine_id'));
+            if (VaccinationRecord::query()
+                ->where('session_id', $session->session_id)
+                ->whereNotIn('vaccine_id', $newVaccineIds)
+                ->exists()) {
+                throw ValidationException::withMessages([
+                    'vaccines' => 'A vaccine with recorded doses cannot be removed from this session.',
+                ]);
+            }
 
-        $status = $this->getStatusItem($data['status']);
-        $data['status_value_id'] = $status->getKey();
+            $status = $this->getStatusItem($data['status']);
+            $data['status_value_id'] = $status->getKey();
 
-        return $this->sessionRepository->updateSession(
-            $session,
-            $data,
-            $childIds
-        );
+            return $this->sessionRepository->updateSession(
+                $session,
+                $data,
+                $childIds
+            );
+        });
     }
 
     public function recordAttendance(
@@ -202,7 +280,11 @@ class MyVaccinationSessionService extends Common
             ]);
         }
 
-        $session->load(['vaccines', 'children.child']);
+        $session->load([
+            'vaccines',
+            'children.child',
+            'children.attendanceStatus',
+        ]);
         $sessionChildren = $session->children->keyBy('session_child_id');
         $plannedVaccineIds = $session->vaccines
             ->pluck('vaccine_id')
@@ -215,6 +297,7 @@ class MyVaccinationSessionService extends Common
         $administeredAt = $session->session_date
             ->copy()
             ->setTimeFromTimeString($session->start_time ?: '00:00');
+        $hasNewData = false;
 
         DB::transaction(function () use (
             $attendance,
@@ -226,8 +309,19 @@ class MyVaccinationSessionService extends Common
             $completedStatus,
             $wardIds,
             $user,
-            $administeredAt
+            $administeredAt,
+            &$hasNewData
         ): void {
+            $eligibleChildren = $this->sessionRepository->getEligibleChildren(
+                (int) $session->village_id,
+                $plannedVaccineIds,
+                $session->session_type,
+                $session->milestone_age_months,
+                $session->session_date->toDateString()
+            )->keyBy('child_id');
+
+            $hasNewData = false;
+
             foreach ($attendance as $sessionChildId => $entry) {
                 $sessionChild = $sessionChildren->get((int) $sessionChildId);
                 $errorKey = 'attendance.'.$sessionChildId;
@@ -239,49 +333,107 @@ class MyVaccinationSessionService extends Common
                 }
 
                 $child = $sessionChild->child;
+                $selectedScheduleIds = array_map(
+                    'intval',
+                    $entry['schedule_ids'] ?? []
+                );
+                $requestedStatus = $entry['status'] ?? null;
+
+                if ($requestedStatus === '') {
+                    $requestedStatus = null;
+                }
+
+                if ($requestedStatus === null) {
+                    if ($selectedScheduleIds !== []) {
+                        throw ValidationException::withMessages([
+                            $errorKey.'.status' => 'Select Present before selecting doses.',
+                        ]);
+                    }
+
+                    continue;
+                }
+
+                if (! in_array($requestedStatus, ['present', 'absent'], true)) {
+                    throw ValidationException::withMessages([
+                        $errorKey.'.status' => 'Select Present or Absent to record attendance.',
+                    ]);
+                }
+
                 $existingRecords = VaccinationRecord::query()
                     ->where('session_id', $session->session_id)
                     ->where('child_id', $child->child_id)
                     ->get(['schedule_id']);
+                $currentStatus = $sessionChild->attendanceStatus?->key;
+                $attendanceChanged = $currentStatus !== $requestedStatus;
 
-                if ($entry['status'] === 'absent') {
+                if ($requestedStatus === 'absent') {
+                    if ($selectedScheduleIds !== []) {
+                        throw ValidationException::withMessages([
+                            $errorKey.'.schedule_ids' => 'Doses cannot be selected for an absent child.',
+                        ]);
+                    }
+
                     if ($existingRecords->isNotEmpty()) {
                         throw ValidationException::withMessages([
                             $errorKey.'.status' => 'Attendance cannot be changed to absent after a vaccine has been recorded.',
                         ]);
                     }
 
-                    $sessionChild->attendance_status_value_id = $absentStatus->getKey();
-                    $sessionChild->save();
+                    if ($attendanceChanged) {
+                        $sessionChild->attendance_status_value_id = $absentStatus->getKey();
+                        $sessionChild->save();
 
-                    FollowUpLog::query()->updateOrCreate(
-                        [
-                            'session_id' => $session->session_id,
-                            'child_id' => $child->child_id,
-                        ],
-                        [
-                            'user_id' => $user->getKey(),
-                            'follow_up_date' => today()->toDateString(),
-                            'next_follow_up_date' => $session->session_date->toDateString(),
-                            'notes' => 'Absent from vaccination session SES-'
-                                .str_pad((string) $session->session_id, 3, '0', STR_PAD_LEFT),
-                        ]
-                    );
+                        FollowUpLog::query()->updateOrCreate(
+                            [
+                                'session_id' => $session->session_id,
+                                'child_id' => $child->child_id,
+                            ],
+                            [
+                                'user_id' => $user->getKey(),
+                                'follow_up_date' => today()->toDateString(),
+                                'next_follow_up_date' => $session->session_date->toDateString(),
+                                'notes' => 'Absent from vaccination session SES-'
+                                    .str_pad((string) $session->session_id, 3, '0', STR_PAD_LEFT),
+                            ]
+                        );
+
+                        $hasNewData = true;
+                    }
 
                     continue;
                 }
 
-                $dueSchedules = VaccinationSchedule::query()
-                    ->where('child_id', $child->child_id)
+                $eligibleChild = $eligibleChildren->get($child->child_id);
+                $dueSchedules = $eligibleChild?->schedules
                     ->whereIn('vaccine_id', $plannedVaccineIds)
-                    ->whereNull('completed_at')
-                    ->whereNotNull('due_date')
-                    ->whereDate('due_date', '<=', $session->session_date->toDateString())
-                    ->orderBy('due_date')
-                    ->orderBy('vaccine_id')
-                    ->orderBy('dose_number')
-                    ->lockForUpdate()
-                    ->get();
+                    ->sortBy([
+                        ['due_date', 'asc'],
+                        ['vaccine_id', 'asc'],
+                        ['dose_number', 'asc'],
+                    ])
+                    ->values() ?? collect();
+                $eligibleScheduleIds = $dueSchedules
+                    ->pluck('schedule_id')
+                    ->map(fn ($id): int => (int) $id)
+                    ->all();
+
+                if (array_diff($selectedScheduleIds, $eligibleScheduleIds) !== []) {
+                    throw ValidationException::withMessages([
+                        $errorKey.'.schedule_ids' => 'Select only due doses listed for this child.',
+                    ]);
+                }
+
+                $dueSchedules = $dueSchedules
+                    ->whereIn('schedule_id', $selectedScheduleIds)
+                    ->values();
+                $dueSchedules = $dueSchedules->isEmpty()
+                    ? $dueSchedules
+                    : VaccinationSchedule::query()
+                        ->whereIn('schedule_id', $dueSchedules->pluck('schedule_id'))
+                        ->lockForUpdate()
+                        ->get();
+
+                $newRecordsCreated = false;
 
                 foreach ($dueSchedules as $schedule) {
                     if ($existingRecords->contains('schedule_id', $schedule->schedule_id)) {
@@ -313,15 +465,33 @@ class MyVaccinationSessionService extends Common
                             $errorKey.'.status' => 'The selected child is no longer assigned to your village.',
                         ]);
                     }
+
+                    $newRecordsCreated = true;
                 }
 
-                $sessionChild->attendance_status_value_id = $presentStatus->getKey();
-                $sessionChild->save();
+                if ($attendanceChanged) {
+                    $sessionChild->attendance_status_value_id = $presentStatus->getKey();
+                    $sessionChild->save();
 
-                FollowUpLog::query()
-                    ->where('session_id', $session->session_id)
-                    ->where('child_id', $child->child_id)
-                    ->delete();
+                    if ($currentStatus === 'absent') {
+                        FollowUpLog::query()
+                            ->where('session_id', $session->session_id)
+                            ->where('child_id', $child->child_id)
+                            ->delete();
+                    }
+
+                    $hasNewData = true;
+                }
+
+                if ($newRecordsCreated) {
+                    $hasNewData = true;
+                }
+            }
+
+            if (! $hasNewData) {
+                throw ValidationException::withMessages([
+                    'attendance' => 'Select a child attendance status or newly administered dose before saving.',
+                ]);
             }
 
             if (! $session->children()->whereNull('attendance_status_value_id')->exists()) {
@@ -337,7 +507,24 @@ class MyVaccinationSessionService extends Common
             return null;
         }
 
-        return $this->sessionRepository->getSessionForView($session);
+        $session = $this->sessionRepository->getSessionForView($session);
+        $eligibleChildren = $this->sessionRepository->getEligibleChildren(
+            (int) $session->village_id,
+            $session->vaccines->pluck('vaccine_id')->map(fn ($id): int => (int) $id)->all(),
+            $session->session_type,
+            $session->milestone_age_months,
+            $session->session_date->toDateString()
+        )->keyBy('child_id');
+
+        foreach ($session->children as $sessionChild) {
+            $eligibleChild = $eligibleChildren->get($sessionChild->child_id);
+            $sessionChild->child?->setRelation(
+                'schedules',
+                $eligibleChild?->schedules ?? collect()
+            );
+        }
+
+        return $session;
     }
 
     public function getSessionForEdit(VaccinationSession $session, User $user): ?VaccinationSession
@@ -398,31 +585,210 @@ class MyVaccinationSessionService extends Common
         return $session->status?->key !== 'completed';
     }
 
-    private function validatedEligibleChildIds(
+    private function validatedSessionPlan(
         array $data,
         ?VaccinationSession $session = null
     ): array {
-        $existingChildIds = $session?->children()->pluck('child_id')->all() ?? [];
-        $eligibleChildIds = $this->sessionRepository
-            ->getEligibleChildren(
-                (int) $data['village_id'],
-                array_column($data['vaccines'], 'vaccine_id'),
-                $data['session_date'],
-                $existingChildIds
-            )
+        $vaccineIds = array_values(array_unique(array_map(
+            'intval',
+            $data['vaccine_ids']
+        )));
+        $eligibleChildren = $this->sessionRepository->getEligibleChildren(
+            (int) $data['village_id'],
+            $vaccineIds,
+            $data['session_type'],
+            $data['milestone_age_months'] ?? null,
+            $data['session_date']
+        );
+        $eligibleChildIds = $eligibleChildren
             ->pluck('child_id')
             ->map(fn ($id): int => (int) $id)
             ->all();
 
         $selectedChildIds = array_map('intval', $data['children'] ?? []);
+        $existingChildIds = [];
+        if ($session && $this->sessionPlanMatches(
+            $session,
+            (int) $data['village_id'],
+            $vaccineIds,
+            $data['session_type'],
+            $data['milestone_age_months'] ?? null,
+            $data['session_date']
+        )) {
+            $existingChildIds = $session->children()
+                ->pluck('child_id')
+                ->map(fn ($id): int => (int) $id)
+                ->all();
+        }
 
-        if (array_diff($selectedChildIds, $eligibleChildIds) !== []) {
+        if (array_diff($selectedChildIds, array_merge($eligibleChildIds, $existingChildIds)) !== []) {
             throw ValidationException::withMessages([
-                'children' => 'Choose only children eligible for the selected vaccines in this village.',
+                'children' => 'Choose only children with eligible vaccine doses in this village.',
             ]);
         }
 
-        return array_values(array_unique($selectedChildIds));
+        $selectedChildIds = array_values(array_unique($selectedChildIds));
+        $selectedChildren = $eligibleChildren->whereIn('child_id', $selectedChildIds);
+
+        if ($data['session_type'] === 'routine') {
+            $doseDefinitions = $this->sessionRepository->getRoutineDoseDefinitions(
+                $data['session_date'],
+                (int) $data['milestone_age_months']
+            );
+            if ($doseDefinitions->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'milestone_age_months' => 'No active guideline doses apply to this milestone on the session date.',
+                ]);
+            }
+
+            $doseDefinitions = $doseDefinitions->whereIn('vaccine_id', $vaccineIds);
+            $this->assertUnambiguousDoseDefinitions($doseDefinitions);
+            $definedVaccineIds = $doseDefinitions
+                ->pluck('vaccine_id')
+                ->map(fn ($id): int => (int) $id)
+                ->unique()
+                ->all();
+
+            if (array_diff($vaccineIds, $definedVaccineIds) !== []) {
+                throw ValidationException::withMessages([
+                    'vaccine_ids' => 'Choose vaccines that have active doses for the selected routine milestone.',
+                ]);
+            }
+
+            $dosesByVaccine = $selectedChildren
+                ->flatMap(fn (Child $child) => $child->schedules)
+                ->groupBy('vaccine_id');
+
+            $vaccineItems = collect($vaccineIds)
+                ->map(fn (int $vaccineId): array => [
+                    'vaccine_id' => $vaccineId,
+                    'planned_quantity' => (int) ($dosesByVaccine->get($vaccineId)?->count() ?? 0),
+                ])
+                ->values()
+                ->all();
+        } else {
+            $dosesByVaccine = $selectedChildren
+                ->flatMap(fn (Child $child) => $child->schedules)
+                ->groupBy('vaccine_id');
+
+            $vaccineItems = collect($vaccineIds)
+                ->map(fn (int $vaccineId): array => [
+                    'vaccine_id' => $vaccineId,
+                    'planned_quantity' => (int) ($dosesByVaccine->get($vaccineId)?->count() ?? 0),
+                ])
+                ->values()
+                ->all();
+
+            if ($selectedChildIds === [] && $vaccineItems === []) {
+                $vaccineItems = $data['vaccines'] ?? [];
+            }
+        }
+
+        if ($selectedChildIds === [] && $data['session_type'] === 'catch_up') {
+            $legacyPlanItems = $data['vaccines'] ?? [];
+            if ($legacyPlanItems !== []) {
+                $vaccineItems = $legacyPlanItems;
+            }
+        }
+
+        return [$selectedChildIds, $vaccineItems];
+    }
+
+    private function sessionPlanMatches(
+        VaccinationSession $session,
+        int $wardId,
+        array $vaccineIds,
+        string $sessionType,
+        ?int $milestoneAgeMonths,
+        string $sessionDate
+    ): bool {
+        if (
+            (int) $session->village_id !== $wardId
+            || $session->session_type !== $sessionType
+            || $session->session_date?->toDateString() !== $sessionDate
+            || (int) ($session->milestone_age_months ?? 0) !== (int) ($milestoneAgeMonths ?? 0)
+        ) {
+            return false;
+        }
+
+        $sessionVaccineIds = $session->vaccines()
+            ->pluck('vaccine_id')
+            ->map(fn ($id): int => (int) $id)
+            ->sort()
+            ->values()
+            ->all();
+        $selectedVaccineIds = array_values(array_unique(array_map('intval', $vaccineIds)));
+        sort($selectedVaccineIds);
+
+        return $sessionVaccineIds === $selectedVaccineIds;
+    }
+
+    private function routineDoseData(
+        Collection $doseDefinitions,
+        array $vaccineIds
+    ): array
+    {
+        $doseDefinitions = $doseDefinitions->whereIn(
+            'vaccine_id',
+            array_map('intval', $vaccineIds)
+        );
+        $this->assertUnambiguousDoseDefinitions($doseDefinitions);
+
+        return $doseDefinitions
+            ->map(fn ($guideline): array => [
+                'vaccine_id' => (int) $guideline->vaccine_id,
+                'vaccine_name' => $guideline->vaccine?->vaccine_name ?? 'Vaccine',
+                'dose_number' => (int) $guideline->dose_number,
+            ])
+            ->all();
+    }
+
+    private function assertUnambiguousDoseDefinitions(Collection $doseDefinitions): void
+    {
+        $hasDuplicateDose = $doseDefinitions
+            ->groupBy(fn ($guideline): string =>
+                $guideline->vaccine_id.':'.$guideline->dose_number
+            )
+            ->contains(fn (Collection $versions): bool => $versions->count() > 1);
+
+        if ($hasDuplicateDose) {
+            throw ValidationException::withMessages([
+                'milestone_age_months' => 'Multiple active guidelines define the same vaccine dose for this milestone. Ask an administrator to resolve the guideline versions.',
+            ]);
+        }
+    }
+
+    private function ageAtDate(Child $child, string $date): ?string
+    {
+        if (! $child->date_of_birth) {
+            return null;
+        }
+
+        $birthDate = $child->date_of_birth->copy()->startOfDay();
+        $ageDate = \Illuminate\Support\Carbon::parse($date)->startOfDay();
+
+        if ($birthDate->gt($ageDate)) {
+            return null;
+        }
+
+        $days = (int) $birthDate->diffInDays($ageDate);
+        if ($birthDate->copy()->addMonth()->gt($ageDate)) {
+            return $days.' '.Str::plural('day', $days);
+        }
+
+        $months = (int) $birthDate->diffInMonths($ageDate);
+
+        if ($months < 24) {
+            return $months.' '.Str::plural('month', $months);
+        }
+
+        $years = intdiv($months, 12);
+        $remainingMonths = $months % 12;
+
+        return $years.' '.Str::plural('year', $years)
+            .($remainingMonths > 0
+                ? ' '.$remainingMonths.' '.Str::plural('month', $remainingMonths)
+                : '');
     }
 
     private function getStatusItem(string $key): object

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\MyVaccineRequestFilterRequest;
+use App\Http\Requests\MyVaccineStockFilterRequest;
 use App\Http\Requests\ReceiveMyVaccineRequestRequest;
 use App\Http\Requests\StoreMyVaccineRequestRequest;
 use App\Models\VaccineRequest;
@@ -46,6 +47,18 @@ class MyVaccineRequestController extends Controller
             'statusOptions' => MyVaccineRequestService::STATUSES,
             'stats' => $data['stats'],
         ]);
+    }
+
+    public function myVaccineStock(
+        MyVaccineStockFilterRequest $request
+    ): View {
+        $this->authorize('my-vaccine-request.viewAny');
+        $data = $this->myVaccineRequestService->stockData(
+            $request->user(),
+            $request->validated()
+        );
+
+        return view('health-workers.vaccine-stock.index', $data);
     }
 
     public function createMyVaccineRequest(
@@ -101,6 +114,7 @@ class MyVaccineRequestController extends Controller
 
         $vaccineRequest = $this->myVaccineRequestService->receiveRequest(
             (int) $vaccineRequest->request_id,
+            $request->validated('received_quantities'),
             $request->user()
         );
 

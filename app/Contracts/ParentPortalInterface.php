@@ -16,9 +16,13 @@ interface ParentPortalInterface extends BaseInterface
 
     public function schedulesForParent(int $parentId): LengthAwarePaginator;
 
+    public function vaccinationSessionsForParent(int $parentId): array;
+
     public function historyForParent(int $parentId): LengthAwarePaginator;
 
     public function notificationsForParent(int $parentId): LengthAwarePaginator;
 
     public function notificationCount(int $parentId): int;
+
+    public function markNotificationAsRead(int $parentId, int $notificationId): bool;
 }

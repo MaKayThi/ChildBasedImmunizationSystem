@@ -29,7 +29,7 @@
     <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         @foreach ([
             ['key' => 'upcoming', 'label' => 'Upcoming', 'value' => $stats['upcoming'], 'caption' => 'Scheduled doses', 'icon' => 'clock', 'tone' => 'blue'],
-            ['key' => 'due-overdue', 'label' => 'Due / Overdue', 'value' => $stats['due_overdue'], 'caption' => 'Need attention', 'icon' => 'triangle-alert', 'tone' => 'amber'],
+            ['key' => 'due-overdue', 'label' => 'Overdue', 'value' => $stats['due_overdue'], 'caption' => 'Within the six-month window', 'icon' => 'triangle-alert', 'tone' => 'amber'],
             ['key' => 'completed', 'label' => 'Completed', 'value' => $stats['completed'], 'caption' => 'Doses recorded', 'icon' => 'check-circle', 'tone' => 'emerald'],
             ['key' => 'follow-up', 'label' => 'Follow-up', 'value' => $stats['follow_up'], 'caption' => 'Children to follow up', 'icon' => 'users-round', 'tone' => 'violet'],
         ] as $stat)
@@ -147,15 +147,18 @@
                     <tbody class="divide-y divide-slate-100">
                         @foreach ($schedules as $schedule)
                             @php
-                                $statusLabel = $schedule->completed_at
+                                $statusLabel = $schedule->completed_at || $schedule->latestRecord || $schedule->status?->key === 'completed'
                                     ? 'Completed'
                                     : ($schedule->requires_manual_review
                                         ? 'Manual Review'
                                         : (! $schedule->due_date
                                             ? 'Scheduled'
-                                            : ($schedule->due_date->lt(today())
-                                                ? 'Overdue'
-                                                : ($schedule->due_date->lte(today()->addDays(30)) ? 'Due' : 'Upcoming'))));
+                                            : match ($schedule->calculatedStatusKey(today())) {
+                                                'upcoming' => 'Upcoming',
+                                                'overdue' => 'Overdue',
+                                                'skipped' => 'Skipped',
+                                                default => 'Scheduled',
+                                            }));
                                 $statusKey = \Illuminate\Support\Str::slug($statusLabel);
                                 $child = $schedule->child;
                                 $villageName = $child?->guardian?->user?->userAddresses?->first()?->ward?->name
@@ -176,10 +179,10 @@
                                     <span @class([
                                         'inline-flex rounded-full px-2 py-1 text-[9px] font-semibold',
                                         'bg-blue-50 text-blue-700' => in_array($statusKey, ['upcoming', 'scheduled'], true),
-                                        'bg-amber-50 text-amber-800' => $statusKey === 'due',
                                         'bg-orange-50 text-orange-800' => $statusKey === 'overdue',
                                         'bg-emerald-50 text-emerald-700' => $statusKey === 'completed',
                                         'bg-violet-50 text-violet-700' => $statusKey === 'manual-review',
+                                        'bg-slate-100 text-slate-700' => $statusKey === 'skipped',
                                     ])>{{ $statusLabel }}</span>
                                     @if ($schedule->requires_manual_review && $schedule->review_reason)
                                         <p class="mt-1 max-w-48 text-[9px] text-violet-700">{{ $schedule->review_reason }}</p>

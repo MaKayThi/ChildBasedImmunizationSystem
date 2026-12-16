@@ -21,7 +21,16 @@ interface MyVaccineRequestInterface extends BaseInterface
 
     public function createRequest(array $data, int $userId, int $pendingStatusId): VaccineRequest;
 
-    public function receiveRequest(int $requestId, int $userId): VaccineRequest;
+    public function receiveRequest(
+        int $requestId,
+        int $userId,
+        array $receivedQuantities
+    ): VaccineRequest;
+
+    public function stockData(
+        int $userId,
+        array $filters
+    ): array;
 
     public function exportChunk(int $userId, array $filters, int $afterId, int $limit): Collection;
 }

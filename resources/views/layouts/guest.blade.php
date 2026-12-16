@@ -19,62 +19,77 @@
 </head>
 <body class="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased">
     @if (request()->routeIs('login') || request()->routeIs('register'))
-        <header class="sticky top-0 z-40 border-b border-slate-100 bg-white/95 shadow-sm shadow-slate-900/[0.03] backdrop-blur" x-data="{ menuOpen: false }">
-            <nav class="relative mx-auto flex min-h-[4.5rem] w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8" aria-label="Main navigation">
-                <a href="{{ route('home') }}" class="flex shrink-0 items-center gap-2">
+        <header class="sticky top-0 z-40 border-b border-slate-100 bg-white/95 shadow-sm shadow-slate-900/[0.03] backdrop-blur">
+            <nav x-data="{ menuOpen: false, activeSection: 'home' }"
+                class="relative mx-auto flex min-h-[72px] w-full max-w-screen-2xl items-center justify-between gap-4 px-4 sm:px-6 xl:grid xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:px-6"
+                aria-label="Main navigation">
+                <a href="{{ route('home') }}" @click="activeSection = 'home'"
+                    class="flex shrink-0 items-center gap-2 xl:justify-self-start">
                     <img src="{{ asset('images/cbims/cbims_logo.png') }}" alt="CBIMS Logo" class="h-12 w-auto object-contain">
-                    <span>
+                    <span class="hidden sm:block">
                         <span class="block text-base font-extrabold leading-tight tracking-tight text-slate-800">CBIMS</span>
-                        <span class="hidden text-[10px] leading-tight text-slate-500 sm:block">Child-Based Immunization<br>Management System</span>
+                        <span class="block text-[10px] leading-tight text-slate-500">Child-Based Immunization<br>Management System</span>
                     </span>
                 </a>
 
-                <div class="hidden items-center gap-5 xl:flex">
-                    <a href="{{ route('home') }}" class="text-sm font-semibold text-slate-600 transition hover:text-sky-700">Home</a>
-                    <a href="{{ route('home') }}#schedule" class="text-sm font-semibold text-slate-600 transition hover:text-sky-700">Schedule</a>
-                    <a href="{{ route('home') }}#health-education" class="text-sm font-semibold text-slate-600 transition hover:text-sky-700">Health Education</a>
-                    <a href="{{ route('home') }}#about" class="text-sm font-semibold text-slate-600 transition hover:text-sky-700">About Us</a>
-                </div>
-
-                <div class="flex shrink-0 items-center gap-2 sm:gap-3">
-                    <div class="hidden items-center gap-2 sm:flex">
-                        <a href="{{ route('login') }}"
-                            @if (request()->routeIs('login')) aria-current="page" @endif
-                            class="rounded-full border px-4 py-2 text-sm font-semibold transition {{ request()->routeIs('login') ? 'border-sky-700 bg-sky-50 text-sky-700' : 'border-sky-200 text-sky-700 hover:bg-sky-50' }}">
-                            Login
-                        </a>
-                        <a href="{{ route('register') }}"
-                            @if (request()->routeIs('register')) aria-current="page" @endif
-                            class="rounded-full px-4 py-2 text-sm font-semibold text-white transition {{ request()->routeIs('register') ? 'bg-sky-800' : 'bg-sky-700 hover:bg-sky-800' }}">
-                            Register
-                        </a>
-                    </div>
-
-                    <button type="button" class="icon-button bg-white shadow-sm"
-                        x-data="{ dark: document.documentElement.dataset.theme === 'dark' }"
-                        @click="dark = !dark; document.documentElement.dataset.theme = dark ? 'dark' : 'light'; document.documentElement.classList.toggle('dark', dark); localStorage.setItem('theme', dark ? 'dark' : 'light')"
-                        :aria-label="dark ? 'Switch to light theme' : 'Switch to dark theme'">
-                        <x-icon name="sun" class="h-5 w-5" x-show="dark" />
-                        <x-icon name="moon" class="h-5 w-5" x-show="!dark" />
-                    </button>
-
+                <div class="ml-auto flex items-center xl:hidden">
                     <button type="button" @click="menuOpen = !menuOpen"
-                        class="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 transition hover:bg-sky-50 xl:hidden"
+                        class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-600 transition hover:bg-sky-50"
                         :aria-expanded="menuOpen" aria-label="Toggle navigation">
                         <x-icon name="menu" class="h-6 w-6" />
                     </button>
                 </div>
 
+                <div class="hidden min-w-0 items-center justify-start gap-2 xl:flex xl:justify-self-start 2xl:gap-5">
+                    <a href="{{ route('home') }}" @click="activeSection = 'home'"
+                        :class="activeSection === 'home' ? 'border-sky-500 text-sky-700' : 'border-transparent text-slate-600 hover:text-sky-700'"
+                        class="border-b-2 px-1 py-3 text-sm font-semibold transition 2xl:text-base">Home</a>
+                    <a href="{{ route('home') }}#schedule" @click="activeSection = 'schedule'"
+                        :class="activeSection === 'schedule' ? 'border-sky-500 text-sky-700' : 'border-transparent text-slate-600 hover:text-sky-700'"
+                        class="whitespace-nowrap border-b-2 px-1 py-3 text-sm font-semibold transition 2xl:text-base">Immunization Schedule</a>
+                    <a href="{{ route('home') }}#health-education" @click="activeSection = 'health-education'"
+                        :class="activeSection === 'health-education' ? 'border-sky-500 text-sky-700' : 'border-transparent text-slate-600 hover:text-sky-700'"
+                        class="whitespace-nowrap border-b-2 px-1 py-3 text-sm font-semibold transition 2xl:text-base">Health Education</a>
+                    <a href="{{ route('home') }}#vaccines" @click="activeSection = 'vaccines'"
+                        :class="activeSection === 'vaccines' ? 'border-sky-500 text-sky-700' : 'border-transparent text-slate-600 hover:text-sky-700'"
+                        class="border-b-2 px-1 py-3 text-sm font-semibold transition 2xl:text-base">Vaccines</a>
+                    <a href="{{ route('home') }}#about" @click="activeSection = 'about'"
+                        :class="activeSection === 'about' ? 'border-sky-500 text-sky-700' : 'border-transparent text-slate-600 hover:text-sky-700'"
+                        class="whitespace-nowrap border-b-2 px-1 py-3 text-sm font-semibold transition 2xl:text-base">About Us</a>
+                    <a href="{{ route('home') }}#contact" @click="activeSection = 'contact'"
+                        :class="activeSection === 'contact' ? 'border-sky-500 text-sky-700' : 'border-transparent text-slate-600 hover:text-sky-700'"
+                        class="border-b-2 px-1 py-3 text-sm font-semibold transition 2xl:text-base">Contact</a>
+                </div>
+
+                <div class="hidden items-center justify-end gap-2 xl:flex xl:justify-self-end 2xl:gap-3">
+                    <a href="{{ route('login') }}"
+                        @if (request()->routeIs('login')) aria-current="page" @endif
+                        class="rounded-full border border-sky-200 px-5 py-2.5 text-sm font-semibold text-sky-700 transition hover:bg-sky-50 2xl:px-6 2xl:py-3">Login</a>
+                    <a href="{{ route('register') }}"
+                        @if (request()->routeIs('register')) aria-current="page" @endif
+                        class="rounded-full bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 2xl:px-6 2xl:py-3">Register</a>
+                </div>
+
                 <div x-cloak x-show="menuOpen" x-transition
-                    class="absolute left-0 right-0 top-full border-b border-sky-100 bg-white px-4 py-3 shadow-lg xl:hidden">
-                    <div class="mx-auto flex max-w-7xl flex-col gap-1">
-                        <a @click="menuOpen = false" href="{{ route('home') }}" class="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-sky-50">Home</a>
-                        <a @click="menuOpen = false" href="{{ route('home') }}#schedule" class="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-sky-50">Immunization Schedule</a>
-                        <a @click="menuOpen = false" href="{{ route('home') }}#health-education" class="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-sky-50">Health Education</a>
-                        <a @click="menuOpen = false" href="{{ route('home') }}#about" class="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-sky-50">About Us</a>
-                        <div class="mt-2 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 sm:hidden">
-                            <a href="{{ route('login') }}" class="rounded-lg border border-sky-200 px-3 py-2.5 text-center text-sm font-semibold text-sky-700">Login</a>
-                            <a href="{{ route('register') }}" class="rounded-lg bg-sky-700 px-3 py-2.5 text-center text-sm font-semibold text-white">Register</a>
+                    class="absolute left-0 right-0 top-full border-b border-sky-100 bg-white px-4 py-4 shadow-lg xl:hidden">
+                    <div class="mx-auto flex max-w-screen-2xl flex-col gap-1">
+                        <a @click="menuOpen = false; activeSection = 'home'" href="{{ route('home') }}"
+                            class="rounded-lg px-3 py-3 text-base font-medium text-slate-700 hover:bg-sky-50">Home</a>
+                        <a @click="menuOpen = false; activeSection = 'schedule'" href="{{ route('home') }}#schedule"
+                            class="rounded-lg px-3 py-3 text-base font-medium text-slate-700 hover:bg-sky-50">Immunization Schedule</a>
+                        <a @click="menuOpen = false; activeSection = 'health-education'" href="{{ route('home') }}#health-education"
+                            class="rounded-lg px-3 py-3 text-base font-medium text-slate-700 hover:bg-sky-50">Health Education</a>
+                        <a @click="menuOpen = false; activeSection = 'vaccines'" href="{{ route('home') }}#vaccines"
+                            class="rounded-lg px-3 py-3 text-base font-medium text-slate-700 hover:bg-sky-50">Vaccines</a>
+                        <a @click="menuOpen = false; activeSection = 'about'" href="{{ route('home') }}#about"
+                            class="rounded-lg px-3 py-3 text-base font-medium text-slate-700 hover:bg-sky-50">About Us</a>
+                        <a @click="menuOpen = false; activeSection = 'contact'" href="{{ route('home') }}#contact"
+                            class="rounded-lg px-3 py-3 text-base font-medium text-slate-700 hover:bg-sky-50">Contact</a>
+                        <div class="mt-2 flex gap-3 border-t border-slate-100 pt-4">
+                            <a href="{{ route('login') }}"
+                                class="flex-1 rounded-full border border-sky-200 px-4 py-3 text-center text-sm font-semibold text-sky-700">Login</a>
+                            <a href="{{ route('register') }}"
+                                class="flex-1 rounded-full bg-sky-700 px-4 py-3 text-center text-sm font-semibold text-white">Register</a>
                         </div>
                     </div>
                 </div>
@@ -82,7 +97,7 @@
         </header>
 
         <main class="grid min-h-[calc(100vh-4.5rem)] bg-[#e7f2ff] lg:grid-cols-[54%_46%]">
-            <section class="relative flex min-h-[450px] flex-col overflow-hidden bg-gradient-to-br from-[#f7fbff] via-[#eaf4ff] to-[#dcecff] px-6 pt-8 sm:px-10 lg:min-h-[calc(100vh-4.5rem)] lg:px-12 lg:pt-9 xl:px-16">
+            <section class="relative flex min-h-[450px] flex-col overflow-hidden bg-gradient-to-br from-[#f7fbff] via-[#eaf4ff] to-[#dcecff] px-6 pt-8 sm:px-10 lg:h-[calc(100vh-4.5rem)] lg:min-h-[calc(100vh-4.5rem)] lg:px-12 lg:pt-9 xl:px-16">
                 <div class="pointer-events-none absolute -left-28 -top-32 h-72 w-72 rounded-full bg-white/70"></div>
                 <div class="pointer-events-none absolute -right-28 top-0 h-96 w-96 rounded-full bg-blue-100/60"></div>
                 <div class="pointer-events-none absolute right-[-8rem] top-44 h-[27rem] w-[27rem] rounded-full border-[3rem] border-white/35"></div>

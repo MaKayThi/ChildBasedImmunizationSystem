@@ -8,6 +8,9 @@ use App\Models\MasterDataItem;
 use App\Models\Vaccine;
 use App\Models\VaccineRequest;
 use App\Models\VaccineRequestItem;
+use App\Models\VaccineStockBatch;
+use App\Models\VaccineStockTransaction;
+use App\Models\VillageVaccineStock;
 use App\Models\Ward;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -74,16 +77,41 @@ class MyVaccineRequestRepository extends BaseRepository implements MyVaccineRequ
     public function createData(int $userId): array
     {
         $wardIds = $this->activeWardIds($userId);
+        $vaccines = Vaccine::query()
+            ->where('is_active', true)
+            ->orderBy('vaccine_name')
+            ->get(['vaccine_id', 'vaccine_name']);
+        $stockBalances = DB::table('village_vaccine_stock as village_stock')
+            ->join(
+                'vaccine_stock_batches as batches',
+                'village_stock.batch_id',
+                '=',
+                'batches.batch_id'
+            )
+            ->whereIn('village_stock.village_id', $wardIds)
+            ->whereIn('batches.vaccine_id', $vaccines->pluck('vaccine_id'))
+            ->groupBy('village_stock.village_id', 'batches.vaccine_id')
+            ->select([
+                'village_stock.village_id',
+                'batches.vaccine_id',
+            ])
+            ->selectRaw(
+                'SUM(CASE WHEN batches.expiry_date >= ? THEN village_stock.quantity_on_hand ELSE 0 END) AS available_quantity',
+                [today()->toDateString()]
+            )
+            ->get()
+            ->mapWithKeys(fn (object $balance): array => [
+                $balance->village_id.':'.$balance->vaccine_id => (int) $balance->available_quantity,
+            ])
+            ->all();
 
         return [
             'villages' => Ward::query()
                 ->whereIn('id', $wardIds)
                 ->orderBy('name')
                 ->get(['id', 'name']),
-            'vaccines' => Vaccine::query()
-                ->where('is_active', true)
-                ->orderBy('vaccine_name')
-                ->get(['vaccine_id', 'vaccine_name']),
+            'vaccines' => $vaccines,
+            'stockBalances' => $stockBalances,
         ];
     }
 
@@ -124,17 +152,149 @@ class MyVaccineRequestRepository extends BaseRepository implements MyVaccineRequ
         });
     }
 
-    public function receiveRequest(int $requestId, int $userId): VaccineRequest
-    {
-        return DB::transaction(function () use ($requestId, $userId): VaccineRequest {
+    public function receiveRequest(
+        int $requestId,
+        int $userId,
+        array $receivedQuantities
+    ): VaccineRequest {
+        return DB::transaction(function () use (
+            $requestId,
+            $userId,
+            $receivedQuantities
+        ): VaccineRequest {
             $vaccineRequest = VaccineRequest::query()
                 ->where('requested_by_user_id', $userId)
                 ->lockForUpdate()
                 ->findOrFail($requestId);
 
+            if (! $this->activeWardIds($userId)->contains((int) $vaccineRequest->village_id)) {
+                throw ValidationException::withMessages([
+                    'request' => 'You are no longer assigned to this village.',
+                ]);
+            }
+
             if ($vaccineRequest->status()->value('key') !== 'shipped') {
                 throw ValidationException::withMessages([
                     'request' => 'Only shipped vaccine requests can be marked as received.',
+                ]);
+            }
+
+            $items = $vaccineRequest->items()
+                ->orderBy('vaccine_id')
+                ->lockForUpdate()
+                ->get();
+            $itemIds = $items->pluck('request_item_id')
+                ->map(fn ($id): int => (int) $id)
+                ->all();
+            $unknownItemIds = array_diff(
+                array_map('intval', array_keys($receivedQuantities)),
+                $itemIds
+            );
+
+            if ($unknownItemIds !== []) {
+                throw ValidationException::withMessages([
+                    'received_quantities' => 'One or more received quantities do not belong to this request.',
+                ]);
+            }
+
+            $dispatches = VaccineStockTransaction::query()
+                ->where('reference_type', 'vaccine_request')
+                ->where('reference_id', $vaccineRequest->request_id)
+                ->where('quantity_change', '<', 0)
+                ->with('batch')
+                ->orderBy('batch_id')
+                ->lockForUpdate()
+                ->get();
+            $receivedTotal = 0;
+                $receiptType = MasterDataItem::query()
+                    ->where('key', 'receipt')
+                    ->whereHas('category', fn (Builder $query) => $query
+                        ->where('key', 'stock-transaction-type'))
+                    ->first();
+
+                if (! $receiptType) {
+                    throw new RuntimeException(
+                        'The Receipt stock transaction type is not configured.'
+                    );
+                }
+
+                $receiptTypeId = (int) $receiptType->getKey();
+
+            foreach ($items as $item) {
+                $itemId = (int) $item->request_item_id;
+                if (! array_key_exists($itemId, $receivedQuantities)) {
+                    throw ValidationException::withMessages([
+                        "received_quantities.{$itemId}" => 'Enter the actual received quantity for each vaccine.',
+                    ]);
+                }
+
+                $received = (int) $receivedQuantities[$itemId];
+                $itemDispatches = $dispatches->filter(fn (VaccineStockTransaction $transaction): bool =>
+                    (int) $transaction->batch?->vaccine_id === (int) $item->vaccine_id
+                );
+                $dispatched = $itemDispatches->sum(
+                    fn (VaccineStockTransaction $transaction): int =>
+                        abs((int) $transaction->quantity_change)
+                );
+
+                if ($received > $dispatched) {
+                    throw ValidationException::withMessages([
+                        "received_quantities.{$itemId}" => "Received quantity cannot exceed the {$dispatched} doses dispatched.",
+                    ]);
+                }
+
+                $item->received_quantity = $received;
+                $item->save();
+                $receivedTotal += $received;
+                $remaining = $received;
+
+                foreach ($itemDispatches as $dispatch) {
+                    if ($remaining <= 0) {
+                        break;
+                    }
+
+                    $batchQuantity = min(
+                        $remaining,
+                        abs((int) $dispatch->quantity_change)
+                    );
+                    $batchId = (int) $dispatch->batch_id;
+
+                    DB::table('village_vaccine_stock')->insertOrIgnore([
+                        'village_id' => $vaccineRequest->village_id,
+                        'batch_id' => $batchId,
+                        'quantity_on_hand' => 0,
+                        'updated_at' => now(),
+                    ]);
+
+                    $villageStock = VillageVaccineStock::query()
+                        ->where('village_id', $vaccineRequest->village_id)
+                        ->where('batch_id', $batchId)
+                        ->lockForUpdate()
+                        ->firstOrFail();
+                    $villageStock->quantity_on_hand += $batchQuantity;
+                    $villageStock->updated_at = now();
+                    $villageStock->save();
+
+                    VaccineStockTransaction::query()->create([
+                        'batch_id' => $batchId,
+                        'village_id' => $vaccineRequest->village_id,
+                        'transaction_type_value_id' => $receiptTypeId,
+                        'quantity_change' => $batchQuantity,
+                        'reference_type' => 'vaccine_request_receipt',
+                        'reference_id' => $vaccineRequest->request_id,
+                        'performed_by_user_id' => $userId,
+                        'transaction_date' => now(),
+                        'notes' => 'Received for vaccine request REQ-'
+                            .str_pad((string) $vaccineRequest->request_id, 5, '0', STR_PAD_LEFT),
+                    ]);
+
+                    $remaining -= $batchQuantity;
+                }
+            }
+
+            if ($receivedTotal === 0) {
+                throw ValidationException::withMessages([
+                    'received_quantities' => 'Confirm at least one dose actually received.',
                 ]);
             }
 
@@ -161,6 +321,132 @@ class MyVaccineRequestRepository extends BaseRepository implements MyVaccineRequ
                 'items.vaccine:vaccine_id,vaccine_name',
             ]);
         });
+    }
+
+    public function stockData(int $userId, array $filters): array
+    {
+        $wardIds = $this->activeWardIds($userId);
+        $filteredWardIds = ! empty($filters['village_id'])
+            ? $wardIds->filter(fn ($id): bool => (int) $id === (int) $filters['village_id'])
+            : $wardIds;
+        $today = today()->toDateString();
+
+        $balances = DB::table('village_vaccine_stock as village_stock')
+            ->join(
+                'vaccine_stock_batches as batches',
+                'village_stock.batch_id',
+                '=',
+                'batches.batch_id'
+            )
+            ->join('vaccines', 'batches.vaccine_id', '=', 'vaccines.vaccine_id')
+            ->join('wards', 'village_stock.village_id', '=', 'wards.id')
+            ->whereIn('village_stock.village_id', $filteredWardIds)
+            ->when(! empty($filters['vaccine_id']), fn ($query) => $query
+                ->where('vaccines.vaccine_id', $filters['vaccine_id']))
+            ->groupBy(
+                'village_stock.village_id',
+                'wards.name',
+                'vaccines.vaccine_id',
+                'vaccines.vaccine_name'
+            )
+            ->select([
+                'village_stock.village_id',
+                'wards.name as village_name',
+                'vaccines.vaccine_id',
+                'vaccines.vaccine_name',
+            ])
+            ->selectRaw(
+                'SUM(CASE WHEN batches.expiry_date >= ? THEN village_stock.quantity_on_hand ELSE 0 END) AS available_quantity',
+                [$today]
+            )
+            ->selectRaw(
+                'SUM(CASE WHEN batches.expiry_date < ? OR village_stock.quantity_on_hand <= batches.minimum_stock_level THEN 1 ELSE 0 END) AS low_stock_batches',
+                [$today]
+            )
+            ->orderBy('wards.name')
+            ->orderBy('vaccines.vaccine_name')
+            ->get();
+
+        $transactionTotals = DB::table('vaccine_stock_transactions as transactions')
+            ->join(
+                'vaccine_stock_batches as batches',
+                'transactions.batch_id',
+                '=',
+                'batches.batch_id'
+            )
+            ->join('vaccines', 'batches.vaccine_id', '=', 'vaccines.vaccine_id')
+            ->join(
+                'master_data_items as transaction_types',
+                'transactions.transaction_type_value_id',
+                '=',
+                'transaction_types.id'
+            )
+            ->whereIn('transactions.village_id', $filteredWardIds)
+            ->groupBy('transactions.village_id', 'batches.vaccine_id')
+            ->select([
+                'transactions.village_id',
+                'batches.vaccine_id',
+            ])
+            ->selectRaw(
+                "SUM(CASE WHEN transaction_types.key = 'receipt' THEN transactions.quantity_change ELSE 0 END) AS received_quantity"
+            )
+            ->selectRaw(
+                "SUM(CASE WHEN transaction_types.key = 'administration' THEN ABS(transactions.quantity_change) ELSE 0 END) AS administered_quantity"
+            )
+            ->get()
+            ->keyBy(fn (object $row): string =>
+                $row->village_id.':'.$row->vaccine_id
+            );
+
+        $balances->each(function (object $balance) use ($transactionTotals): void {
+            $totals = $transactionTotals->get(
+                $balance->village_id.':'.$balance->vaccine_id
+            );
+            $balance->received_quantity = (int) ($totals->received_quantity ?? 0);
+            $balance->administered_quantity = (int) ($totals->administered_quantity ?? 0);
+            $balance->available_quantity = (int) $balance->available_quantity;
+            $balance->low_stock = (int) $balance->low_stock_batches > 0;
+        });
+
+        $transactions = VaccineStockTransaction::query()
+            ->whereIn('village_id', $filteredWardIds)
+            ->when(! empty($filters['vaccine_id']), fn (Builder $query) => $query
+                ->whereHas('batch', fn (Builder $batchQuery) => $batchQuery
+                    ->where('vaccine_id', $filters['vaccine_id'])))
+            ->when(! empty($filters['date_from']), fn (Builder $query) => $query
+                ->whereDate('transaction_date', '>=', $filters['date_from']))
+            ->when(! empty($filters['date_to']), fn (Builder $query) => $query
+                ->whereDate('transaction_date', '<=', $filters['date_to']))
+            ->with(config('eager.models.'.VaccineStockTransaction::class.'.eager_load', []))
+            ->orderByDesc('transaction_date')
+            ->orderByDesc('transaction_id')
+            ->paginate(15)
+            ->withQueryString();
+
+        return [
+            'villages' => Ward::query()->whereIn('id', $wardIds)->orderBy('name')->get(['id', 'name']),
+            'vaccines' => Vaccine::query()
+                ->whereIn('vaccine_id', DB::table('village_vaccine_stock as village_stock')
+                    ->join(
+                        'vaccine_stock_batches as batches',
+                        'village_stock.batch_id',
+                        '=',
+                        'batches.batch_id'
+                    )
+                    ->whereIn('village_stock.village_id', $wardIds)
+                    ->select('batches.vaccine_id')
+                    ->distinct())
+                ->orderBy('vaccine_name')
+                ->get(['vaccine_id', 'vaccine_name']),
+            'balances' => $balances,
+            'transactions' => $transactions,
+            'filters' => [
+                'village_id' => $filters['village_id'] ?? '',
+                'vaccine_id' => $filters['vaccine_id'] ?? '',
+                'date_from' => $filters['date_from'] ?? '',
+                'date_to' => $filters['date_to'] ?? '',
+            ],
+        ];
     }
 
     public function exportChunk(

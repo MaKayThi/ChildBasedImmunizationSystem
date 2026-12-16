@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Contracts\VaccinationRecordInterface;
 use App\Models\VaccinationRecord;
 use Illuminate\Support\Collection;
+use Illuminate\Database\QueryException;
 use Illuminate\Validation\ValidationException;
 
 class VaccinationRecordService extends Common
@@ -103,10 +104,22 @@ class VaccinationRecordService extends Common
             return null;
         }
 
-        if (! $this->vaccinationRecordRepository->vaccineHasAvailableStock($vaccineId)) {
+        $villageId = $this->vaccinationRecordRepository
+            ->assignedVillageIdForChild($childId, $wardIds);
+        if ($villageId === null) {
             throw ValidationException::withMessages([
-                'vaccine_id' => 'This vaccine has no available stock.',
+                'child_id' => 'The child does not have a current village assignment for this stock.',
             ]);
+        }
+
+        if (! empty($data['session_id'])) {
+            $sessionVillageId = $this->vaccinationRecordRepository
+                ->assignedSessionVillageId((int) $data['session_id'], $wardIds);
+            if ($sessionVillageId === null || $sessionVillageId !== $villageId) {
+                throw ValidationException::withMessages([
+                    'session_id' => 'Select a vaccination session in the child’s assigned village.',
+                ]);
+            }
         }
 
         if ($this->vaccinationRecordRepository->vaccinationRecordExists(
@@ -120,9 +133,30 @@ class VaccinationRecordService extends Common
         }
 
         $data['administered_by_user_id'] = $userId;
+        $data['village_id'] = $villageId;
         $data['created_at'] = now();
 
-        return $this->vaccinationRecordRepository
-            ->storeVaccinationRecord($data, $userId);
+        try {
+            return $this->vaccinationRecordRepository
+                ->storeVaccinationRecord($data, $userId);
+        } catch (QueryException $exception) {
+            $message = $exception->getMessage();
+            $duplicateDoseConstraint = str_contains(
+                $message,
+                'vaccination_records_child_vaccine_dose_unique'
+            ) || (
+                str_contains($message, 'vaccination_records.child_id')
+                && str_contains($message, 'vaccination_records.vaccine_id')
+                && str_contains($message, 'vaccination_records.dose_number')
+            );
+
+            if (! $duplicateDoseConstraint) {
+                throw $exception;
+            }
+
+            throw ValidationException::withMessages([
+                'dose_number' => 'This vaccination dose has already been recorded.',
+            ]);
+        }
     }
 }

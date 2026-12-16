@@ -31,6 +31,7 @@ class HealthWorkerDashboardRepository extends BaseRepository implements HealthWo
         $wardIds = $assignments->pluck('ward_id')->unique()->values();
 
         $today = today()->toDateString();
+        $tomorrow = today()->addDay()->toDateString();
         $dueThrough = today()->addDays(30)->toDateString();
 
         // Resolve each child's effective village:
@@ -60,15 +61,16 @@ class HealthWorkerDashboardRepository extends BaseRepository implements HealthWo
         $pendingSchedules = VaccinationSchedule::query()
             ->whereIn('child_id', $assignedChildIds)
             ->whereNull('completed_at')
-            ->whereNotNull('due_date');
+            ->whereNotNull('due_date')
+            ->whereDoesntHave('status', fn ($query) => $query->where('key', 'skipped'));
 
         $dueCount = (clone $pendingSchedules)
-            ->whereDate('due_date', '>=', $today)
+            ->whereDate('due_date', '>', $today)
             ->whereDate('due_date', '<=', $dueThrough)
             ->count();
 
         $overdueCount = (clone $pendingSchedules)
-            ->whereDate('due_date', '<', $today)
+            ->whereDate('due_date', '<=', $today)
             ->count();
 
         $dueByWard = DB::table('vaccination_schedules')
@@ -91,7 +93,7 @@ class HealthWorkerDashboardRepository extends BaseRepository implements HealthWo
                     WHEN vaccination_schedules.due_date BETWEEN ? AND ?
                     THEN vaccination_schedules.child_id
                 END) AS due_children',
-                [$today, $dueThrough]
+                [$tomorrow, $dueThrough]
             )
             ->get()
             ->keyBy('ward_id');

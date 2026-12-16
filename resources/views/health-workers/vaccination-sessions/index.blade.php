@@ -104,7 +104,7 @@
         </div>
         @if ($sessions->isNotEmpty())
             <div class="overflow-x-auto px-4 sm:px-5">
-                <table class="w-full min-w-[1050px] text-left">
+                <table class="w-full min-w-[900px] text-left">
                     <thead>
                         <tr class="table-heading text-[10px] uppercase tracking-wide">
                             <th scope="col" class="px-3 py-3 font-semibold">Session ID</th>
@@ -113,7 +113,6 @@
                             <th scope="col" class="px-3 py-3 font-semibold">Location</th>
                             <th scope="col" class="px-3 py-3 font-semibold">Vaccine Types</th>
                             <th scope="col" class="px-3 py-3 font-semibold">Eligible</th>
-                            <th scope="col" class="px-3 py-3 font-semibold">Parents Notified</th>
                             <th scope="col" class="px-3 py-3 font-semibold">Status</th>
                             <th scope="col" class="px-3 py-3 text-right font-semibold">Action</th>
                         </tr>
@@ -140,7 +139,6 @@
                                     <span class="mt-1 block text-[10px] text-slate-400">{{ $session->vaccines->count() }} {{ \Illuminate\Support\Str::plural('vaccine type', $session->vaccines->count()) }}</span>
                                 </td>
                                 <td class="whitespace-nowrap px-3 py-3 text-xs text-slate-600">{{ number_format($session->children_count) }}</td>
-                                <td class="whitespace-nowrap px-3 py-3 text-xs font-medium text-emerald-700">{{ number_format($session->parents_notified_count) }} / {{ number_format($session->children_count) }}</td>
                                 <td class="px-3 py-3">
                                     <span @class([
                                         'inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold',

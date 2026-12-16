@@ -16,8 +16,10 @@
             <h2 id="child-details-heading" class="mt-1 text-xl font-semibold text-slate-900">{{ $child->full_name }}</h2>
             <p class="mt-1 text-sm text-slate-500">{{ $activeAddress?->ward?->name ?? $child->guardian?->ward?->name ?? 'Village unavailable' }}</p>
         </div>
-        @if ($child->schedules->contains(fn ($schedule) => ! $schedule->completed_at && $schedule->due_date && $schedule->due_date->lt(today())))
+        @if ($child->schedules->contains(fn ($schedule) => ! $schedule->completed_at && ! $schedule->isSkippedAt(today()) && $schedule->due_date && $schedule->due_date->lte(today())))
             <span class="rounded-full bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700">Overdue</span>
+        @elseif ($child->schedules->contains(fn ($schedule) => ! $schedule->completed_at && $schedule->isSkippedAt(today())))
+            <span class="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700">Skipped</span>
         @elseif ($child->schedules->contains(fn ($schedule) => ! $schedule->completed_at && $schedule->due_date && $schedule->due_date->between(today(), today()->addDays(30))))
             <span class="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700">Due</span>
         @elseif ($child->schedules->contains(fn ($schedule) => ! $schedule->completed_at && $schedule->requires_manual_review))
@@ -68,12 +70,12 @@
                             <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">Completed</span>
                         @elseif ($schedule->requires_manual_review)
                             <span class="rounded-full bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-700">Manual Review</span>
-                        @elseif ($schedule->due_date?->lt(today()))
+                        @elseif ($schedule->isSkippedAt(today()))
+                            <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">Skipped</span>
+                        @elseif ($schedule->due_date?->lte(today()))
                             <span class="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700">Overdue</span>
-                        @elseif ($schedule->due_date?->lte(today()->addDays(30)))
-                            <span class="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">Due</span>
                         @else
-                            <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">Scheduled</span>
+                            <span class="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-700">Upcoming</span>
                         @endif
                     </div>
                 @endforeach

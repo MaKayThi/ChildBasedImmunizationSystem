@@ -9,8 +9,17 @@ class VaccinationSession extends BaseModel
 {
     protected $primaryKey = 'session_id';
     public $timestamps = false;
-    protected $fillable = ['created_by_user_id', 'session_name', 'session_date', 'village_id', 'location', 'start_time', 'end_time', 'status_value_id', 'notes', 'created_at'];
-    protected $casts = ['session_date' => 'date', 'created_at' => 'datetime'];
+    protected $fillable = ['created_by_user_id', 'session_name', 'session_date', 'village_id', 'location', 'start_time', 'end_time', 'status_value_id', 'session_type', 'milestone_age_months', 'notes', 'created_at'];
+    protected $casts = [
+        'session_date' => 'date',
+        'milestone_age_months' => 'integer',
+        'created_at' => 'datetime',
+    ];
+
+    public function getSessionTypeAttribute(?string $value): string
+    {
+        return $value ?? 'catch_up';
+    }
 
     public function creator(): BelongsTo { return $this->belongsTo(User::class, 'created_by_user_id'); }
     public function village(): BelongsTo { return $this->belongsTo(Village::class, 'village_id', 'id'); }

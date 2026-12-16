@@ -18,6 +18,9 @@ class ReceiveMyVaccineRequestRequest extends FormRequest
 
     public function rules(): array
     {
-        return [];
+        return [
+            'received_quantities' => ['required', 'array', 'min:1'],
+            'received_quantities.*' => ['required', 'integer', 'min:0', 'max:2147483647'],
+        ];
     }
 }

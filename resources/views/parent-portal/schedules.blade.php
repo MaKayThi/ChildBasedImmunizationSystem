@@ -27,7 +27,8 @@
                         @foreach ($schedules as $schedule)
                             @php
                                 $isComplete = $schedule->completed_at || $schedule->latestRecord;
-                                $isOverdue = ! $isComplete && $schedule->due_date?->lt(today());
+                                $isSkipped = ! $isComplete && $schedule->isSkippedAt(today());
+                                $isOverdue = ! $isComplete && ! $isSkipped && $schedule->due_date?->lte(today());
                             @endphp
                             <tr>
                                 <td class="px-5 py-4 sm:px-6">
@@ -39,6 +40,8 @@
                                 <td class="px-5 py-4">
                                     @if ($isComplete)
                                         <span class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">Completed</span>
+                                    @elseif ($isSkipped)
+                                        <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">Skipped</span>
                                     @elseif ($schedule->requires_manual_review)
                                         <span class="rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700">Health Worker review</span>
                                     @elseif ($isOverdue)

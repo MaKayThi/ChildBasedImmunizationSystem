@@ -51,6 +51,10 @@
                     <x-icon name="clipboard-list" class="h-[18px] w-[18px] shrink-0" />
                     <span :class="{ 'lg:hidden': sidebarCollapsed }">Vaccine Request</span>
                 </a>
+                <a href="{{ route('role.my-vaccine-stock.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.my-vaccine-stock.*')])>
+                    <x-icon name="box" class="h-[18px] w-[18px] shrink-0" />
+                    <span :class="{ 'lg:hidden': sidebarCollapsed }">My Vaccine Stock</span>
+                </a>
                 <a href="{{ route('role.my-vaccination-sessions.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.my-vaccination-sessions.*')])>
                     <x-icon name="calendar-check" class="h-[18px] w-[18px] shrink-0" />
                     <span :class="{ 'lg:hidden': sidebarCollapsed }">Vaccination Sessions</span>

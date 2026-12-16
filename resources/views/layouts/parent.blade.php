@@ -26,6 +26,7 @@
                     @foreach ([
                         ['route' => 'home', 'label' => 'Home', 'active' => request()->routeIs('home')],
                         ['route' => 'parent.children.index', 'label' => 'My Children', 'active' => request()->routeIs('parent.children.*')],
+                        ['route' => 'parent.vaccination-sessions.index', 'label' => 'Vaccination Sessions', 'active' => request()->routeIs('parent.vaccination-sessions.*')],
                     ] as $item)
                         <a href="{{ route($item['route']) }}"
                             @class([

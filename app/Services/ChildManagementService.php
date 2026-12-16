@@ -134,7 +134,6 @@ class ChildManagementService extends Common
     public function submitParentRegistration(array $data, int $parentUserId): ChildRegistration
     {
         $priorVaccinations = $data['prior_vaccinations'] ?? [];
-        unset($data['township_id']);
         unset($data['prior_vaccinations']);
 
         return $this->repo()->createParentRegistration($data, $parentUserId, $priorVaccinations);
@@ -144,7 +143,6 @@ class ChildManagementService extends Common
     {
         abort_unless($childRegistration->status === ChildRegistration::STATUS_CORRECTION_REQUESTED, 404);
         $priorVaccinations = $data['prior_vaccinations'] ?? [];
-        unset($data['township_id']);
         unset($data['prior_vaccinations']);
 
         return $this->repo()->resubmitParentRegistration(
@@ -156,10 +154,18 @@ class ChildManagementService extends Common
 
     private function generateVaccinationSchedules(Child $child): void
     {
-        $plannedStatus = MasterDataItem::query()
-            ->where('key', 'planned')
-            ->whereHas('category', fn ($query) => $query->where('key', 'status'))
-            ->firstOrFail();
+        $scheduleStatuses = MasterDataItem::query()
+            ->whereIn('key', ['planned', 'upcoming', 'overdue', 'skipped'])
+            ->where('is_active', true)
+            ->whereHas('category', fn ($query) => $query
+                ->where('key', 'status')
+                ->where('is_active', true))
+            ->get()
+            ->keyBy('key');
+
+        if (! $scheduleStatuses->has('planned')) {
+            throw new \RuntimeException('The active Planned status value is missing.');
+        }
 
         $child->loadMissing('sexValue');
         $childSex = $child->sexValue?->key;
@@ -259,6 +265,17 @@ class ChildManagementService extends Common
                 continue;
             }
 
+            $statusKey = $dueDate && ! $requiresManualReview
+                ? VaccinationSchedule::scheduledStatusKey($dueDate)
+                : 'planned';
+            $status = $scheduleStatuses->get($statusKey);
+
+            if (! $status) {
+                throw new \RuntimeException(
+                    "The active {$statusKey} vaccination schedule status value is missing."
+                );
+            }
+
             VaccinationSchedule::query()->firstOrCreate(
                 [
                     'child_id' => $child->getKey(),
@@ -270,7 +287,7 @@ class ChildManagementService extends Common
                     'due_date' => $dueDate?->toDateString(),
                     'requires_manual_review' => $requiresManualReview,
                     'review_reason' => $reviewReason,
-                    'status_value_id' => $plannedStatus->getKey(),
+                    'status_value_id' => $status->getKey(),
                 ]
             );
         }

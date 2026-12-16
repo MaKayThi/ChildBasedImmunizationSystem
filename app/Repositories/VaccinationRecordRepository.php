@@ -13,12 +13,15 @@ use App\Models\VaccineStock;
 use App\Models\VaccineStockBatch;
 use App\Models\Ward;
 use App\Models\VaccinationSession;
+use App\Models\VaccineStockTransaction;
+use App\Models\VillageVaccineStock;
 use Illuminate\Support\Collection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class VaccinationRecordRepository extends BaseRepository implements VaccinationRecordInterface
 {
@@ -49,6 +52,48 @@ class VaccinationRecordRepository extends BaseRepository implements VaccinationR
         return $this->assignedChildrenQuery($wardIds)
             ->whereKey($childId)
             ->exists();
+    }
+
+    public function assignedVillageIdForChild(int $childId, Collection $wardIds): ?int
+    {
+        $child = Child::query()
+            ->whereKey($childId)
+            ->with('guardian')
+            ->first();
+
+        if (! $child?->guardian) {
+            return null;
+        }
+
+        $guardianWardId = $child->guardian->ward_id;
+        if ($guardianWardId !== null && $wardIds->contains((int) $guardianWardId)) {
+            return (int) $guardianWardId;
+        }
+
+        if ($guardianWardId !== null) {
+            return null;
+        }
+
+        $addressWardId = DB::table('user_addresses')
+            ->where('user_id', $child->guardian->user_id)
+            ->whereIn('ward_id', $wardIds)
+            ->where('is_active', true)
+            ->whereNull('ended_at')
+            ->orderByDesc('is_primary')
+            ->orderByDesc('assigned_at')
+            ->value('ward_id');
+
+        return $addressWardId === null ? null : (int) $addressWardId;
+    }
+
+    public function assignedSessionVillageId(int $sessionId, Collection $wardIds): ?int
+    {
+        $villageId = VaccinationSession::query()
+            ->whereKey($sessionId)
+            ->whereIn('village_id', $wardIds)
+            ->value('village_id');
+
+        return $villageId === null ? null : (int) $villageId;
     }
 
     private function assignedChildrenQuery(Collection $wardIds): Builder
@@ -205,29 +250,79 @@ class VaccinationRecordRepository extends BaseRepository implements VaccinationR
             $vaccineId = (int) $data['vaccine_id'];
             $doseNumber = (int) $data['dose_number'];
 
-            $batch = VaccineStockBatch::query()
-                ->join('vaccine_stock', 'vaccine_stock_batches.batch_id', '=', 'vaccine_stock.batch_id')
-                ->where('vaccine_stock_batches.vaccine_id', $vaccineId)
-                ->whereDate('vaccine_stock_batches.expiry_date', '>=', today())
-                ->where('vaccine_stock.quantity_on_hand', '>', 0)
-                ->orderBy('vaccine_stock_batches.expiry_date')
-                ->orderBy('vaccine_stock_batches.batch_id')
-                ->lockForUpdate()
-                ->first(['vaccine_stock_batches.*']);
+            if ($this->vaccinationRecordExists($childId, $vaccineId, $doseNumber)) {
+                throw ValidationException::withMessages([
+                    'dose_number' => 'This vaccination dose has already been recorded.',
+                ]);
+            }
+
+            $session = ! empty($data['session_id'])
+                ? VaccinationSession::query()
+                    ->lockForUpdate()
+                    ->findOrFail((int) $data['session_id'])
+                : null;
+            $villageStock = null;
+            $centralStock = null;
+            $villageId = isset($data['village_id'])
+                ? (int) $data['village_id']
+                : null;
+
+            if ($session && $villageId !== (int) $session->village_id) {
+                throw ValidationException::withMessages([
+                    'session_id' => 'The vaccination session does not match the child’s assigned village.',
+                ]);
+            }
+
+            if ($villageId !== null) {
+                $villageStock = VillageVaccineStock::query()
+                    ->join(
+                        'vaccine_stock_batches',
+                        'village_vaccine_stock.batch_id',
+                        '=',
+                        'vaccine_stock_batches.batch_id'
+                    )
+                    ->where('village_vaccine_stock.village_id', $villageId)
+                    ->where('vaccine_stock_batches.vaccine_id', $vaccineId)
+                    ->whereDate('vaccine_stock_batches.expiry_date', '>=', today())
+                    ->where('village_vaccine_stock.quantity_on_hand', '>', 0)
+                    ->orderBy('vaccine_stock_batches.expiry_date')
+                    ->orderBy('village_vaccine_stock.batch_id')
+                    ->lockForUpdate()
+                    ->first(['village_vaccine_stock.*']);
+
+                if (! $villageStock) {
+                    throw ValidationException::withMessages([
+                        'vaccine_id' => 'Insufficient available village stock for this vaccine.',
+                    ]);
+                }
+
+                $batch = VaccineStockBatch::query()
+                    ->whereKey($villageStock->batch_id)
+                    ->firstOrFail();
+            } else {
+                $batch = VaccineStockBatch::query()
+                    ->join('vaccine_stock', 'vaccine_stock_batches.batch_id', '=', 'vaccine_stock.batch_id')
+                    ->where('vaccine_stock_batches.vaccine_id', $vaccineId)
+                    ->whereDate('vaccine_stock_batches.expiry_date', '>=', today())
+                    ->where('vaccine_stock.quantity_on_hand', '>', 0)
+                    ->orderBy('vaccine_stock_batches.expiry_date')
+                    ->orderBy('vaccine_stock_batches.batch_id')
+                    ->lockForUpdate()
+                    ->first(['vaccine_stock_batches.*']);
+
+                if ($batch) {
+                    $centralStock = VaccineStock::query()
+                        ->where('batch_id', $batch->batch_id)
+                        ->lockForUpdate()
+                        ->firstOrFail();
+                }
+            }
 
             if (! $batch) {
                 throw ValidationException::withMessages([
                     'vaccine_id' => 'This vaccine has no available stock.',
                 ]);
             }
-
-            $stock = VaccineStock::query()
-                ->where('batch_id', $batch->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            $stock->quantity_on_hand = (int) $stock->quantity_on_hand - 1;
-            $stock->save();
 
             $scheduleId = $this->completeMatchingSchedule(
                 $childId,
@@ -240,7 +335,50 @@ class VaccinationRecordRepository extends BaseRepository implements VaccinationR
             $data['administered_by_user_id'] = $userId;
             $data['created_at'] = now();
 
-            return VaccinationRecord::create($data);
+            $record = VaccinationRecord::create($data);
+
+            if ($villageStock) {
+                if ((int) $villageStock->quantity_on_hand < 1) {
+                    throw ValidationException::withMessages([
+                        'vaccine_id' => 'Insufficient available village stock for this vaccine.',
+                    ]);
+                }
+
+                $villageStock->quantity_on_hand--;
+                $villageStock->updated_at = now();
+                $villageStock->save();
+
+                $administrationTypeId = MasterDataItem::query()
+                    ->where('key', 'administration')
+                    ->whereHas('category', fn (Builder $query) => $query
+                        ->where('key', 'stock-transaction-type'))
+                    ->value('id');
+
+                if (! $administrationTypeId) {
+                    throw new RuntimeException(
+                        'The village stock administration transaction type is not configured.'
+                    );
+                }
+
+                VaccineStockTransaction::query()->create([
+                    'batch_id' => $batch->batch_id,
+                    'village_id' => $villageId,
+                    'transaction_type_value_id' => $administrationTypeId,
+                    'quantity_change' => -1,
+                    'reference_type' => 'vaccination_record',
+                    'reference_id' => $record->record_id,
+                    'performed_by_user_id' => $userId,
+                    'transaction_date' => $record->administered_at,
+                    'notes' => 'Administered to child CH-'
+                        .str_pad((string) $childId, 5, '0', STR_PAD_LEFT),
+                ]);
+            } else {
+                $centralStock->quantity_on_hand = (int) $centralStock->quantity_on_hand - 1;
+                $centralStock->updated_at = now();
+                $centralStock->save();
+            }
+
+            return $record;
         });
     }
 

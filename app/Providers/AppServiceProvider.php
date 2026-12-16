@@ -45,6 +45,8 @@ use App\Repositories\MyVaccinationSessionRepository;
 use App\Repositories\MyVaccineRequestRepository;
 use App\Repositories\MyImmunizationMonitoringRepository;
 use App\Repositories\ParentPortalRepository;
+use App\Services\ParentPortalService;
+use App\Support\ParentPortalAccess;
 
 
 use App\Repositories\ClientProfileRepository;
@@ -60,7 +62,9 @@ use App\Repositories\roleRepository;
 use App\Repositories\ChildManagementRepository;
 use App\Repositories\HealthWorkerAssignmentRepository;
 use App\Services\configFiles;
+use App\Models\User;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Facades\View;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -99,5 +103,19 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         require_once app_path('Support/helpers.php');
+
+        View::composer('layouts.public', function (\Illuminate\View\View $view): void {
+            $user = auth()->user();
+            $notificationCount = $view->getData()['notificationCount'] ?? null;
+
+            if ($user instanceof User && ParentPortalAccess::isParentGuardian($user)) {
+                $notificationCount ??= app(ParentPortalService::class)
+                    ->notificationCount((int) $user->getKey());
+            } else {
+                $notificationCount = 0;
+            }
+
+            $view->with('publicNotificationCount', $notificationCount);
+        });
     }
 }

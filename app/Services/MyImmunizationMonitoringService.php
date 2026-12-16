@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Contracts\MyImmunizationMonitoringInterface;
 use App\Models\User;
 use App\Models\VaccinationSchedule;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\LazyCollection;
+use RuntimeException;
 use Illuminate\Validation\ValidationException;
 
 class MyImmunizationMonitoringService extends Common
@@ -13,15 +15,15 @@ class MyImmunizationMonitoringService extends Common
     public const TABS = [
         'all' => 'All Schedules',
         'upcoming' => 'Upcoming',
-        'due-overdue' => 'Due / Overdue',
+        'due-overdue' => 'Overdue',
         'defaulter-follow-up' => 'Defaulter / Follow-up',
         'manual-review' => 'Manual Review',
     ];
 
     public const STATUSES = [
         'upcoming' => 'Upcoming',
-        'due' => 'Due',
         'overdue' => 'Overdue',
+        'skipped' => 'Skipped',
         'completed' => 'Completed',
         'manual-review' => 'Manual Review',
     ];
@@ -110,6 +112,31 @@ class MyImmunizationMonitoringService extends Common
         });
     }
 
+    public function refreshScheduleStatuses(): int
+    {
+        $statusIds = $this->monitoringRepository->scheduleStatusIds([
+            'completed',
+            'upcoming',
+            'overdue',
+            'skipped',
+        ]);
+        $missingStatuses = array_diff(
+            ['completed', 'upcoming', 'overdue', 'skipped'],
+            array_keys($statusIds)
+        );
+
+        if ($missingStatuses !== []) {
+            throw new RuntimeException(
+                'Missing active schedule status values: '.implode(', ', $missingStatuses)
+            );
+        }
+
+        return $this->monitoringRepository->refreshScheduleStatuses(
+            Carbon::today(),
+            $statusIds
+        );
+    }
+
     public function findScheduleForEdit(
         int $scheduleId,
         User $user
@@ -182,6 +209,25 @@ class MyImmunizationMonitoringService extends Common
             $data['manual_reviewed_at'] = now();
         }
 
+        $requiresManualReview = $data['requires_manual_review']
+            ?? $schedule->requires_manual_review;
+
+        if (! empty($data['due_date']) && ! $requiresManualReview) {
+            $statusKey = VaccinationSchedule::scheduledStatusKey(
+                Carbon::parse($data['due_date'])
+            );
+            $statusId = $this->monitoringRepository
+                ->scheduleStatusIds([$statusKey])[$statusKey] ?? null;
+
+            if ($statusId === null) {
+                throw new RuntimeException(
+                    "The active {$statusKey} vaccination schedule status value is missing."
+                );
+            }
+
+            $data['status_value_id'] = $statusId;
+        }
+
         return $this->monitoringRepository->updateAssignedSchedule(
             $scheduleId,
             $wardIds,
@@ -240,7 +286,7 @@ class MyImmunizationMonitoringService extends Common
 
     private function scheduleStatus(VaccinationSchedule $schedule): string
     {
-        if ($schedule->completed_at) {
+        if ($schedule->completed_at || $schedule->latestRecord || $schedule->status?->key === 'completed') {
             return 'Completed';
         }
 
@@ -248,19 +294,12 @@ class MyImmunizationMonitoringService extends Common
             return 'Manual Review';
         }
 
-        if (! $schedule->due_date) {
-            return 'Scheduled';
-        }
-
-        if ($schedule->due_date->lt(today())) {
-            return 'Overdue';
-        }
-
-        if ($schedule->due_date->lte(today()->addDays(30))) {
-            return 'Due';
-        }
-
-        return 'Upcoming';
+        return match ($schedule->calculatedStatusKey(Carbon::today())) {
+            'upcoming' => 'Upcoming',
+            'overdue' => 'Overdue',
+            'skipped' => 'Skipped',
+            default => 'Scheduled',
+        };
     }
 
     private function villageName(VaccinationSchedule $schedule): string

@@ -58,10 +58,11 @@
             <div class="divide-y divide-slate-100">
                 @forelse ($children as $child)
                     @php
-                        $hasOverdue = $child->schedules->contains(fn ($schedule) => $schedule->due_date?->lt(today()));
-                        $dueSoon = $child->schedules->contains(fn ($schedule) => $schedule->due_date && $schedule->due_date->betweenIncluded(today(), today()->addDays(30)));
+                        $hasOverdue = $child->schedules->contains(fn ($schedule) => ! $schedule->isSkippedAt(today()) && $schedule->due_date?->lte(today()));
+                        $dueSoon = $child->schedules->contains(fn ($schedule) => ! $schedule->isSkippedAt(today()) && $schedule->due_date && $schedule->due_date->gt(today()) && $schedule->due_date->lte(today()->addDays(30)));
+                        $hasSkipped = $child->schedules->contains(fn ($schedule) => $schedule->isSkippedAt(today()));
                         $hasManualReview = $child->schedules->contains(fn ($schedule) => $schedule->requires_manual_review);
-                        $childStatus = $hasOverdue ? 'Overdue' : ($dueSoon ? 'Due Soon' : ($hasManualReview ? 'Manual Review' : 'Up to Date'));
+                        $childStatus = $hasOverdue ? 'Overdue' : ($dueSoon ? 'Due Soon' : ($hasSkipped ? 'Skipped' : ($hasManualReview ? 'Manual Review' : 'Up to Date')));
                     @endphp
                     <article class="flex flex-wrap items-center gap-4 px-5 py-4 sm:px-6">
                         <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-sky-50 text-base font-bold text-sky-700">{{ strtoupper(substr($child->full_name, 0, 1)) }}</span>
@@ -79,6 +80,7 @@
                             'bg-rose-50 text-rose-700' => $childStatus === 'Overdue',
                             'bg-amber-50 text-amber-700' => $childStatus === 'Due Soon',
                             'bg-violet-50 text-violet-700' => $childStatus === 'Manual Review',
+                            'bg-slate-100 text-slate-700' => $childStatus === 'Skipped',
                             'bg-emerald-50 text-emerald-700' => $childStatus === 'Up to Date',
                         ])>{{ $childStatus }}</span>
                         <a href="{{ route('parent.children.show', ['child' => $child]) }}" class="text-sm font-semibold text-sky-700 hover:text-sky-900">View profile</a>

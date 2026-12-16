@@ -74,12 +74,39 @@ class MyVaccineRequestService extends Common
         return $this->requestRepository->findRequest($requestId);
     }
 
-    public function receiveRequest(int $requestId, User $user): VaccineRequest
+    public function receiveRequest(
+        int $requestId,
+        array $receivedQuantities,
+        User $user
+    ): VaccineRequest
     {
+        $request = $this->requestRepository->findRequest($requestId);
+        if (! $this->requestRepository->activeWardIds((int) $user->getKey())
+            ->contains((int) $request->village_id)) {
+            throw ValidationException::withMessages([
+                'request' => 'This request belongs to a village that is no longer assigned to you.',
+            ]);
+        }
+
         return $this->requestRepository->receiveRequest(
             $requestId,
-            (int) $user->getKey()
+            (int) $user->getKey(),
+            $receivedQuantities
         );
+    }
+
+    public function stockData(User $user, array $filters): array
+    {
+        $userId = (int) $user->getKey();
+        $wardIds = $this->requestRepository->activeWardIds($userId);
+
+        if (! empty($filters['village_id']) && ! $wardIds->contains((int) $filters['village_id'])) {
+            throw ValidationException::withMessages([
+                'village_id' => 'Select one of your currently assigned villages.',
+            ]);
+        }
+
+        return $this->requestRepository->stockData($userId, $filters);
     }
 
     public function exportRows(User $user, array $filters): LazyCollection

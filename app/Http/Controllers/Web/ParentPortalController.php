@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ParentPortalRequest;
 use App\Models\Child;
+use App\Models\Notification;
 use App\Services\ParentPortalService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
@@ -56,6 +57,17 @@ class ParentPortalController extends Controller
         ]);
     }
 
+    public function vaccinationSessions(ParentPortalRequest $request): View
+    {
+        $parentId = (int) $request->user()->getKey();
+        $data = $this->parentPortalService->vaccinationSessionsForParent($parentId);
+
+        return view('parent-portal.vaccination-sessions', [
+            ...$data,
+            'notificationCount' => $this->parentPortalService->notificationCount($parentId),
+        ]);
+    }
+
     public function history(ParentPortalRequest $request): View
     {
         $parentId = (int) $request->user()->getKey();
@@ -68,13 +80,31 @@ class ParentPortalController extends Controller
 
     public function notifications(ParentPortalRequest $request): View
     {
+        $parentId = (int) $request->user()->getKey();
         $notifications = $this->parentPortalService->notificationsForParent(
-            (int) $request->user()->getKey()
+            $parentId
         );
 
         return view('parent-portal.notifications', [
             'notifications' => $notifications,
-            'notificationCount' => $notifications->total(),
+            'notificationCount' => $this->parentPortalService->notificationCount($parentId),
         ]);
+    }
+
+    public function markNotificationAsRead(
+        ParentPortalRequest $request,
+        Notification $notification
+    ): RedirectResponse {
+        abort_unless(
+            $this->parentPortalService->markNotificationAsRead(
+                (int) $request->user()->getKey(),
+                (int) $notification->getKey()
+            ),
+            404
+        );
+
+        return redirect()
+            ->route('parent.notifications.index')
+            ->with('success', 'Notification marked as read.');
     }
 }

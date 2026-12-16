@@ -17,6 +17,9 @@ class MasterDataItemSeeder extends Seeder
                 ['key' => 'inactive', 'value' => 'Inactive', 'label' => 'Inactive'],
                 ['key' => 'pending', 'value' => 'Pending', 'label' => 'Pending'],
                 ['key' => 'planned', 'value' => 'Planned', 'label' => 'Planned'],
+                ['key' => 'upcoming', 'value' => 'Upcoming', 'label' => 'Upcoming'],
+                ['key' => 'overdue', 'value' => 'Overdue', 'label' => 'Overdue'],
+                ['key' => 'skipped', 'value' => 'Skipped', 'label' => 'Skipped'],
                 ['key' => 'approved', 'value' => 'Approved', 'label' => 'Approved'],
                 ['key' => 'partially_approved', 'value' => 'Partially Approved', 'label' => 'Partially Approved'],
                 ['key' => 'shipped', 'value' => 'Shipped', 'label' => 'Shipped'],
@@ -80,6 +83,7 @@ class MasterDataItemSeeder extends Seeder
                 ['key' => 'receipt', 'value' => 'Stock Receipt', 'label' => 'Receipt'],
                 ['key' => 'dispatch', 'value' => 'Stock Dispatch', 'label' => 'Dispatch'],
                 ['key' => 'adjustment', 'value' => 'Stock Adjustment', 'label' => 'Adjustment'],
+                ['key' => 'administration', 'value' => 'Village Stock Administration', 'label' => 'Administration'],
             ],
 
             'priority' => [

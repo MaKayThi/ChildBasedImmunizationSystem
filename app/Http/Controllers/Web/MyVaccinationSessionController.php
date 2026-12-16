@@ -59,6 +59,7 @@ class MyVaccinationSessionController extends Controller
             'session' => null,
             'villages' => $data['villages'],
             'vaccines' => $data['vaccines'],
+            'milestoneAges' => $data['milestoneAges'],
             'statuses' => $data['statuses'],
         ]);
     }
@@ -88,13 +89,15 @@ class MyVaccinationSessionController extends Controller
 
         $children = $this->sessionService->getEligibleChildren(
             $request->user(),
-            (int) $validated['village_id'],
-            $validated['vaccine_ids'],
+            isset($validated['village_id']) ? (int) $validated['village_id'] : null,
+            $validated['vaccine_ids'] ?? [],
+            $validated['session_type'],
+            $validated['milestone_age_months'] ?? null,
             $validated['session_date'],
             $session
         );
 
-        return response()->json(['children' => $children]);
+        return response()->json($children);
     }
 
     public function storeMyVaccinationSession(MyVaccinationSessionRequest $request): RedirectResponse
@@ -148,6 +151,7 @@ class MyVaccinationSessionController extends Controller
             'session' => $session,
             'villages' => $data['villages'],
             'vaccines' => $data['vaccines'],
+            'milestoneAges' => $data['milestoneAges'],
             'statuses' => $data['statuses'],
         ]);
     }
@@ -181,7 +185,7 @@ class MyVaccinationSessionController extends Controller
 
         $this->sessionService->recordAttendance(
             $session,
-            $request->validated('attendance'),
+            $request->validated('attendance', []),
             $request->user()
         );
 

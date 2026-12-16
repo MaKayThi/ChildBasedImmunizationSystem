@@ -1,14 +1,5 @@
 @csrf
 <div class="surface-card grid gap-4 p-5 sm:grid-cols-2 sm:p-6" x-data="addressForm()">
-    <div class="sm:col-span-2">
-        <label class="field-label" for="address_line_1">Address line 1</label>
-        <input class="input-control" id="address_line_1" name="address_line_1" required maxlength="255" value="{{ old('address_line_1', $address->address_line_1) }}">
-        <x-input-error :messages="$errors->get('address_line_1')" />
-    </div>
-    <div class="sm:col-span-2">
-        <label class="field-label" for="address_line_2">Address line 2</label>
-        <input class="input-control" id="address_line_2" name="address_line_2" maxlength="255" value="{{ old('address_line_2', $address->address_line_2) }}">
-    </div>
     <div>
         <label class="field-label" for="country_id">Country</label>
         <select class="input-control" id="country_id" name="country_id" required x-ref="country" @change="load('states', $event.target.value, 'state_id')">

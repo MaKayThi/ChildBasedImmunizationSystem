@@ -26,6 +26,11 @@
             <path d="M3 18a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4 4 4 0 0 1 4-4h3a2 2 0 0 1 2 2"/>
             @break    
 
+        @case('bell')
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/>
+            <path d="M10 21h4"/>
+            @break
+
         @case('rotate-cw')
             <path d="M20 7v5h-5"/>
             <path d="M20 12a8 8 0 1 1-2.34-5.66L20 9"/>
@@ -253,6 +258,13 @@
 
         @case('pencil')
             <path d="m16 5 3 3M4 20l4-.8L20 7a2.1 2.1 0 0 0-3-3L5 16l-1 4z"/>
+            @break
+
+        @case('printer')
+            <path d="M6 9V3h12v6"/>
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+            <path d="M6 14h12v7H6z"/>
+            <path d="M18 12h.01"/>
             @break
 
         @case('sun')

@@ -187,6 +187,9 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                     ->name('show');
     }); 
 
+        Route::get('/my-vaccine-stock', [MyVaccineRequestController::class, 'myVaccineStock'])
+            ->name('my-vaccine-stock.index');
+
         Route::prefix('my-vaccine-requests')
             ->name('my-vaccine-requests.')
             ->controller(MyVaccineRequestController::class)
@@ -355,8 +358,12 @@ Route::middleware('auth')
         Route::get('/my-children', 'children')->name('children.index');
         Route::get('/my-children/{child}', 'showChild')->whereNumber('child')->name('children.show');
         Route::get('/vaccination-schedule', 'schedules')->name('schedules.index');
+        Route::get('/vaccination-sessions', 'vaccinationSessions')->name('vaccination-sessions.index');
         Route::get('/history', 'history')->name('history.index');
         Route::get('/notifications', 'notifications')->name('notifications.index');
+        Route::patch('/notifications/{notification}/read', 'markNotificationAsRead')
+            ->whereNumber('notification')
+            ->name('notifications.read');
     });
 
 // Dynamic Master Data CRUD.

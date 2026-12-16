@@ -23,7 +23,7 @@ class MyImmunizationMonitoringFilterRequest extends FormRequest
             'search' => ['nullable', 'string', 'max:100'],
             'village_id' => ['nullable', 'integer', 'exists:wards,id'],
             'vaccine_id' => ['nullable', 'integer', 'exists:vaccines,vaccine_id'],
-            'status' => ['nullable', Rule::in(['upcoming', 'due', 'overdue', 'completed', 'manual-review'])],
+            'status' => ['nullable', Rule::in(['upcoming', 'overdue', 'skipped', 'completed', 'manual-review'])],
             'tab' => ['nullable', Rule::in(['all', 'upcoming', 'due-overdue', 'defaulter-follow-up', 'manual-review'])],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
