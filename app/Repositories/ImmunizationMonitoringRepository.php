@@ -7,6 +7,8 @@ use App\Models\Child;
 use App\Models\FollowUpLog;
 use App\Models\VaccinationRecord;
 use App\Models\VaccinationSession;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class ImmunizationMonitoringRepository extends BaseRepository implements ImmunizationMonitoringInterface
@@ -147,42 +149,8 @@ class ImmunizationMonitoringRepository extends BaseRepository implements Immuniz
                 return $village;
             });
 
-        $recentSessions = VaccinationSession::query()
-            ->with(
-                config(
-                    'eager.models.' . VaccinationSession::class . '.eager_load',
-                    []
-                )
-            )
-            ->withCount(['children', 'vaccines'])
-            ->orderByDesc('session_date')
-            ->limit(6)
-            ->get();
-
-        /*
-         * Aggregate follow-ups by due-date category.
-         * No child names, child IDs, or individual follow-up records
-         * are returned to the Admin monitoring view.
-         */
-        $followUpSummary = DB::table('follow_up_logs')
-            ->whereNotNull('next_follow_up_date')
-            ->selectRaw(
-                'COALESCE(SUM(CASE WHEN next_follow_up_date < ? THEN 1 ELSE 0 END), 0) AS overdue',
-                [$today]
-            )
-            ->selectRaw(
-                'COALESCE(SUM(CASE WHEN next_follow_up_date = ? THEN 1 ELSE 0 END), 0) AS due_today',
-                [$today]
-            )
-            ->selectRaw(
-                'COALESCE(SUM(CASE WHEN next_follow_up_date > ? AND next_follow_up_date <= ? THEN 1 ELSE 0 END), 0) AS due_next_7_days',
-                [$today, $nextSevenDays]
-            )
-            ->selectRaw(
-                'COALESCE(SUM(CASE WHEN next_follow_up_date > ? THEN 1 ELSE 0 END), 0) AS later',
-                [$nextSevenDays]
-            )
-            ->first();
+        $recentSessions = $this->getRecentSessions(6);
+        $followUpSummary = $this->getFollowUpSummary($today, $nextSevenDays);
 
         /*
          * Aggregate due and overdue follow-ups by village.
@@ -229,7 +197,105 @@ class ImmunizationMonitoringRepository extends BaseRepository implements Immuniz
             ->limit(8)
             ->get();
 
-        $healthWorkerActivities = DB::table('vaccination_records')
+        $healthWorkerActivities = $this->getHealthWorkerActivities(6, false);
+
+        return [
+            'stats' => [
+                'registered_children' => $registeredChildren,
+                'vaccinated_children' => $vaccinatedChildren,
+                'total_doses' => $totalDoses,
+                'sessions' => $sessionCount,
+                'follow_ups' => $followUpCount,
+                'follow_ups_due' => $followUpsDue,
+                'coverage_percent' => $coveragePercent,
+            ],
+            'coverageByVaccine' => $coverageByVaccine,
+            'villageComparison' => $villageComparison,
+            'recentSessions' => $recentSessions,
+            'followUpSummary' => $followUpSummary,
+            'followUpVillageWorkload' => $followUpVillageWorkload,
+            'healthWorkerActivities' => $healthWorkerActivities,
+        ];
+    }
+
+    public function operationalOverview(): array
+    {
+        $today = today()->toDateString();
+        $nextSevenDays = today()->addDays(7)->toDateString();
+
+        return [
+            'recentSessions' => $this->getRecentSessions(5, true),
+            'followUpSummary' => $this->getFollowUpSummary($today, $nextSevenDays),
+            'healthWorkerActivities' => $this->getHealthWorkerActivities(5, true),
+        ];
+    }
+
+    private function getRecentSessions(
+        int $limit,
+        bool $includeAttendanceTotals = false
+    ): EloquentCollection
+    {
+        $counts = ['children'];
+
+        if ($includeAttendanceTotals) {
+            $counts = array_merge($counts, [
+                'children as present_children_count' => fn ($query) => $query
+                    ->whereHas(
+                        'attendanceStatus',
+                        fn ($statusQuery) => $statusQuery->where('key', 'present')
+                    ),
+                'children as absent_children_count' => fn ($query) => $query
+                    ->whereHas(
+                        'attendanceStatus',
+                        fn ($statusQuery) => $statusQuery->where('key', 'absent')
+                    ),
+                'vaccinationRecords',
+            ]);
+        }
+
+        return VaccinationSession::query()
+            ->with(
+                config(
+                    'eager.models.' . VaccinationSession::class . '.eager_load',
+                    []
+                )
+            )
+            ->withCount($counts)
+            ->orderByDesc('session_date')
+            ->orderByDesc('session_id')
+            ->limit($limit)
+            ->get();
+    }
+
+    private function getFollowUpSummary(string $today, string $nextSevenDays): object
+    {
+        return DB::table('follow_up_logs')
+            ->whereNotNull('next_follow_up_date')
+            ->selectRaw(
+                'COALESCE(SUM(CASE WHEN next_follow_up_date < ? THEN 1 ELSE 0 END), 0) AS overdue',
+                [$today]
+            )
+            ->selectRaw(
+                'COALESCE(SUM(CASE WHEN next_follow_up_date = ? THEN 1 ELSE 0 END), 0) AS due_today',
+                [$today]
+            )
+            ->selectRaw(
+                'COALESCE(SUM(CASE WHEN next_follow_up_date > ? AND next_follow_up_date <= ? THEN 1 ELSE 0 END), 0) AS due_next_7_days',
+                [$today, $nextSevenDays]
+            )
+            ->selectRaw(
+                'COALESCE(SUM(CASE WHEN next_follow_up_date > ? THEN 1 ELSE 0 END), 0) AS later',
+                [$nextSevenDays]
+            )
+            ->first();
+    }
+
+    private function getHealthWorkerActivities(
+        int $limit,
+        bool $mostRecentFirst
+    ): Collection
+    {
+        $activities = DB::table('vaccination_records')
             ->join(
                 'users',
                 'vaccination_records.administered_by_user_id',
@@ -251,27 +317,11 @@ class ImmunizationMonitoringRepository extends BaseRepository implements Immuniz
             ->selectRaw('COUNT(*) AS doses_administered')
             ->selectRaw(
                 'MAX(vaccination_records.administered_at) AS last_activity_at'
-            )
-            ->orderByDesc('doses_administered')
-            ->limit(6)
-            ->get();
+            );
 
-        return [
-            'stats' => [
-                'registered_children' => $registeredChildren,
-                'vaccinated_children' => $vaccinatedChildren,
-                'total_doses' => $totalDoses,
-                'sessions' => $sessionCount,
-                'follow_ups' => $followUpCount,
-                'follow_ups_due' => $followUpsDue,
-                'coverage_percent' => $coveragePercent,
-            ],
-            'coverageByVaccine' => $coverageByVaccine,
-            'villageComparison' => $villageComparison,
-            'recentSessions' => $recentSessions,
-            'followUpSummary' => $followUpSummary,
-            'followUpVillageWorkload' => $followUpVillageWorkload,
-            'healthWorkerActivities' => $healthWorkerActivities,
-        ];
+        return $activities
+            ->orderByDesc($mostRecentFirst ? 'last_activity_at' : 'doses_administered')
+            ->limit($limit)
+            ->get();
     }
 }

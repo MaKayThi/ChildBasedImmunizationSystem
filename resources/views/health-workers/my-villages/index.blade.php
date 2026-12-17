@@ -93,7 +93,7 @@
                     <thead>
                         <tr class="table-heading border-b border-slate-100 uppercase tracking-wide">
                             <th scope="col" class="px-5 py-3.5 font-semibold sm:px-6">Village</th>
-                            <th scope="col" class="px-5 py-3.5 font-semibold">Households</th>
+                            <th scope="col" class="px-5 py-3.5 font-semibold"> Registered Households</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold">Children</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold">Coverage</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold">Children Due</th>

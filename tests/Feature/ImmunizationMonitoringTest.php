@@ -8,6 +8,8 @@ use App\Models\District;
 use App\Models\FollowUpLog;
 use App\Models\Guardian;
 use App\Models\HealthWorkerAssignment;
+use App\Models\MasterDataCategory;
+use App\Models\MasterDataItem;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\SessionChild;
@@ -252,9 +254,167 @@ class ImmunizationMonitoringTest extends TestCase
             ->assertSee('Recent Sessions')
             ->assertSee('100%')
             ->assertSee('Monthly Outreach')
-            ->assertSee('Mya Child')
+            ->assertDontSee('Mya Child')
             ->assertSee('May Thiri')
             ->assertSee('1 doses');
+    }
+
+    public function test_admin_dashboard_shows_aggregate_operational_overview_without_child_details(): void
+    {
+        $manager = $this->createMonitoringManager();
+        $recentWorker = User::factory()->create([
+            'first_name' => 'Recent',
+            'last_name' => 'Worker',
+        ]);
+        $earlierWorker = User::factory()->create([
+            'first_name' => 'Earlier',
+            'last_name' => 'Worker',
+        ]);
+        $ward = $this->createWard();
+        $guardian = Guardian::create([
+            'user_id' => User::factory()->create()->id,
+            'ward_id' => $ward->id,
+        ]);
+        $child = Child::create([
+            'guardian_id' => $guardian->guardian_id,
+            'full_name' => 'Private Child Name',
+            'date_of_birth' => today()->subMonths(8),
+        ]);
+        $secondChild = Child::create([
+            'guardian_id' => $guardian->guardian_id,
+            'full_name' => 'Another Private Child',
+            'date_of_birth' => today()->subMonths(10),
+        ]);
+        $category = MasterDataCategory::firstOrCreate(
+            ['key' => 'status'],
+            ['name' => 'Status']
+        );
+        $statuses = collect([
+            'completed' => 'Completed',
+            'planned' => 'Planned',
+            'present' => 'Present',
+            'absent' => 'Absent',
+        ])->mapWithKeys(fn (string $label, string $key): array => [
+            $key => MasterDataItem::firstOrCreate(
+                [
+                    'master_data_category_id' => $category->id,
+                    'key' => $key,
+                ],
+                [
+                    'value' => $label,
+                    'label' => $label,
+                    'is_active' => true,
+                ]
+            ),
+        ]);
+
+        $sessions = collect(range(0, 5))->map(function (int $daysAgo) use ($manager, $ward, $statuses) {
+            return VaccinationSession::create([
+                'created_by_user_id' => $manager->id,
+                'session_name' => 'Dashboard Session '.$daysAgo,
+                'session_date' => today()->subDays($daysAgo),
+                'village_id' => $ward->id,
+                'status_value_id' => ($daysAgo === 0 ? $statuses['completed'] : $statuses['planned'])->id,
+            ]);
+        });
+        SessionChild::create([
+            'session_id' => $sessions->first()->session_id,
+            'child_id' => $child->child_id,
+            'attendance_status_value_id' => $statuses['present']->id,
+        ]);
+        SessionChild::create([
+            'session_id' => $sessions->first()->session_id,
+            'child_id' => $secondChild->child_id,
+            'attendance_status_value_id' => $statuses['absent']->id,
+        ]);
+        SessionChild::create([
+            'session_id' => $sessions->get(1)->session_id,
+            'child_id' => $child->child_id,
+        ]);
+
+        foreach ([
+            today()->subDay(),
+            today(),
+            today()->addDays(3),
+            today()->addDays(8),
+        ] as $nextFollowUpDate) {
+            FollowUpLog::create([
+                'child_id' => $child->child_id,
+                'user_id' => $recentWorker->id,
+                'follow_up_date' => today()->subDay(),
+                'next_follow_up_date' => $nextFollowUpDate,
+            ]);
+        }
+
+        $vaccine = Vaccine::create(['vaccine_name' => 'Dashboard BCG', 'is_active' => true]);
+        $batch = VaccineStockBatch::create([
+            'vaccine_id' => $vaccine->vaccine_id,
+            'batch_number' => 'DASHBOARD-OVERVIEW-01',
+            'expiry_date' => today()->addYear(),
+        ]);
+        foreach ([
+            [$recentWorker, $child, 1, now(), $sessions->first()->session_id],
+            [$recentWorker, $secondChild, 1, now()->subDay(), $sessions->first()->session_id],
+            [$earlierWorker, $secondChild, 2, now()->subDays(5), $sessions->get(1)->session_id],
+        ] as [$worker, $vaccinatedChild, $doseNumber, $administeredAt, $sessionId]) {
+            VaccinationRecord::create([
+                'child_id' => $vaccinatedChild->child_id,
+                'vaccine_id' => $vaccine->vaccine_id,
+                'dose_number' => $doseNumber,
+                'session_id' => $sessionId,
+                'batch_id' => $batch->batch_id,
+                'administered_at' => $administeredAt,
+                'administered_by_user_id' => $worker->id,
+            ]);
+        }
+
+        $dashboard = $this->actingAs($manager)
+            ->get(route('role.dashboard', ['roleSlug' => 'monitoring-admin']))
+            ->assertOk()
+            ->assertSee('Recent Sessions')
+            ->assertSee('Dashboard Session 0')
+            ->assertSee('Completed')
+            ->assertSee('Attendance')
+            ->assertSee('1 attended')
+            ->assertSee('1 not attended')
+            ->assertSee('Doses recorded')
+            ->assertSee('2 doses')
+            ->assertSee('Available after completion')
+            ->assertSee('Follow-up Overview')
+            ->assertSee('Overdue')
+            ->assertSee('Due Today')
+            ->assertSee('Next 7 Days')
+            ->assertSee('Later')
+            ->assertSee('Recent Worker')
+            ->assertSee('Earlier Worker')
+            ->assertSeeInOrder(['Recent Worker', '2 doses', 'Earlier Worker', '1 doses'])
+            ->assertDontSee('Dashboard Session 5')
+            ->assertDontSee('Private Child Name')
+            ->assertDontSee('Another Private Child')
+            ->assertDontSee('Account status overview')
+            ->assertDontSee('Administrative activity')
+            ->assertDontSee('Quick actions');
+
+        $dashboard->assertSeeInOrder([
+            'Overdue',
+            '1',
+            'Due Today',
+            '1',
+            'Next 7 Days',
+            '1',
+            'Later',
+            '1',
+        ]);
+        $dashboard->assertSee('>2</td>', false)
+            ->assertSee('>1</td>', false);
+        $dashboard->assertDontSee(
+            'href="'.route('role.immunization-monitoring.index', ['roleSlug' => 'monitoring-admin']).'"',
+            false
+        )->assertDontSee('Immunization Monitoring');
+
+        $this->get(route('role.immunization-monitoring.index', ['roleSlug' => 'monitoring-admin']))
+            ->assertOk()
+            ->assertSee('Immunization Monitoring');
     }
 
     public function test_health_worker_can_set_and_audit_a_manually_reviewed_catch_up_date(): void

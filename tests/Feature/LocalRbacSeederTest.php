@@ -31,8 +31,8 @@ class LocalRbacSeederTest extends TestCase
             ->where('email', 'admin.rbac1331@gmail.com')
             ->firstOrFail();
 
-        $member = User::query()
-            ->where('email', 'member.rbac1331@gmail.com')
+        $worker = User::query()
+            ->where('email', 'healthworker.rbac1331@gmail.com')
             ->firstOrFail();
 
         $admin->forceFill([
@@ -44,19 +44,23 @@ class LocalRbacSeederTest extends TestCase
             'guard_name' => 'web',
         ]);
 
-        $member->assignRole($extraRole);
+        $worker->assignRole($extraRole);
 
         $this->seed(LocalRbacSeeder::class);
 
-        $this->assertSame(6, User::query()->count());
-        $this->assertSame(6, Role::query()->count());
+        $this->assertSame(2, User::query()->count());
+        $this->assertSame(3, Role::query()->count());
         $this->assertSame(5, Permission::query()->count());
 
         $this->assertTrue(
             Hash::check('changed-local-password', $admin->fresh()->password)
         );
 
-        $this->assertTrue($member->fresh()->hasRole($extraRole));
+        $this->assertTrue($worker->fresh()->hasRole($extraRole));
+        $this->assertDatabaseMissing('users', ['email' => 'users.rbac1331@gmail.com']);
+        $this->assertDatabaseMissing('users', ['email' => 'roles.rbac1331@gmail.com']);
+        $this->assertDatabaseMissing('users', ['email' => 'permissions.rbac1331@gmail.com']);
+        $this->assertDatabaseMissing('users', ['email' => 'member.rbac1331@gmail.com']);
     }
 
     public function test_database_seeder_does_not_seed_outside_local_or_testing(): void
@@ -141,49 +145,25 @@ class LocalRbacSeederTest extends TestCase
         $accounts = [
             'admin.rbac1331@gmail.com' => [
                 '/super-admin/dashboard',
-                ['users.index', 'roles.index', 'permissions.index'],
+                ['/super-admin/users', '/super-admin/roles', '/super-admin/permissions'],
                 [],
-            ],
-            'users.rbac1331@gmail.com' => [
-                '/user-administrator/dashboard',
-                ['users.index'],
-                ['roles.index', 'permissions.index'],
-            ],
-            'roles.rbac1331@gmail.com' => [
-                '/role-administrator/dashboard',
-                ['roles.index'],
-                ['users.index', 'permissions.index'],
-            ],
-            'permissions.rbac1331@gmail.com' => [
-                '/permission-administrator/dashboard',
-                ['permissions.index'],
-                ['users.index', 'roles.index'],
-            ],
-            'member.rbac1331@gmail.com' => [
-                'home',
-                ['profile.edit'],
-                ['dashboard', 'users.index', 'roles.index', 'permissions.index'],
             ],
         ];
 
         foreach ($accounts as $email => [$destination, $allowedRoutes, $deniedRoutes]) {
-            $redirectTo = $destination === 'home'
-                ? route('home', absolute: false)
-                : $destination;
-
             $this->post(route('login'), [
                 'email' => $email,
                 'password' => LocalRbacSeeder::PASSWORD,
-            ])->assertRedirect($redirectTo);
+            ])->assertRedirect($destination);
 
             $this->assertAuthenticated();
 
-            foreach ($allowedRoutes as $routeName) {
-                $this->get(route($routeName))->assertOk();
+            foreach ($allowedRoutes as $path) {
+                $this->get($path)->assertOk();
             }
 
-            foreach ($deniedRoutes as $routeName) {
-                $this->get(route($routeName))->assertForbidden();
+            foreach ($deniedRoutes as $path) {
+                $this->get($path)->assertForbidden();
             }
 
             $this->post(route('logout'));
@@ -200,22 +180,6 @@ class LocalRbacSeederTest extends TestCase
             'admin.rbac1331@gmail.com' => [
                 'super-admin',
                 self::STARTER_PERMISSIONS,
-            ],
-            'users.rbac1331@gmail.com' => [
-                'user-administrator',
-                ['manage users'],
-            ],
-            'roles.rbac1331@gmail.com' => [
-                'role-administrator',
-                ['manage roles'],
-            ],
-            'permissions.rbac1331@gmail.com' => [
-                'permission-administrator',
-                ['manage permissions'],
-            ],
-            'member.rbac1331@gmail.com' => [
-                null,
-                [],
             ],
             'healthworker.rbac1331@gmail.com' => [
                 'Health Worker',

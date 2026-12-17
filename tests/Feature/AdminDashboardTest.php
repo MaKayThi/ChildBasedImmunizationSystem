@@ -38,15 +38,14 @@ class AdminDashboardTest extends TestCase
             ->get(route('role.dashboard', ['roleSlug' => 'super-admin']))
             ->assertOk()
             ->assertSee('Admin Dashboard')
-            ->assertSee('Account status overview')
-            ->assertSee('Pending verification')
-            ->assertSee('Quick actions')
-            ->assertSee('Total users')
-            ->assertSee('Verified accounts')
-            ->assertSee('Roles')
-            ->assertSee('Permissions')
+            ->assertSee('Registered children')
             ->assertSee('Recent registrations')
-            ->assertSee('Administrative activity')
+            ->assertSee('Recent Sessions')
+            ->assertSee('Follow-up Overview')
+            ->assertSee('Health Worker Activities')
+            ->assertDontSee('Account status overview')
+            ->assertDontSee('Quick actions')
+            ->assertDontSee('Administrative activity')
             ->assertSee($registeredUser->email);
     }
 
@@ -61,9 +60,9 @@ class AdminDashboardTest extends TestCase
         $this->actingAs($user)
             ->get(route('role.dashboard', ['roleSlug' => 'role-administrator']))
             ->assertOk()
-            ->assertSee('Roles')
             ->assertDontSee('Total users')
-            ->assertDontSee('Recent registrations');
+            ->assertDontSee('Recent registrations')
+            ->assertDontSee('Recent Sessions');
     }
 
     public function test_user_management_requires_its_permission_and_assigns_roles(): void
@@ -103,7 +102,9 @@ class AdminDashboardTest extends TestCase
 
         $this->get($this->roleRoute('role.users.index', 'user-manager'))
             ->assertOk()
-            ->assertSee('images/cbims/logo.svg')
+            ->assertSee('images/cbims/cbims_logo.png')
+            ->assertSee('aria-label="Open profile menu"', false)
+            ->assertDontSee('aria-label="Account"', false)
             ->assertSee('M7 17 17 7M7 7h10v10', false)
             ->assertSee('m6 9 6 6 6-6', false);
 
@@ -406,6 +407,7 @@ class AdminDashboardTest extends TestCase
     private function createAdminUser(): User
     {
         $permissions = collect([
+            'manage master data',
             'manage users',
             'manage roles',
             'manage permissions',

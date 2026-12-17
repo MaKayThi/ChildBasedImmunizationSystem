@@ -41,9 +41,6 @@ class LocalRbacSeeder extends Seeder
 
         $roleDefinitions = [
             'super-admin' => self::STARTER_PERMISSIONS,
-            'user-administrator' => ['manage users'],
-            'role-administrator' => ['manage roles'],
-            'permission-administrator' => ['manage permissions'],
             'Health Worker' => [],
         ];
         $roles = [];
@@ -66,14 +63,9 @@ class LocalRbacSeeder extends Seeder
             $roles[$name] = $role;
         }
 
-        // Keep the project's existing sample accounts and assignment rules.
         $accounts = [
             ['admin.rbac1331@gmail.com', 'Local', 'Administrator', 'super-admin'],
-            ['users.rbac1331@gmail.com', 'User', 'Administrator', 'user-administrator'],
-            ['roles.rbac1331@gmail.com', 'Role', 'Administrator', 'role-administrator'],
-            ['permissions.rbac1331@gmail.com', 'Permission', 'Administrator', 'permission-administrator'],
             ['healthworker.rbac1331@gmail.com', 'Health', 'Worker', 'Health Worker'],
-            ['member.rbac1331@gmail.com', 'Sample', 'Member', null],
         ];
 
         foreach ($accounts as [$email, $firstName, $lastName, $roleName]) {

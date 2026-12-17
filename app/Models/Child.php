@@ -18,6 +18,7 @@ class Child extends BaseModel
         'birth_weight',
         'place_of_birth',
         'household_id',
+        'village_name',
         'registered_by_user_id',
     ];
 

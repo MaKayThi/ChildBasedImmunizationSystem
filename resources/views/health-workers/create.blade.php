@@ -65,7 +65,7 @@
         </div>
 
         <div>
-            <label for="ward_id" class="field-label">Village <span class="text-rose-600">*</span></label>
+            <label for="ward_id" class="field-label">Village Tract <span class="text-rose-600">*</span></label>
             <select id="ward_id" name="ward_id" required class="input-control" disabled>
                 <option value="">Choose a township first</option>
             </select>

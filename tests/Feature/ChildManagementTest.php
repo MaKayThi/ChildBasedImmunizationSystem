@@ -525,20 +525,38 @@ class ChildManagementTest extends TestCase
         ]);
 
         $this->actingAs($worker)
+            ->withSession(['_old_input' => [
+                'township_id' => (string) $assignedWard->township_id,
+                'ward_id' => (string) $assignedWard->id,
+            ]])
             ->get(route('role.children.create', ['roleSlug' => 'health-worker']))
             ->assertOk()
             ->assertSee('Register New Child')
+            ->assertSee('Step 1 of 2: Child & Guardian Details')
+            ->assertSee("Child's Personal Details", false)
             ->assertSee('Parent / Guardian Name')
             ->assertSee('Relationship to Child')
             ->assertSee('Decrease birth weight')
             ->assertSee('Increase birth weight')
             ->assertSee('Previous Vaccinations')
-            ->assertSee('Add previous dose')
+            ->assertSee('Parent / Guardian Contact')
+            ->assertSee('Location & Village Assignment')
+            ->assertSee('Add Dose Record')
+            ->assertSee('Fields marked with')
             ->assertSee('Health Worker History Vaccine')
-            ->assertSee('Household / Address')
+            ->assertSee('Village Tract')
+            ->assertSee('name="village_name"', false)
+            ->assertSee('Enter village name')
+            ->assertSee('id="township-combobox"', false)
+            ->assertSee('id="village-tract-combobox"', false)
+            ->assertSee('role="combobox"', false)
+            ->assertSee('role="listbox"', false)
+            ->assertSee('value="'.$assignedWard->township->name.'"', false)
+            ->assertSee('value="'.$assignedWard->name.'"', false)
+            ->assertDontSee('id="township_text"', false)
+            ->assertDontSee('id="village_tract_text"', false)
             ->assertSee('md:grid-cols-2', false)
             ->assertDontSee('Parent / Guardian Information')
-            ->assertSee('Village')
             ->assertDontSee('Other Child Village');
 
         $this->actingAs($worker)
@@ -555,7 +573,7 @@ class ChildManagementTest extends TestCase
                 'guardian_email' => 'guardian@example.test',
                 'township_id' => $assignedWard->township_id,
                 'ward_id' => $assignedWard->id,
-                'address_detail' => 'Near the clinic',
+                'village_name' => 'Myo Thit',
                 'prior_vaccinations' => [[
                     'vaccine_id' => $vaccine->vaccine_id,
                     'dose_number' => 1,
@@ -571,8 +589,8 @@ class ChildManagementTest extends TestCase
         $this->assertNull($guardian->user_id);
         $this->assertSame($assignedWard->id, $guardian->ward_id);
         $this->assertSame('Mother', $guardian->relationship_note);
-        $this->assertSame('Near the clinic', $guardian->address_detail);
         $this->assertSame('FAMILY-27', $child->household_id);
+        $this->assertSame('Myo Thit', $child->village_name);
         $this->assertSame($worker->id, $child->registered_by_user_id);
         $this->assertSame('3.25', $child->birth_weight);
         $this->assertDatabaseHas('vaccination_records', [
@@ -600,7 +618,8 @@ class ChildManagementTest extends TestCase
             ->get(route('role.children.index', ['roleSlug' => 'health-worker', 'tab' => 'children']))
             ->assertOk()
             ->assertSee('Directly Registered Child')
-            ->assertSee('Guardian Example');
+            ->assertSee('Guardian Example')
+            ->assertSee('Myo Thit · '.$assignedWard->name);
 
         $this->actingAs($worker)
             ->get(route('role.dashboard', ['roleSlug' => 'health-worker']))
@@ -616,6 +635,7 @@ class ChildManagementTest extends TestCase
             ->get(route('role.children.records.show', ['roleSlug' => 'health-worker', 'child' => $child]))
             ->assertOk()
             ->assertSee('Guardian Example')
+            ->assertSee('Myo Thit · '.$assignedWard->name)
             ->assertSee('Historical dose recorded by Health Worker during registration')
             ->assertSee('Health Worker History Vaccine')
             ->assertSee('09123456789');

@@ -23,15 +23,25 @@
 
 @section('content')
 <section class="mx-auto max-w-5xl space-y-5" aria-labelledby="vaccination-session-form-heading">
-    <nav aria-label="Breadcrumb" class="text-xs font-medium text-slate-500">
-        <a href="{{ route('role.my-vaccination-sessions.index') }}" class="hover:text-sky-700">Vaccination Sessions</a>
-        <span class="mx-1.5 text-slate-300">/</span>
-        <span class="text-sky-800">{{ $isEditing ? 'Edit Session' : 'Create Session' }}</span>
-    </nav>
-
-    <header>
-        <h2 id="vaccination-session-form-heading" class="text-2xl font-semibold tracking-tight text-slate-900">{{ $isEditing ? 'Edit Vaccination Session' : 'Create Vaccination Session' }}</h2>
-        <p class="mt-1 text-sm text-slate-500">Plan a vaccination session for one of your assigned villages.</p>
+    <header class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-teal-400 via-cyan-500 to-sky-600 px-5 py-5 text-white shadow-sm sm:px-7">
+        <div class="relative z-10 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex min-w-0 items-center gap-3">
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/20 text-white ring-1 ring-white/30">
+                    <x-icon name="calendar-check" class="h-6 w-6" />
+                </span>
+                <div class="min-w-0">
+                    <span class="inline-flex rounded-full bg-white/20 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-white">Vaccination Session Setup</span>
+                    <h2 id="vaccination-session-form-heading" class="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">{{ $isEditing ? 'Edit Vaccination Session' : 'Create Vaccination Session' }}</h2>
+                    <p class="mt-1 text-xs text-cyan-50 sm:text-sm">Schedule a session, select vaccines, assign a venue, and add eligible children.</p>
+                </div>
+            </div>
+            <a href="{{ route('role.my-vaccination-sessions.index') }}" class="inline-flex shrink-0 items-center gap-2 rounded-lg border border-white/50 bg-white/95 px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-white">
+                <x-icon name="arrow-left" class="h-4 w-4" />
+                Back to Sessions List
+            </a>
+        </div>
+        <span aria-hidden="true" class="pointer-events-none absolute -right-6 -top-10 h-40 w-40 rounded-full border border-white/15"></span>
+        <span aria-hidden="true" class="pointer-events-none absolute -bottom-16 right-20 h-40 w-40 rounded-full border border-white/10"></span>
     </header>
 
     @if ($villages->isEmpty() || $milestoneAges->isEmpty() || $vaccines->isEmpty())
@@ -47,7 +57,7 @@
     <form
         method="POST"
         action="{{ $isEditing ? route('role.my-vaccination-sessions.update', ['session' => $session]) : route('role.my-vaccination-sessions.store') }}"
-        class="surface-card p-5 sm:p-7"
+        class="space-y-5"
         x-data="{
             sessionType: @js($initialSessionType),
             milestoneAgeMonths: @js((string) $initialMilestoneAge),
@@ -131,14 +141,17 @@
             @method('PUT')
         @endif
 
-        <section aria-labelledby="session-details-heading">
-            <div class="mb-5">
-                <h3 id="session-details-heading" class="text-sm font-semibold text-slate-900">Session Details</h3>
-                <p class="mt-1 text-xs text-slate-500">Set the session schedule, village, and venue.</p>
+        <section class="surface-card p-5 sm:p-6" aria-labelledby="session-details-heading">
+            <div class="mb-4 flex items-center gap-2 border-b border-slate-100 pb-3">
+                <x-icon name="calendar-check" class="h-4 w-4 text-sky-700" />
+                <div>
+                    <h3 id="session-details-heading" class="text-sm font-semibold text-slate-900">Session Details &amp; Schedule</h3>
+                    <p class="mt-0.5 text-[11px] text-slate-500">Set the session schedule, village, and venue.</p>
+                </div>
             </div>
 
-            <div class="grid gap-x-5 gap-y-4 sm:grid-cols-2">
-                <div class="sm:col-span-2">
+            <div class="grid gap-x-4 gap-y-4 sm:grid-cols-2">
+                <div>
                     <label for="session_name" class="field-label">Session Name <span class="text-rose-600">*</span></label>
                     <input id="session_name" name="session_name" type="text" value="{{ old('session_name', $session?->session_name) }}" required maxlength="150" placeholder="e.g. Monthly Child Immunization Clinic" class="input-control">
                     <x-input-error :messages="$errors->get('session_name')" class="mt-1.5" />
@@ -150,18 +163,18 @@
                         <option value="catch_up">Catch-up / mixed-age</option>
                     </select>
                     <x-input-error :messages="$errors->get('session_type')" class="mt-1.5" />
+                    <div x-show="sessionType === 'routine'" class="mt-3">
+                        <label for="milestone_age_months" class="field-label">Milestone Age <span class="text-rose-600">*</span></label>
+                        <select id="milestone_age_months" name="milestone_age_months" x-model="milestoneAgeMonths" @change="loadEligibleChildren()" :required="sessionType === 'routine'" :disabled="sessionType !== 'routine'" class="input-control">
+                            <option value="">Select milestone age</option>
+                            @foreach ($milestoneAges as $ageMonths)
+                                <option value="{{ $ageMonths }}">{{ $ageMonths }} months</option>
+                            @endforeach
+                        </select>
+                        <x-input-error :messages="$errors->get('milestone_age_months')" class="mt-1.5" />
+                    </div>
                 </div>
-                <div x-show="sessionType === 'routine'">
-                    <label for="milestone_age_months" class="field-label">Milestone Age <span class="text-rose-600">*</span></label>
-                    <select id="milestone_age_months" name="milestone_age_months" x-model="milestoneAgeMonths" @change="loadEligibleChildren()" :required="sessionType === 'routine'" :disabled="sessionType !== 'routine'" class="input-control">
-                        <option value="">Select milestone age</option>
-                        @foreach ($milestoneAges as $ageMonths)
-                            <option value="{{ $ageMonths }}">{{ $ageMonths }} months</option>
-                        @endforeach
-                    </select>
-                    <x-input-error :messages="$errors->get('milestone_age_months')" class="mt-1.5" />
-                </div>
-                <div class="sm:col-span-2">
+                <div>
                     <span id="vaccine-selection-label" class="field-label">Vaccines <span class="text-rose-600">*</span></span>
                     <div class="relative" @click.outside="vaccineDropdownOpen = false" @keydown.escape.stop="vaccineDropdownOpen = false">
                         <button
@@ -232,17 +245,15 @@
                     <input id="session_date" name="session_date" type="date" x-model="sessionDate" @change="loadEligibleChildren()" value="{{ old('session_date', $session?->session_date?->toDateString() ?? today()->toDateString()) }}" min="{{ $isEditing ? '' : today()->toDateString() }}" required class="input-control">
                     <x-input-error :messages="$errors->get('session_date')" class="mt-1.5" />
                 </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label for="start_time" class="field-label">Start Time <span class="text-rose-600">*</span></label>
-                        <input id="start_time" name="start_time" type="time" value="{{ old('start_time', $session?->start_time ? substr($session->start_time, 0, 5) : '') }}" required class="input-control">
-                        <x-input-error :messages="$errors->get('start_time')" class="mt-1.5" />
-                    </div>
-                    <div>
-                        <label for="end_time" class="field-label">End Time</label>
-                        <input id="end_time" name="end_time" type="time" value="{{ old('end_time', $session?->end_time ? substr($session->end_time, 0, 5) : '') }}" class="input-control">
-                        <x-input-error :messages="$errors->get('end_time')" class="mt-1.5" />
-                    </div>
+                <div>
+                    <label for="start_time" class="field-label">Start Time <span class="text-rose-600">*</span></label>
+                    <input id="start_time" name="start_time" type="time" value="{{ old('start_time', $session?->start_time ? substr($session->start_time, 0, 5) : '') }}" required class="input-control">
+                    <x-input-error :messages="$errors->get('start_time')" class="mt-1.5" />
+                </div>
+                <div>
+                    <label for="end_time" class="field-label">End Time</label>
+                    <input id="end_time" name="end_time" type="time" value="{{ old('end_time', $session?->end_time ? substr($session->end_time, 0, 5) : '') }}" class="input-control">
+                    <x-input-error :messages="$errors->get('end_time')" class="mt-1.5" />
                 </div>
                 @if ($isEditing)
                     <div>
@@ -258,41 +269,39 @@
             </div>
         </section>
 
-        <section class="mt-6 border-t border-slate-100 pt-5" aria-labelledby="session-vaccines-heading">
-            <h3 id="session-vaccines-heading" class="text-sm font-semibold text-slate-900">Guideline-Based Doses</h3>
-            <p class="mt-1 text-xs text-slate-500" x-show="sessionType === 'routine'">Vaccines and doses are taken from active guidelines for the selected milestone.</p>
-            <p class="mt-1 text-xs text-slate-500" x-show="sessionType === 'catch_up'">Each selected child’s due doses for the selected vaccines are determined from their schedule and applicable active guideline.</p>
-            <p class="mt-2 text-[10px] text-amber-700">Eligibility reflects configured guideline records. Confirm clinical rules against authorized Myanmar EPI guidance before use; seeded examples are not clinical approval.</p>
-            <div x-show="sessionType === 'routine' && routineDoses.length > 0" class="mt-3 flex flex-wrap gap-2">
-                <template x-for="dose in routineDoses" :key="dose.vaccine_id + '-' + dose.dose_number">
-                    <span class="rounded-full bg-sky-50 px-3 py-1.5 text-xs font-medium text-sky-800" x-text="dose.vaccine_name + ' · Dose ' + dose.dose_number"></span>
-                </template>
-            </div>
-            <p x-show="sessionType === 'routine' && milestoneAgeMonths && routineDoses.length === 0 && !loadingEligibleChildren" class="mt-3 text-xs text-amber-700">No active guideline doses apply to this milestone on the selected session date.</p>
-        </section>
-
-        <section class="mt-6 border-t border-slate-100 pt-5" aria-labelledby="eligible-children-heading">
+        <section class="surface-card p-5 sm:p-6" aria-labelledby="eligible-children-heading">
             <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h3 id="eligible-children-heading" class="text-sm font-semibold text-slate-900">Eligible Children</h3>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <x-icon name="users" class="h-4 w-4 text-sky-700" />
+                        <h3 id="eligible-children-heading" class="text-sm font-semibold text-slate-900">Eligible Children</h3>
+                        <span class="rounded-full bg-cyan-50 px-2.5 py-1 text-[9px] font-semibold text-cyan-800">Guideline-Based Doses</span>
+                    </div>
                     <p class="mt-1 max-w-2xl text-xs leading-5 text-slate-500">Only children with a due, incomplete dose that meets the active guideline’s age, interval, date, and eligibility rules are listed. Choose who to include in this session.</p>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button type="button" @click="selectAllEligibleChildren()" :disabled="eligibleChildren.length === 0" class="btn-secondary !py-2">Select All</button>
-                    <button type="button" @click="selectedChildren = []" :disabled="selectedChildren.length === 0" class="btn-secondary !py-2">Clear</button>
+                    <button type="button" @click="selectAllEligibleChildren()" :disabled="eligibleChildren.length === 0" class="btn-secondary !py-2 !text-xs">Select All</button>
+                    <button type="button" @click="selectedChildren = []" :disabled="selectedChildren.length === 0" class="btn-secondary !py-2 !text-xs">Clear</button>
                 </div>
             </div>
 
+            <p class="mb-3 text-[10px] text-amber-700">Eligibility reflects configured guideline records. Confirm clinical rules against authorized Myanmar EPI guidance before use; seeded examples are not clinical approval.</p>
+            <div x-show="sessionType === 'routine' && routineDoses.length > 0" class="mb-3 flex flex-wrap gap-2">
+                <template x-for="dose in routineDoses" :key="dose.vaccine_id + '-' + dose.dose_number">
+                    <span class="rounded-full bg-sky-50 px-3 py-1.5 text-[10px] font-medium text-sky-800" x-text="dose.vaccine_name + ' · Dose ' + dose.dose_number"></span>
+                </template>
+            </div>
+            <p x-show="sessionType === 'routine' && milestoneAgeMonths && routineDoses.length === 0 && !loadingEligibleChildren" class="mb-3 text-xs text-amber-700">No active guideline doses apply to this milestone on the selected session date.</p>
             <div class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-sky-50 px-3 py-2 text-xs">
                 <span class="font-medium text-sky-900"><span x-text="eligibleChildren.filter(child => child.eligible).length"></span> eligible</span>
                 <span class="text-slate-600"><span x-text="selectedChildren.length"></span> selected</span>
                 <span x-show="loadingEligibleChildren" class="text-slate-500" role="status">Checking schedules…</span>
             </div>
             <p x-show="eligibilityError" x-text="eligibilityError" role="alert" class="mb-3 text-xs font-medium text-rose-700"></p>
-            <p x-show="!loadingEligibleChildren && !eligibilityError && ((!villageId && sessionType === 'catch_up') || selectedVaccineIds.length === 0 || (sessionType === 'routine' && !milestoneAgeMonths))" class="rounded-lg border border-dashed border-slate-200 px-4 py-6 text-center text-xs text-slate-500">Select a session type, village, date, at least one vaccine, and (for routine sessions) milestone age to load eligible children.</p>
-            <p x-show="!loadingEligibleChildren && !eligibilityError && villageId && (sessionType === 'catch_up' || milestoneAgeMonths) && eligibleChildren.filter(child => child.eligible).length === 0 && eligibleChildren.length === 0" class="rounded-lg border border-dashed border-slate-200 px-4 py-6 text-center text-xs text-slate-500">No children have due doses that meet the active guideline rules on this session date.</p>
-            <p x-show="!loadingEligibleChildren && !eligibilityError && eligibleChildren.length > 0 && eligibleChildren.filter(child => child.eligible).length === 0" class="rounded-lg border border-dashed border-slate-200 px-4 py-4 text-xs text-slate-500">There are no currently eligible doses. Previously linked children are listed to preserve this session’s existing roster; they cannot be added to a new session without an eligible dose.</p>
-            <div x-show="eligibleChildren.length > 0" class="max-h-80 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-100">
+            <p x-show="!loadingEligibleChildren && !eligibilityError && ((!villageId && sessionType === 'catch_up') || selectedVaccineIds.length === 0 || (sessionType === 'routine' && !milestoneAgeMonths))" class="rounded-lg border border-dashed border-slate-200 bg-slate-50/60 px-4 py-6 text-center text-xs text-slate-500">Select a session type, village, date, at least one vaccine, and (for routine sessions) milestone age to load eligible children.</p>
+            <p x-show="!loadingEligibleChildren && !eligibilityError && villageId && (sessionType === 'catch_up' || milestoneAgeMonths) && eligibleChildren.filter(child => child.eligible).length === 0 && eligibleChildren.length === 0" class="rounded-lg border border-dashed border-slate-200 bg-slate-50/60 px-4 py-6 text-center text-xs text-slate-500">No children have due doses that meet the active guideline rules on this session date.</p>
+            <p x-show="!loadingEligibleChildren && !eligibilityError && eligibleChildren.length > 0 && eligibleChildren.filter(child => child.eligible).length === 0" class="rounded-lg border border-dashed border-slate-200 bg-slate-50/60 px-4 py-4 text-xs text-slate-500">There are no currently eligible doses. Previously linked children are listed to preserve this session’s existing roster; they cannot be added to a new session without an eligible dose.</p>
+            <div x-show="eligibleChildren.length > 0" class="max-h-80 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
                 <template x-for="child in eligibleChildren" :key="child.id">
                     <label class="flex cursor-pointer items-start gap-3 px-3 py-3 hover:bg-sky-50/60">
                         <input type="checkbox" name="children[]" :value="String(child.id)" x-model="selectedChildren" class="mt-0.5 rounded border-slate-300 text-sky-700 focus:ring-sky-600">
@@ -313,20 +322,23 @@
             <x-input-error :messages="$errors->get('children')" class="mt-2" />
         </section>
 
-        <section class="mt-6 border-t border-slate-100 pt-5" aria-labelledby="session-notes-heading">
-            <h3 id="session-notes-heading" class="text-sm font-semibold text-slate-900">Additional Notes</h3>
+        <section class="surface-card p-5 sm:p-6" aria-labelledby="session-notes-heading">
+            <div class="mb-4 flex items-center gap-2">
+                <x-icon name="pencil" class="h-4 w-4 text-sky-700" />
+                <h3 id="session-notes-heading" class="text-sm font-semibold text-slate-900">Additional Notes</h3>
+            </div>
             <label for="notes" class="sr-only">Additional notes</label>
-            <textarea id="notes" name="notes" rows="3" maxlength="2000" placeholder="Add any preparation or coordination notes..." class="input-control mt-3">{{ old('notes', $session?->notes) }}</textarea>
+            <textarea id="notes" name="notes" rows="3" maxlength="2000" placeholder="Add any preparation or coordination notes..." class="input-control">{{ old('notes', $session?->notes) }}</textarea>
             <x-input-error :messages="$errors->get('notes')" class="mt-1.5" />
         </section>
 
-        <div class="mt-6 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <p class="text-xs text-slate-400">* Required fields. Notifications are not sent from this form.</p>
+        <div class="sticky bottom-0 z-30 flex flex-col gap-3 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-[0_-8px_24px_rgba(15,23,42,0.06)] backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <p class="text-xs text-slate-500"><span class="font-semibold text-rose-600">*</span> Required fields. {{ $isEditing ? 'Changes are saved when you save the session.' : 'Changes are saved when you create the session.' }}</p>
             <div class="flex flex-col-reverse gap-2 sm:flex-row">
-                <a href="{{ route('role.my-vaccination-sessions.index') }}" class="btn-secondary">Cancel</a>
-                <button type="submit" @disabled($villages->isEmpty()) class="btn-primary">
-                    <x-icon name="save" class="h-4 w-4" />
-                    {{ $isEditing ? 'Save Changes' : 'Create Session' }}
+                <a href="{{ route('role.my-vaccination-sessions.index') }}" class="btn-secondary justify-center">Cancel</a>
+                <button type="submit" @disabled($villages->isEmpty()) class="btn-primary justify-center">
+                    <x-icon name="check" class="h-4 w-4" />
+                    {{ $isEditing ? 'Save Changes' : 'Create Vaccination Session' }}
                 </button>
             </div>
         </div>

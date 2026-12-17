@@ -19,4 +19,9 @@ class ImmunizationMonitoringService extends Common
     {
         return $this->monitoringRepository->monitoringData();
     }
+
+    public function operationalOverview(): array
+    {
+        return $this->monitoringRepository->operationalOverview();
+    }
 }

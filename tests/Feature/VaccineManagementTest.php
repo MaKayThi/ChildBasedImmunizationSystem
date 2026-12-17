@@ -24,22 +24,28 @@ class VaccineManagementTest extends TestCase
         $this->createBatch($bcg, 'BCG-001', now()->addYear(), 1200);
         $this->createBatch($opv, 'OPV-002', now()->addDays(60), 200);
         $this->createBatch($bcg, 'BCG-OLD', now()->subDay(), 400);
+        $this->createBatch($opv, 'OPV-EMPTY', now()->addYear(), 0);
 
         $this->actingAs($manager)
             ->get(route('role.dashboard', ['roleSlug' => 'vaccine-manager']))
             ->assertOk()
             ->assertSee('href="'.route('role.vaccines.index', ['roleSlug' => 'vaccine-manager']).'"', false);
 
-        $this->get(route('role.vaccines.index', ['roleSlug' => 'vaccine-manager']))
+        $response = $this->get(route('role.vaccines.index', ['roleSlug' => 'vaccine-manager']))
             ->assertOk()
             ->assertSee('href="'.route('role.vaccines.create', ['roleSlug' => 'vaccine-manager']).'"', false)
             ->assertSee('Vaccine Inventory')
             ->assertSee('BCG-001')
             ->assertSee('OPV-002')
             ->assertSee('BCG-OLD')
+            ->assertSee('OPV-EMPTY')
             ->assertSee('1,400')
+            ->assertSee('0 doses')
+            ->assertSee('Out of stock')
             ->assertSee('Expiring Soon')
             ->assertSee('Low Stock');
+
+        $response->assertSeeInOrder(['BCG-OLD', '0 doses', 'Expired batch (400 on hand)', 'Out of stock']);
     }
 
     public function test_stock_entry_creates_a_batch_and_inventory_quantity(): void

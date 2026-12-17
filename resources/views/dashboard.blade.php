@@ -54,27 +54,8 @@
         </div>
     @endif
 
-    <!-- @if (count($stats))
-        <div class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            @foreach ($stats as $stat)
-                <article class="surface-card p-5">
-                    <div class="flex items-start justify-between gap-4">
-                        <div>
-                            <p class="text-sm font-medium text-slate-500">{{ $stat['label'] }}</p>
-                            <p class="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{{ number_format($stat['value']) }}</p>
-                        </div>
-                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
-                            <x-icon :name="$stat['icon']" class="h-5 w-5" />
-                        </span>
-                    </div>
-                    <p class="mt-2 text-xs text-slate-500">{{ $stat['description'] }}</p>
-                </article>
-            @endforeach
-        </div>
-    @endif -->
-
-    <div class="mt-6 grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(18rem,0.8fr)]">
-        @if ($canManageUsers)
+    @if ($canManageUsers)
+        <div class="mt-6">
             <section class="surface-card min-w-0 overflow-hidden" aria-labelledby="registrations-heading">
                 <div class="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6">
                     <div>
@@ -136,90 +117,134 @@
                     </div>
                 @endif
             </section>
-        @endif
-
-        <section class="surface-card" aria-labelledby="immunization-heading">
-            <div class="border-b border-slate-100 px-5 py-4 sm:px-6">
-                <h2 id="immunization-heading" class="text-base font-semibold text-slate-900">Immunization monitoring</h2>
-                <p class="mt-1 text-xs text-slate-500">Operational overview of CBIMS coverage</p>
-            </div>
-            <div class="p-5 sm:p-6">
-                <div class="space-y-4">
-                    <div class="flex items-center justify-between gap-4">
-                        <div class="flex items-center gap-3">
-                            <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-50 text-sky-700"><x-icon name="calendar-check" class="h-4 w-4" /></span>
-                            <div><p class="text-sm font-medium text-slate-800">Completed doses</p><p class="text-xs text-slate-500">Recorded vaccinations</p></div>
-                        </div>
-                        <span class="text-sm font-semibold text-slate-700">{{ number_format($immunizationSummary['completed_doses']) }}</span>
-                    </div>
-                    <div class="flex items-center justify-between gap-4">
-                        <div class="flex items-center gap-3">
-                            <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-50 text-amber-700"><x-icon name="clipboard-list" class="h-4 w-4" /></span>
-                            <div><p class="text-sm font-medium text-slate-800">Vaccine requests</p><p class="text-xs text-slate-500">Stock requests awaiting action</p></div>
-                        </div>
-                        <span class="text-sm font-semibold text-slate-700">{{ number_format($immunizationSummary['vaccine_requests']) }}</span>
-                    </div>
-                    <div class="flex items-center justify-between gap-4">
-                        <div class="flex items-center gap-3">
-                            <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700"><x-icon name="heart" class="h-4 w-4" /></span>
-                            <div><p class="text-sm font-medium text-slate-800">Registered children</p><p class="text-xs text-slate-500">Active CBIMS records</p></div>
-                        </div>
-                        <span class="text-sm font-semibold text-slate-700">{{ number_format($immunizationSummary['registered_children']) }}</span>
-                    </div>
-                </div>
-            </div>
-        </section>
-    </div>
-
-    @if ($accountStatus)
-        <section class="surface-card mt-4 p-5 sm:p-6" aria-labelledby="account-status-heading">
-            <div class="mb-4">
-                <h2 id="account-status-heading" class="text-base font-semibold text-slate-900">Account status overview</h2>
-                <p class="mt-1 text-xs text-slate-500">Email verification across registered workspace accounts</p>
-            </div>
-            <div class="grid gap-3 sm:grid-cols-2">
-                <div class="rounded-xl bg-emerald-50 p-4"><p class="text-sm font-medium text-emerald-800">Verified accounts</p><p class="mt-2 text-2xl font-semibold text-emerald-700">{{ number_format($accountStatus['verified']) }}</p></div>
-                <div class="rounded-xl bg-amber-50 p-4"><p class="text-sm font-medium text-amber-900">Pending verification</p><p class="mt-2 text-2xl font-semibold text-amber-700">{{ number_format($accountStatus['pending']) }}</p></div>
-            </div>
-        </section>
+        </div>
     @endif
 
-    <div class="mt-4 grid gap-4 xl:grid-cols-2">
-        <section class="surface-card" aria-labelledby="activity-heading">
+    @if ($canViewMonitoring)
+        <section class="surface-card mt-6 overflow-hidden" aria-labelledby="recent-sessions-heading">
             <div class="border-b border-slate-100 px-5 py-4 sm:px-6">
-                <h2 id="activity-heading" class="text-base font-semibold text-slate-900">Administrative activity</h2>
-                <p class="mt-1 text-xs text-slate-500">Recent changes across your workspace</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-sky-700">Session Monitoring</p>
+                <h2 id="recent-sessions-heading" class="mt-1 text-base font-semibold text-slate-900">Recent Sessions</h2>
+                <p class="mt-1 text-xs text-slate-500">Latest vaccination sessions across CBIMS.</p>
             </div>
-            <div class="px-6 py-8 text-center">
-                <span class="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-sky-50 text-sky-700"><x-icon name="activity" class="h-5 w-5" /></span>
-                <h3 class="mt-3 text-sm font-medium text-slate-800">Activity tracking is not enabled</h3>
-                <p class="mx-auto mt-1.5 max-w-xs text-sm leading-6 text-slate-500">Administrative activity will appear here when activity tracking is enabled.</p>
-            </div>
+            @if ($recentSessions->isNotEmpty())
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[52rem] text-left">
+                        <thead>
+                            <tr class="table-heading border-b border-slate-100">
+                                <th scope="col" class="px-5 py-3 font-medium sm:px-6">Session</th>
+                                <th scope="col" class="px-5 py-3 font-medium">Village</th>
+                                <th scope="col" class="px-5 py-3 font-medium">Date</th>
+                                <th scope="col" class="px-5 py-3 text-right font-medium">Children</th>
+                                <th scope="col" class="px-5 py-3 font-medium">Attendance</th>
+                                <th scope="col" class="px-5 py-3 font-medium">Doses recorded</th>
+                                <th scope="col" class="px-5 py-3 font-medium sm:px-6">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @foreach ($recentSessions as $session)
+                                @php
+                                    $sessionStatusKey = strtolower($session->status?->key ?? '');
+                                    $sessionStatus = $session->status?->label
+                                        ?: $session->status?->value
+                                        ?: ($session->status?->key ? \Illuminate\Support\Str::headline($session->status->key) : 'Status not set');
+                                @endphp
+                                <tr class="transition-colors hover:bg-sky-50/50">
+                                    <td class="px-5 py-3.5 text-sm font-medium text-slate-800 sm:px-6">{{ $session->session_name ?: 'Vaccination Session #'.$session->session_id }}</td>
+                                    <td class="px-5 py-3.5 text-sm text-slate-600">{{ $session->village?->name ?? '—' }}</td>
+                                    <td class="whitespace-nowrap px-5 py-3.5 text-sm text-slate-600">{{ $session->session_date?->format('d M Y') ?? '—' }}</td>
+                                    <td class="px-5 py-3.5 text-right text-sm font-medium text-slate-700">{{ number_format($session->children_count) }}</td>
+                                    <td class="px-5 py-3.5 text-sm text-slate-600">
+                                        @if ($sessionStatusKey === 'completed')
+                                            <span class="block text-emerald-700">{{ number_format($session->present_children_count) }} attended</span>
+                                            <span class="block text-amber-700">{{ number_format($session->absent_children_count) }} not attended</span>
+                                        @else
+                                            <span class="text-slate-400">Available after completion</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-5 py-3.5 text-sm text-slate-600">
+                                        @if ($sessionStatusKey === 'completed')
+                                            {{ number_format($session->vaccination_records_count) }} doses
+                                        @else
+                                            —
+                                        @endif
+                                    </td>
+                                    <td class="px-5 py-3.5 text-sm text-slate-600 sm:px-6">{{ $sessionStatus }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <div class="px-6 py-10 text-center">
+                    <x-icon name="calendar-check" class="mx-auto h-6 w-6 text-slate-400" />
+                    <p class="mt-2 text-sm font-medium text-slate-700">No vaccination sessions yet</p>
+                    <p class="mt-1 text-xs text-slate-500">Newly recorded sessions will appear here.</p>
+                </div>
+            @endif
         </section>
 
-        @if (auth()->user()->can('manage users') || auth()->user()->can('manage roles') || auth()->user()->can('manage permissions'))
-            <section class="surface-card p-5 sm:p-6" aria-labelledby="quick-actions-heading">
-                <div class="mb-4">
-                    <h2 id="quick-actions-heading" class="text-base font-semibold text-slate-900">Quick actions</h2>
-                    <p class="mt-1 text-xs text-slate-500">Shortcuts to your administration tools</p>
+        <div class="mt-4 grid gap-4 xl:grid-cols-2">
+            <section class="surface-card overflow-hidden" aria-labelledby="follow-up-heading">
+                <div class="border-b border-slate-100 px-5 py-4 sm:px-6">
+                    <p class="text-xs font-semibold uppercase tracking-wide text-sky-700">Follow-up Monitoring</p>
+                    <h2 id="follow-up-heading" class="mt-1 text-base font-semibold text-slate-900">Follow-up Overview</h2>
+                    <p class="mt-1 text-xs text-slate-500">Aggregate follow-up counts by due date.</p>
                 </div>
-                <div class="flex flex-wrap gap-2">
-                    @can('viewAny', \App\Models\User::class)
-                        <a href="{{ route('role.users.index') }}" class="btn-primary">Manage users</a>
-                    @endcan
-                    @can('viewAny', \App\Models\Role::class)
-                        <a href="{{ route('role.roles.index') }}" class="btn-secondary">Manage roles</a>
-                    @endcan
-                    @can('viewAny', \App\Models\Permission::class)
-                        <a href="{{ route('role.permissions.index') }}" class="btn-secondary">Manage permissions</a>
-                    @endcan
-                    @can('manage master data')
-                        <a href="{{ route('role.villages.index') }}" class="btn-secondary">Manage villages</a>
-                    @endcan
+                <div class="grid grid-cols-2 gap-3 p-5 sm:grid-cols-4 sm:px-6">
+                    <div class="rounded-lg bg-rose-50 p-3">
+                        <p class="text-xs font-medium text-rose-700">Overdue</p>
+                        <p class="mt-1 text-2xl font-semibold text-rose-800">{{ number_format($followUpSummary->overdue ?? 0) }}</p>
+                    </div>
+                    <div class="rounded-lg bg-amber-50 p-3">
+                        <p class="text-xs font-medium text-amber-700">Due Today</p>
+                        <p class="mt-1 text-2xl font-semibold text-amber-800">{{ number_format($followUpSummary->due_today ?? 0) }}</p>
+                    </div>
+                    <div class="rounded-lg bg-sky-50 p-3">
+                        <p class="text-xs font-medium text-sky-700">Next 7 Days</p>
+                        <p class="mt-1 text-2xl font-semibold text-sky-800">{{ number_format($followUpSummary->due_next_7_days ?? 0) }}</p>
+                    </div>
+                    <div class="rounded-lg bg-slate-100 p-3">
+                        <p class="text-xs font-medium text-slate-600">Later</p>
+                        <p class="mt-1 text-2xl font-semibold text-slate-800">{{ number_format($followUpSummary->later ?? 0) }}</p>
+                    </div>
                 </div>
             </section>
-        @endif
-    </div>
+
+            <section class="surface-card overflow-hidden" aria-labelledby="health-worker-activities-heading">
+                <div class="border-b border-slate-100 px-5 py-4 sm:px-6">
+                    <p class="text-xs font-semibold uppercase tracking-wide text-sky-700">Health Worker Activities</p>
+                    <h2 id="health-worker-activities-heading" class="mt-1 text-base font-semibold text-slate-900">Recent Vaccination Activity</h2>
+                    <p class="mt-1 text-xs text-slate-500">Latest recorded activity and cumulative doses by worker.</p>
+                </div>
+                @if ($healthWorkerActivities->isNotEmpty())
+                    <div class="divide-y divide-slate-100">
+                        @foreach ($healthWorkerActivities as $activity)
+                            @php
+                                $activityName = trim(implode(' ', array_filter([$activity->first_name, $activity->middle_name, $activity->last_name])));
+                            @endphp
+                            <div class="flex items-center justify-between gap-3 px-5 py-3.5 sm:px-6">
+                                <div class="flex min-w-0 items-center gap-3">
+                                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-50 text-xs font-semibold text-sky-700">{{ strtoupper(substr($activityName ?: 'H', 0, 1)) }}</span>
+                                    <div class="min-w-0">
+                                        <p class="truncate text-sm font-medium text-slate-800">{{ $activityName ?: 'Health Worker' }}</p>
+                                        <p class="mt-0.5 text-xs text-slate-500">Last recorded {{ \Illuminate\Support\Carbon::parse($activity->last_activity_at)->diffForHumans() }}</p>
+                                    </div>
+                                </div>
+                                <span class="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">{{ number_format($activity->doses_administered) }} doses</span>
+                            </div>
+                        @endforeach
+                    </div>
+                @else
+                    <div class="px-6 py-9 text-center">
+                        <x-icon name="users-round" class="mx-auto h-6 w-6 text-slate-400" />
+                        <p class="mt-2 text-sm font-medium text-slate-700">No health worker activity yet</p>
+                        <p class="mt-1 text-xs text-slate-500">Recorded vaccinations will show activity here.</p>
+                    </div>
+                @endif
+            </section>
+        </div>
+    @endif
 
     <footer class="mt-5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
         <span>{{ config('app.name', 'CBIMS') }} - Immunization Administration</span>

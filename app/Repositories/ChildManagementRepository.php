@@ -268,6 +268,7 @@ class ChildManagementRepository extends BaseRepository implements ChildManagemen
             'birth_weight' => $data['birth_weight'] ?? null,
             'place_of_birth' => $data['place_of_birth'] ?? null,
             'household_id' => $data['household_id'] ?? null,
+            'village_name' => $data['village_name'],
             'registered_by_user_id' => $userId,
         ]);
 

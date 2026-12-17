@@ -20,6 +20,7 @@ class VaccinationRecordFilterRequest extends FormRequest
             'status' => ['nullable', 'in:verified,recorded'],
             'date_from' => ['nullable', 'date'],
             'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+            'per_page' => ['nullable', 'integer', 'in:10,25,50'],
         ];
     }
 }

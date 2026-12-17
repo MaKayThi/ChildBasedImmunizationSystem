@@ -14,7 +14,9 @@
         <div>
             <p class="text-xs font-semibold uppercase tracking-[0.14em] text-sky-700">CH-{{ str_pad((string) $child->child_id, 3, '0', STR_PAD_LEFT) }}</p>
             <h2 id="child-details-heading" class="mt-1 text-xl font-semibold text-slate-900">{{ $child->full_name }}</h2>
-            <p class="mt-1 text-sm text-slate-500">{{ $activeAddress?->ward?->name ?? $child->guardian?->ward?->name ?? 'Village unavailable' }}</p>
+            <p class="mt-1 text-sm text-slate-500">
+                {{ $child->village_name ? $child->village_name.' · ' : '' }}{{ $activeAddress?->ward?->name ?? $child->guardian?->ward?->name ?? 'Village unavailable' }}
+            </p>
         </div>
         @if ($child->schedules->contains(fn ($schedule) => ! $schedule->completed_at && ! $schedule->isSkippedAt(today()) && $schedule->due_date && $schedule->due_date->lte(today())))
             <span class="rounded-full bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700">Overdue</span>
@@ -47,7 +49,7 @@
                 <div class="flex justify-between gap-4 border-b border-slate-100 pb-3"><dt class="text-sm text-slate-500">Email</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $child->guardian?->email ?? $child->guardian?->user?->email ?? 'Not recorded' }}</dd></div>
                 <div class="flex justify-between gap-4 border-b border-slate-100 pb-3"><dt class="text-sm text-slate-500">Phone</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $child->guardian?->phone ?? $child->guardian?->user?->phone ?? 'Not recorded' }}</dd></div>
                
-                <div class="flex justify-between gap-4 border-b border-slate-100 pb-3"><dt class="text-sm text-slate-500">Village</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $activeAddress?->ward?->name ?? $child->guardian?->ward?->name ?? 'Not recorded' }}</dd></div>
+                <div class="flex justify-between gap-4 border-b border-slate-100 pb-3"><dt class="text-sm text-slate-500">Village / Tract</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $child->village_name ? $child->village_name.' · ' : '' }}{{ $activeAddress?->ward?->name ?? $child->guardian?->ward?->name ?? 'Not recorded' }}</dd></div>
                 
             </dl>
         </section>

@@ -173,7 +173,7 @@ class VaccinationRecordRepository extends BaseRepository implements VaccinationR
                 'administeredBy',
             ])
             ->orderByDesc('administered_at')
-            ->paginate(10)
+            ->paginate((int) ($filters['per_page'] ?? 10))
             ->withQueryString();
     }
 
@@ -428,6 +428,7 @@ class VaccinationRecordRepository extends BaseRepository implements VaccinationR
         $childKey = (new Child())->getQualifiedKeyName();
 
         $query = VaccinationRecord::query()
+            ->whereNotNull('administered_by_user_id')
             ->whereIn(
                 'child_id',
                 $this->assignedChildrenQuery($wardIds)->select($childKey)

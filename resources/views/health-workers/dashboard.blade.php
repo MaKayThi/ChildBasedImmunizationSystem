@@ -5,23 +5,25 @@
 
 @section('content')
 <section id="overview" aria-labelledby="health-worker-dashboard-heading" class="space-y-5">
-    <header class="overflow-hidden rounded-2xl bg-gradient-to-r from-sky-900 via-sky-800 to-cyan-700 px-5 py-6 text-white shadow-lg shadow-sky-900/10 sm:px-7">
+    <header class="relative isolate overflow-hidden rounded-2xl bg-gradient-to-r from-sky-700 via-cyan-700 to-teal-500 px-5 py-6 text-white shadow-lg shadow-sky-900/10 sm:px-7">
+        <div aria-hidden="true" class="pointer-events-none absolute -right-10 -top-20 -z-10 h-64 w-64 rounded-full border-[28px] border-white/5"></div>
+        <div aria-hidden="true" class="pointer-events-none absolute -bottom-36 right-1/4 -z-10 h-64 w-[32rem] rotate-[-8deg] rounded-[50%] border-[28px] border-white/5"></div>
         <div class="flex flex-wrap items-end justify-between gap-5">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-sky-100">Child-Based Immunization</p>
+                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-cyan-100">Child-Based Immunization · Today is {{ now()->format('l, j M Y') }}</p>
                 <h2 id="health-worker-dashboard-heading" class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-                    Welcome, {{ auth()->user()->name ?: 'Health Worker' }}
+                    Welcome back, {{ auth()->user()->name ?: 'Health Worker' }}! <span aria-hidden="true">👋</span>
                 </h2>
                 <p class="mt-2 max-w-xl text-sm leading-6 text-sky-50">
-                    Your assigned villages, children, and upcoming vaccination work.
+                    You have {{ number_format($assignedVillageCount) }} assigned {{ \Illuminate\Support\Str::plural('village', $assignedVillageCount) }} and upcoming vaccination tasks.
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-3">
-                <span class="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-medium backdrop-blur">
+                <span class="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-medium backdrop-blur">
                     <x-icon name="map-pin" class="h-4 w-4" />
                     {{ number_format($assignedVillageCount) }} {{ \Illuminate\Support\Str::plural('assigned village', $assignedVillageCount) }}
                 </span>
-                <time datetime="{{ now()->toDateString() }}" class="rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-medium backdrop-blur">
+                <time datetime="{{ now()->toDateString() }}" class="rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-medium backdrop-blur">
                     {{ now()->format('l, j M Y') }}
                 </time>
             </div>
@@ -62,46 +64,74 @@
             <div class="flex items-center justify-between gap-3">
                 <div>
                     <h2 id="immunization-progress-heading" class="text-base font-semibold text-slate-900">Immunization Progress</h2>
-                    <p class="mt-1 text-xs text-slate-500">Children with at least one recorded dose in your villages</p>
+                    <p class="mt-1 text-xs text-slate-500">Children with at least one recorded dose</p>
                 </div>
-                <span class="rounded-full bg-sky-50 px-3 py-1 text-xs font-medium text-sky-700">All time</span>
+                <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">All time</span>
             </div>
-            <div class="mt-5 flex flex-wrap items-center justify-center gap-8">
+            <div class="mt-5 flex flex-wrap items-center justify-center gap-6 sm:gap-8">
                 <div
-                    class="flex h-40 w-40 shrink-0 items-center justify-center rounded-full p-4"
+                    class="relative h-40 w-40 shrink-0 sm:h-44 sm:w-44"
                     role="img"
                     aria-label="{{ $coveragePercent }} percent vaccination coverage"
-                    @style(['background' => "conic-gradient(#0284c7 0% {$coveragePercent}%, #e2e8f0 {$coveragePercent}% 100%)"])
                 >
-                    <div class="flex h-full w-full flex-col items-center justify-center rounded-full bg-white">
+                    <svg class="absolute inset-0 h-full w-full" viewBox="0 0 100 100" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="coverage-ring-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stop-color="#38bdf8" />
+                                <stop offset="100%" stop-color="#14b8a6" />
+                            </linearGradient>
+                        </defs>
+                        <circle cx="50" cy="50" r="42" fill="none" stroke="#e2e8f0" stroke-width="8" />
+                        <circle
+                            cx="50"
+                            cy="50"
+                            r="42"
+                            fill="none"
+                            stroke="url(#coverage-ring-gradient)"
+                            stroke-width="8"
+                            stroke-linecap="round"
+                            stroke-dasharray="263.89"
+                            stroke-dashoffset="{{ number_format(263.89 * (1 - $coveragePercent / 100), 2, '.', '') }}"
+                            transform="rotate(-90 50 50)"
+                        />
+                    </svg>
+                    <div class="absolute inset-7 flex flex-col items-center justify-center rounded-full bg-white">
                         <span class="text-3xl font-bold tracking-tight text-slate-900">{{ $coveragePercent }}%</span>
                         <span class="text-xs font-medium text-slate-500">Coverage</span>
+                        @if ($totalChildren > 0 && $vaccinatedChildren === $totalChildren)
+                            <span class="mt-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">Fully covered</span>
+                        @endif
                     </div>
                 </div>
-                <dl class="space-y-4">
-                    <div class="flex items-center gap-3">
-                        <span class="h-3 w-3 rounded-full bg-sky-500"></span>
-                        <div>
-                            <dt class="text-sm text-slate-500">Vaccinated children</dt>
-                            <dd class="font-semibold text-slate-800">{{ number_format($vaccinatedChildren) }}</dd>
-                        </div>
+                <div class="min-w-[13rem] flex-1">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-sm font-medium text-slate-700">Vaccinated children: {{ number_format($vaccinatedChildren) }} of {{ number_format($totalChildren) }}</p>
+                        <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-semibold text-emerald-800">{{ $coveragePercent }}% coverage</span>
                     </div>
-                    <div class="flex items-center gap-3">
-                        <span class="h-3 w-3 rounded-full bg-slate-300"></span>
-                        <div>
-                            <dt class="text-sm text-slate-500">Total children</dt>
-                            <dd class="font-semibold text-slate-800">{{ number_format($totalChildren) }}</dd>
-                        </div>
+                    <div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Vaccination coverage" aria-valuenow="{{ $coveragePercent }}" aria-valuemin="0" aria-valuemax="100">
+                        <div class="h-full rounded-full bg-gradient-to-r from-sky-500 to-teal-400" style="width: {{ $coveragePercent }}%"></div>
                     </div>
-                </dl>
-            </div>
-            <div class="mt-5 flex items-center gap-3 rounded-xl bg-sky-50 px-4 py-3">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-600 text-white">
-                    <x-icon name="activity" class="h-4 w-4" />
-                </span>
-                <div>
-                    <p class="text-sm font-semibold text-sky-800">Village coverage summary</p>
-                    <p class="text-xs text-sky-700">Based on vaccination records for children in your active assignments.</p>
+                    <dl class="mt-4 grid grid-cols-2 gap-3">
+                        <div class="rounded-xl bg-slate-50 p-3">
+                            <dt class="text-xs text-slate-500">Target population</dt>
+                            <dd class="mt-1 text-sm font-semibold text-slate-800">{{ number_format($totalChildren) }} children</dd>
+                        </div>
+                        <div class="rounded-xl bg-slate-50 p-3">
+                            <dt class="text-xs text-slate-500">Last recorded dose</dt>
+                            <dd class="mt-1 text-sm font-semibold text-slate-800">
+                                @if ($recentRecords->isNotEmpty())
+                                    {{ $recentRecords->first()->administered_at?->format('M j, Y') ?? 'Date unavailable' }}
+                                @else
+                                    No doses recorded
+                                @endif
+                            </dd>
+                        </div>
+                    </dl>
+                    <a href="{{ route('role.my-villages.index') }}" class="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-800 transition hover:border-sky-300 hover:bg-sky-50">
+                        <x-icon name="activity" class="h-4 w-4" />
+                        View Village Coverage Summary
+                        <x-icon name="arrow-right" class="h-4 w-4" />
+                    </a>
                 </div>
             </div>
         </section>
@@ -110,28 +140,85 @@
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h2 id="my-villages-heading" class="text-base font-semibold text-slate-900">My Villages Overview</h2>
-                    <p class="mt-1 text-xs text-slate-500">Coverage and children due for vaccination</p>
+                    <p class="mt-1 text-xs text-slate-500">Coverage and children due by assigned village</p>
                 </div>
                 <div class="flex flex-wrap gap-3 text-xs text-slate-500">
-                    <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-sky-500"></span>Coverage</span>
-                    <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-emerald-500"></span>Due children</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-gradient-to-br from-sky-500 to-teal-400"></span>Coverage</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-amber-400"></span>Due children</span>
                 </div>
             </div>
             @if ($villages->isNotEmpty())
-                <div class="mt-5 flex h-48 items-end gap-3 border-b border-l border-slate-200 px-3 pb-2 pt-3" role="img" aria-label="Village vaccination coverage chart">
-                    @foreach ($villages as $village)
-                        <div class="flex min-w-0 flex-1 flex-col items-center justify-end">
-                            <div class="flex h-36 items-end gap-1">
-                                <span class="w-4 rounded-t bg-sky-500" @style(['height' => $village->coverage_percent . '%']) title="{{ $village->coverage_percent }}% coverage"></span>
-                                <span class="w-4 rounded-t bg-emerald-500" @style(['height' => $village->due_bar_percent . '%']) title="{{ $village->due_children }} children due"></span>
+                <div class="mt-5 flex gap-2" role="img" aria-label="Village vaccination coverage chart; due bars are scaled relative to the village with the most children due">
+                    <div class="flex h-36 w-8 shrink-0 flex-col justify-between pb-1 text-right text-[10px] text-slate-400" aria-hidden="true">
+                        <span>100%</span>
+                        <span>75%</span>
+                        <span>50%</span>
+                        <span>25%</span>
+                        <span>0%</span>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="relative flex h-36 items-end border-b border-slate-200">
+                            <div aria-hidden="true" class="pointer-events-none absolute inset-0 flex flex-col justify-between pb-px">
+                                @foreach ([100, 75, 50, 25, 0] as $axis)
+                                    <div class="border-t border-dashed border-slate-200"></div>
+                                @endforeach
                             </div>
-                            <span class="mt-2 block w-full truncate text-center text-[11px] text-slate-600" title="{{ $village->name }}">{{ $village->name }}</span>
-                            <span class="mt-0.5 text-[10px] text-slate-400">{{ $village->coverage_percent }}% · {{ $village->due_children }} due</span>
+                            <div class="relative z-10 flex h-full w-full items-end justify-around gap-1 px-1 sm:gap-3 sm:px-3">
+                                @foreach ($villages as $village)
+                                    <div class="flex h-full min-w-0 flex-1 items-end justify-center">
+                                        @php
+                                            $chartHeight = 144;
+                                            $coverageBarHeight = (int) round($chartHeight * max(0, min(100, (int) $village->coverage_percent)) / 100);
+                                            $dueBarHeight = (int) round($chartHeight * max(0, min(100, (int) $village->due_bar_percent)) / 100);
+                                        @endphp
+                                        <svg viewBox="0 0 48 144" class="h-36 w-full max-w-16" preserveAspectRatio="none" aria-hidden="true">
+                                            <defs>
+                                                <linearGradient id="village-coverage-{{ $village->id }}" x1="0" y1="0" x2="0" y2="1">
+                                                    <stop offset="0%" stop-color="#38bdf8" />
+                                                    <stop offset="100%" stop-color="#14b8a6" />
+                                                </linearGradient>
+                                            </defs>
+                                            <rect
+                                                data-chart-series="coverage"
+                                                data-value="{{ $village->coverage_percent }}"
+                                                x="3"
+                                                y="{{ $chartHeight - $coverageBarHeight }}"
+                                                width="18"
+                                                height="{{ $coverageBarHeight }}"
+                                                rx="4"
+                                                fill="url(#village-coverage-{{ $village->id }})"
+                                            >
+                                                <title>{{ $village->coverage_percent }}% coverage</title>
+                                            </rect>
+                                            <rect
+                                                data-chart-series="due"
+                                                data-value="{{ $village->due_children }}"
+                                                x="27"
+                                                y="{{ $chartHeight - $dueBarHeight }}"
+                                                width="18"
+                                                height="{{ $dueBarHeight }}"
+                                                rx="4"
+                                                fill="#fbbf24"
+                                            >
+                                                <title>{{ $village->due_children }} children due</title>
+                                            </rect>
+                                        </svg>
+                                    </div>
+                                @endforeach
+                            </div>
                         </div>
-                    @endforeach
+                        <div class="flex justify-around gap-1 px-1 pt-2 sm:gap-3 sm:px-3">
+                            @foreach ($villages as $village)
+                                <div class="min-w-0 flex-1 text-center">
+                                    <span class="block truncate text-[10px] text-slate-600 sm:text-[11px]" title="{{ $village->name }}">{{ $village->name }}</span>
+                                    <span class="mt-1 inline-block max-w-full truncate rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-medium text-emerald-700 sm:text-[10px]">{{ $village->coverage_percent }}% · {{ $village->due_children }} due</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
                 </div>
                 <p class="mt-3 text-xs text-slate-500">
-                    Showing up to five of your {{ number_format($assignedVillageCount) }} assigned villages.
+                    Showing up to five of your {{ number_format($assignedVillageCount) }} assigned villages. Due bars are scaled relative to the highest due count.
                 </p>
             @else
                 <div class="mt-5 rounded-xl border border-dashed border-slate-200 px-4 py-10 text-center">

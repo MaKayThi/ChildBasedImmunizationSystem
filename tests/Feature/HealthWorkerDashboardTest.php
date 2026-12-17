@@ -12,6 +12,7 @@ use App\Models\State;
 use App\Models\Township;
 use App\Models\User;
 use App\Models\UserAddress;
+use App\Models\VaccinationRecord;
 use App\Models\VaccinationSchedule;
 use App\Models\VaccinationSession;
 use App\Models\Vaccine;
@@ -49,6 +50,12 @@ class HealthWorkerDashboardTest extends TestCase
         $this->createSchedule($assignedChild, $vaccine, today()->addDays(7), 1);
         $this->createSchedule($assignedChild, $vaccine, today()->subDays(3), 2);
         $this->createSchedule($otherChild, $vaccine, today()->addDays(2), 1);
+        VaccinationRecord::create([
+            'child_id' => $assignedChild->child_id,
+            'vaccine_id' => $vaccine->vaccine_id,
+            'administered_at' => now(),
+            'administered_by_user_id' => $worker->id,
+        ]);
 
         VaccinationSession::create([
             'created_by_user_id' => $worker->id,
@@ -67,12 +74,28 @@ class HealthWorkerDashboardTest extends TestCase
             ->get('/health-worker/dashboard')
             ->assertOk()
             ->assertSee('Health Worker Dashboard')
-            ->assertSee('Welcome, Aye Worker')
+            ->assertSee('Welcome back, Aye Worker!')
             ->assertSee('My Villages Overview')
+            ->assertSee('Target population')
+            ->assertSee('Last recorded dose')
+            ->assertSee('View Village Coverage Summary')
+            ->assertSee('role="progressbar"', false)
+            ->assertSee('Village vaccination coverage chart', false)
+            ->assertSee('assigned village', false)
             ->assertSee('Child Management')
+            ->assertDontSee('Immunization Monitoring')
             ->assertSee('Vaccination Records')
             ->assertSee('Vaccine Request')
             ->assertSee('Vaccination Sessions')
+            ->assertSee('aria-label="100 percent vaccination coverage"', false)
+            ->assertSee('stroke-dasharray="263.89"', false)
+            ->assertSee('stroke-dashoffset="0.00"', false)
+            ->assertSee('data-chart-series="coverage"', false)
+            ->assertSee('data-value="100"', false)
+            ->assertSee('y="0"', false)
+            ->assertSee('height="144"', false)
+            ->assertSee('data-chart-series="due"', false)
+            ->assertSee('data-value="1"', false)
             ->assertDontSee('Logout')
             ->assertSee('data-metric="total-children" data-value="1"', false)
             ->assertSee('data-metric="due-for-vaccination" data-value="1"', false)

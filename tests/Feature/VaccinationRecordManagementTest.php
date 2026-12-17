@@ -149,6 +149,15 @@ class VaccinationRecordManagementTest extends TestCase
         $this->createRecord($worker, $assignedWard, $bcg, 'Aung Aung', true);
         $this->createRecord($worker, $assignedWard, $opv, 'Su Su');
         $this->createRecord($worker, $otherWard, $bcg, 'Outside Child');
+        $historicalChild = $this->createChild($assignedWard, 'History Only Child');
+        VaccinationRecord::create([
+            'child_id' => $historicalChild->child_id,
+            'vaccine_id' => $bcg->vaccine_id,
+            'dose_number' => 1,
+            'administered_at' => today()->subMonth(),
+            'administered_by_user_id' => null,
+            'record_source' => VaccinationRecord::SOURCE_HEALTH_WORKER_REPORTED,
+        ]);
 
         $this->actingAs($worker)
             ->get(route('role.vaccination-records.index', ['roleSlug' => 'health-worker']))
@@ -158,9 +167,16 @@ class VaccinationRecordManagementTest extends TestCase
             ->assertSee('Aung Aung')
             ->assertSee('Su Su')
             ->assertDontSee('Outside Child')
+            ->assertDontSee('History Only Child')
             ->assertSee('Assigned Village')
             ->assertSee('All Vaccines')
-            ->assertSee('Add Vaccination Record');
+            ->assertSee('Completed')
+            ->assertSee('Verification Filter')
+            ->assertSee('Unverified')
+            ->assertDontSee('Pending Verification')
+            ->assertSee('Showing 2 records from your assigned villages')
+            ->assertSee('10 per page')
+            ->assertDontSee('Add Vaccination Record');
 
         $this->actingAs($worker)
             ->get(route('role.vaccination-records.index', [
@@ -168,9 +184,11 @@ class VaccinationRecordManagementTest extends TestCase
                 'search' => 'Aung',
                 'vaccine_id' => $bcg->vaccine_id,
                 'status' => 'verified',
+                'per_page' => 25,
             ]))
             ->assertOk()
             ->assertSee('Aung Aung')
+            ->assertSee('25 per page')
             ->assertDontSee('Su Su')
             ->assertDontSee('Outside Child');
 
@@ -180,9 +198,12 @@ class VaccinationRecordManagementTest extends TestCase
             ->assertHeader('content-type', 'text/csv; charset=UTF-8');
 
         $csv = $response->streamedContent();
+        $this->assertStringContainsString('Verification Status', $csv);
         $this->assertStringContainsString('Aung Aung', $csv);
         $this->assertStringContainsString('Su Su', $csv);
+        $this->assertStringContainsString('Unverified', $csv);
         $this->assertStringNotContainsString('Outside Child', $csv);
+        $this->assertStringNotContainsString('History Only Child', $csv);
     }
 
     /**

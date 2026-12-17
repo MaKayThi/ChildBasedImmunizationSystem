@@ -26,5 +26,6 @@ class VaccinationSession extends BaseModel
     public function status(): BelongsTo { return $this->belongsTo(MasterDataItem::class, 'status_value_id'); }
     public function vaccines(): HasMany { return $this->hasMany(SessionVaccine::class, 'session_id', 'session_id'); }
     public function children(): HasMany { return $this->hasMany(SessionChild::class, 'session_id', 'session_id'); }
+    public function vaccinationRecords(): HasMany { return $this->hasMany(VaccinationRecord::class, 'session_id', 'session_id'); }
     public function notifications(): HasMany { return $this->hasMany(Notification::class, 'session_id', 'session_id'); }
 }

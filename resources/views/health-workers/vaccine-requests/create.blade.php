@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Create Vaccine Request')
-@section('description', 'Request vaccine doses for one of your assigned villages.')
+@section('title', '')
+@section('description', '')
 
 @section('content')
 <section class="mx-auto max-w-7xl space-y-5" aria-labelledby="create-vaccine-request-heading">
@@ -34,6 +34,7 @@
         x-data="{
             items: @js(old('vaccines', [['vaccine_id' => '', 'requested_quantity' => 1]])),
             selectedVillageId: @js((string) old('village_id', '')),
+            villageOptions: @js($villages->map(fn ($village) => ['id' => (string) $village->id, 'name' => $village->name])->values()),
             neededByDate: @js(old('needed_by_date', today()->addWeek()->toDateString())),
             stockBalances: @js($stockBalances),
             get selectedVaccineCount() {
@@ -43,8 +44,8 @@
                 return this.items.reduce((total, item) => total + (parseInt(item.requested_quantity, 10) || 0), 0);
             },
             selectedVillageName() {
-                if (!this.$refs.villageSelect || !this.$refs.villageSelect.value) return 'Not selected';
-                return this.$refs.villageSelect.options[this.$refs.villageSelect.selectedIndex].text;
+                const village = this.villageOptions.find(option => option.id === String(this.selectedVillageId));
+                return village ? village.name : 'Not selected';
             },
             formattedNeededByDate() {
                 if (!this.neededByDate) return 'Not selected';
@@ -85,7 +86,7 @@
                     <div class="grid gap-4 sm:grid-cols-2">
                         <div>
                             <label for="village_id" class="field-label">Village <span class="text-rose-600">*</span></label>
-                            <select id="village_id" name="village_id" x-ref="villageSelect" x-model="selectedVillageId" required class="input-control">
+                            <select id="village_id" name="village_id" x-model="selectedVillageId" required class="input-control">
                                 <option value="">Select Assigned Village</option>
                                 @foreach ($villages as $village)
                                     <option value="{{ $village->id }}" @selected((string) old('village_id') === (string) $village->id)>{{ $village->name }}</option>

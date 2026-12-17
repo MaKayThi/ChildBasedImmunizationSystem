@@ -86,26 +86,36 @@
                                 $expiryDate = \Illuminate\Support\Carbon::parse($batch->expiry_date);
                                 $isExpired = $expiryDate->isBefore(today());
                                 $isExpiring = ! $isExpired && $expiryDate->lte(today()->addDays(90));
-                                $isLowStock = (int) $batch->quantity_on_hand <= (int) $batch->minimum_stock_level;
-                                $status = $isExpired ? 'Expired' : ($isExpiring ? 'Expiring Soon' : ($isLowStock ? 'Low Stock' : 'Available'));
+                                $onHandDoses = max(0, (int) $batch->quantity_on_hand);
+                                $availableDoses = $isExpired ? 0 : $onHandDoses;
+                                $isOutOfStock = $availableDoses === 0;
+                                $isLowStock = ! $isOutOfStock && $availableDoses <= (int) $batch->minimum_stock_level;
+                                $status = $isOutOfStock ? 'Out of stock' : ($isExpiring ? 'Expiring Soon' : ($isLowStock ? 'Low Stock' : 'Available'));
                             @endphp
                             <tr class="transition-colors hover:bg-sky-50/50">
                                 <td class="px-5 py-4 text-sm font-semibold text-slate-800 sm:px-6">{{ $batch->vaccine_name }}</td>
                                 <td class="px-5 py-4 text-sm text-slate-500">{{ $batch->batch_number }}</td>
-                                <td class="whitespace-nowrap px-5 py-4 text-right text-sm font-semibold text-slate-700">{{ number_format($batch->quantity_on_hand) }} doses</td>
+                                <td class="whitespace-nowrap px-5 py-4 text-right text-sm font-semibold text-slate-700">
+                                    <span>{{ number_format($availableDoses) }} doses</span>
+                                    @if ($isExpired)
+                                        <span class="block text-xs font-normal text-rose-700">
+                                            Expired batch ({{ number_format($onHandDoses) }} on hand)
+                                        </span>
+                                    @endif
+                                </td>
                                 <td class="whitespace-nowrap px-5 py-4 text-sm text-slate-500">{{ $expiryDate->format('d M Y') }}</td>
                                 <td class="px-5 py-4 sm:px-6">
                                     <span @class([
                                         'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium',
                                         'bg-emerald-50 text-emerald-700' => $status === 'Available',
                                         'bg-amber-50 text-amber-700' => $status === 'Low Stock',
-                                        'bg-rose-50 text-rose-700' => in_array($status, ['Expiring Soon', 'Expired'], true),
+                                        'bg-rose-50 text-rose-700' => in_array($status, ['Expiring Soon', 'Out of stock'], true),
                                     ])>
                                         <span @class([
                                             'h-1.5 w-1.5 rounded-full',
                                             'bg-emerald-500' => $status === 'Available',
                                             'bg-amber-500' => $status === 'Low Stock',
-                                            'bg-rose-500' => in_array($status, ['Expiring Soon', 'Expired'], true),
+                                            'bg-rose-500' => in_array($status, ['Expiring Soon', 'Out of stock'], true),
                                         ])></span>
                                         {{ $status }}
                                     </span>

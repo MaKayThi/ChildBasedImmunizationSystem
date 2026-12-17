@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Services\DashboardService;
+use App\Services\ImmunizationMonitoringService;
 use App\Support\AdminDashboardAccess;
 use App\Support\ParentPortalAccess;
 use Illuminate\Contracts\View\View;
@@ -13,10 +14,14 @@ use Illuminate\Support\Str;
 class DashboardController extends Controller
 {
     protected DashboardService $dashboardService;
+    protected ImmunizationMonitoringService $monitoringService;
 
-    public function __construct(DashboardService $dashboardService)
-    {
+    public function __construct(
+        DashboardService $dashboardService,
+        ImmunizationMonitoringService $monitoringService
+    ) {
         $this->dashboardService = $dashboardService;
+        $this->monitoringService = $monitoringService;
         parent::__construct($dashboardService);
     }
 
@@ -43,20 +48,20 @@ class DashboardController extends Controller
         }
 
         // Admin dashboard statistics
-        $dashboardData = $this->dashboardService->getDashboardData(
-            $user->can('manage users'),
-            $user->can('manage roles'),
-            $user->can('manage permissions')
-        );
+        $canManageUsers = $user->can('manage users');
+        $canViewMonitoring = $user->can('manage master data');
+        $dashboardData = $this->dashboardService->getDashboardData($canManageUsers);
+        $operationalOverview = $canViewMonitoring
+            ? $this->monitoringService->operationalOverview()
+            : [];
 
         return view('dashboard', [
-            'canManageUsers' => $user->can('manage users'),
+            'canManageUsers' => $canManageUsers,
+            'canViewMonitoring' => $canViewMonitoring,
             'activeRole' => $activeRole,
-            'accountStatus' => $dashboardData['accountStatus'],
             'cbimsStats' => $dashboardData['cbimsStats'],
-            'immunizationSummary' => $dashboardData['immunizationSummary'],
             'recentUsers' => $dashboardData['recentUsers'],
-            'stats' => $dashboardData['stats'],
+            ...$operationalOverview,
         ]);
     }
 }

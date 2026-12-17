@@ -169,7 +169,7 @@
                                 <th scope="col" class="px-4 py-3 font-semibold">Gender</th>
                                 <th scope="col" class="px-4 py-3 font-semibold">Date of Birth</th>
                                 <th scope="col" class="px-4 py-3 font-semibold">Age</th>
-                                <th scope="col" class="px-4 py-3 font-semibold">Village</th>
+                                <th scope="col" class="px-4 py-3 font-semibold">Village / Tract</th>
                                 <th scope="col" class="px-4 py-3 font-semibold">Parent Name</th>
                                 <th scope="col" class="px-4 py-3 font-semibold">Status</th>
                                 <th scope="col" class="px-4 py-3 text-right font-semibold">Action</th>
@@ -197,7 +197,9 @@
                                     <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-600">{{ $child->sexValue?->label ?? '—' }}</td>
                                     <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-600">{{ $child->date_of_birth?->format('d M Y') }}</td>
                                     <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-600">{{ $child->age_label ?? '—' }}</td>
-                                    <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-600">{{ $activeAddress?->ward?->name ?? $child->guardian?->ward?->name ?? '—' }}</td>
+                                    <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-600">
+                                        {{ $child->village_name ? $child->village_name.' · ' : '' }}{{ $activeAddress?->ward?->name ?? $child->guardian?->ward?->name ?? '—' }}
+                                    </td>
                                     <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-600">{{ $child->guardian?->full_name ?: $child->guardian?->user?->name ?: $child->guardian?->user?->email ?: '—' }}</td>
                                     <td class="whitespace-nowrap px-4 py-3">
                                         @if ($child->overdue_schedule_count > 0)

@@ -85,7 +85,7 @@ class VaccinationRecordService extends Common
                     $record->dose_number,
                     $record->administered_at?->format('Y-m-d') ?? '',
                     $record->administeredBy?->name ?? '',
-                    $record->verified_by_user_id ? 'Verified' : 'Recorded',
+                    $record->verified_by_user_id ? 'Verified' : 'Unverified',
                 ];
             })
             ->all();

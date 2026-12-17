@@ -132,7 +132,7 @@ class VaccinationRecordController extends Controller
                     'Dose Number',
                     'Date Given',
                     'Health Worker',
-                    'Status',
+                    'Verification Status',
                 ]);
 
                 foreach ($rows as $row) {

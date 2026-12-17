@@ -13,11 +13,18 @@
     aria-label="Main navigation"
 >
     <div class="flex h-[4.5rem] items-center gap-3 border-b border-slate-800 px-5">
-        <span class="relative h-8 w-8 shrink-0 overflow-hidden rounded-lg bg-white" aria-hidden="true">
-            <img src="{{ asset('images/cbims/logo.svg') }}" alt="" class="absolute left-0 top-0 h-8 w-auto max-w-none">
-        </span>
-        <span class="truncate text-sm font-semibold tracking-wide text-white" :class="{ 'lg:hidden': sidebarCollapsed }">
-            {{ config('app.name', 'Workspace') }}
+        <img
+            src="{{ asset('images/cbims/cbims_logo.png') }}"
+            alt=""
+            class="h-10 w-auto shrink-0 object-contain"
+            :class="{ 'lg:h-8': sidebarCollapsed }"
+        >
+        <span class="min-w-0" :class="{ 'lg:hidden': sidebarCollapsed }">
+            <span class="block text-sm font-extrabold leading-tight tracking-tight text-white">CBIMS</span>
+            <span class="block text-[9px] leading-tight text-slate-400">
+                Child-Based Immunization<br>
+                Management System
+            </span>
         </span>
     </div>
 
@@ -34,10 +41,6 @@
                 <a href="{{ route('role.my-villages.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.my-villages.*')])>
                     <x-icon name="map-pin" class="h-[18px] w-[18px] shrink-0" />
                     <span :class="{ 'lg:hidden': sidebarCollapsed }">My Villages</span>
-                </a>
-                <a href="{{ route('role.my-immunization-monitoring.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.my-immunization-monitoring.*')])>
-                    <x-icon name="activity" class="h-[18px] w-[18px] shrink-0" />
-                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Immunization Monitoring</span>
                 </a>
                 <a href="{{ route('role.children.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.children.*')])>
                     <x-icon name="users-round" class="h-[18px] w-[18px] shrink-0" />
@@ -115,12 +118,6 @@
                 </a>
             @endcan
             @can('manage master data')
-                <a href="{{ route('role.immunization-monitoring.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.immunization-monitoring.*')]) :title="sidebarCollapsed ? 'Immunization Monitoring' : null">
-                    <x-icon name="calendar-check" class="h-[18px] w-[18px] shrink-0" />
-                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Immunization Monitoring</span>
-                </a>
-            @endcan
-            @can('manage master data')
     <a href="{{ route('role.health-education.index') }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.health-education.*')]) :title="sidebarCollapsed ? 'Health Education' : null">
         <x-icon name="book-open" class="h-[18px] w-[18px] shrink-0" />
         <span :class="{ 'lg:hidden': sidebarCollapsed }">Health Education</span>
@@ -158,13 +155,6 @@
             </nav>
         @endcan
 
-        <p class="sidebar-label mt-8" :class="{ 'lg:hidden': sidebarCollapsed }">Account</p>
-        <nav class="space-y-1" aria-label="Account">
-            <a href="{{ \App\Support\AdminDashboardAccess::profileUrlFor(auth()->user()) }}" @click="sidebarOpen = false" @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('profile.*', 'role.profile*')]) :title="sidebarCollapsed ? 'My profile' : null">
-                <x-icon name="user-round" class="h-[18px] w-[18px] shrink-0" />
-                <span :class="{ 'lg:hidden': sidebarCollapsed }">My profile</span>
-            </a>
-        </nav>
         @endif
     </div>
 

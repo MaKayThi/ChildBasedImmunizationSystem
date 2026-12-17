@@ -150,7 +150,7 @@
 
                             <div class="shrink-0 text-right">
                                 <p class="text-sm font-semibold text-slate-800">
-                                    {{ number_format($item->requested_quantity) }} requested
+                                    {{ number_format($item->requested_quantity) }} Quentities
                                 </p>
 
                                 @if ($item->approved_quantity !== null)

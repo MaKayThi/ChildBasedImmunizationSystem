@@ -105,6 +105,12 @@ class StoreHealthWorkerChildRequest extends FormRequest
                 Rule::in($wardIds->all()),
             ],
 
+            'village_name' => [
+                'required',
+                'string',
+                'max:150',
+            ],
+
             'address_detail' => [
                 'nullable',
                 'string',
