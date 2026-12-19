@@ -9,7 +9,7 @@ class Address extends BaseModel
 {
     protected $fillable = [
         'country_id', 'state_id', 'district_id', 'township_id', 'ward_id', 'street_id',
-        'address_line_1', 'address_line_2', 'building_name', 'unit_number',
+        'building_name', 'unit_number',
         'postal_code', 'landmark', 'latitude', 'longitude', 'is_default',
     ];
 

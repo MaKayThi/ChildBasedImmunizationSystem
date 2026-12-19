@@ -18,8 +18,8 @@
         : [];
 @endphp
 
-@section('title', $isEditing ? 'Edit Vaccination Session' : 'Create Vaccination Session')
-@section('description', 'Plan a vaccination session for one of your assigned villages.')
+@section('title', $isEditing ? 'Edit Vaccination Session' : '')
+@section('description', '')
 
 @section('content')
 <section class="mx-auto max-w-5xl space-y-5" aria-labelledby="vaccination-session-form-heading">

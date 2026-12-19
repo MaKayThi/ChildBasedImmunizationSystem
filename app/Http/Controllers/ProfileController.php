@@ -47,12 +47,27 @@ class ProfileController extends Controller
             ->with(['country', 'state', 'district', 'township', 'ward'])
             ->latest()
             ->get();
+        $userAddresses = $user->userAddresses()
+            ->where('is_active', true)
+            ->whereNull('ended_at')
+            ->orderByDesc('is_primary')
+            ->get()
+            ->keyBy('ward_id');
 
         $editingAddressId = $request->query('edit_address');
 
         $address = $editingAddressId
             ? $user->addresses()->findOrFail($editingAddressId)
             : new Address();
+        $addressDetail = $address->exists
+            ? $userAddresses->get($address->ward_id)?->address_detail
+            : $userAddresses->first()?->address_detail;
+        $addressDetail ??= collect([
+            $address->building_name,
+            $address->unit_number,
+            $address->postal_code,
+            $address->landmark,
+        ])->filter()->implode(', ');
 
         $countryId = old('country_id', $address->country_id);
         $stateId = old('state_id', $address->state_id);
@@ -62,6 +77,8 @@ class ProfileController extends Controller
         return view('profile.edit', [
             'user' => $user,
             'addresses' => $addresses,
+            'userAddressesByWard' => $userAddresses,
+            'addressDetail' => $addressDetail,
             'countries' => Country::query()->orderBy('name')->get(),
             'locationOptions' => [
                 'state_id' => $countryId

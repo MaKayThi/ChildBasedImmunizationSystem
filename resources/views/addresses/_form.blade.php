@@ -1,7 +1,7 @@
 @csrf
 <div class="surface-card grid gap-4 p-5 sm:grid-cols-2 sm:p-6" x-data="addressForm()">
     <div>
-        <label class="field-label" for="country_id">Country</label>
+        <label class="field-label" for="country_id">Country <span class="text-rose-600">*</span></label>
         <select class="input-control" id="country_id" name="country_id" required x-ref="country" @change="load('states', $event.target.value, 'state_id')">
             <option value="">Select country</option>
             @foreach ($countries as $country)
@@ -17,8 +17,8 @@
         'ward_id' => ['Ward / Village tract', 'wards'],
     ] as $field => [$label, $endpoint])
         <div>
-            <label class="field-label" for="{{ $field }}">{{ $label }}</label>
-            <select class="input-control" id="{{ $field }}" name="{{ $field }}" data-location-select="{{ $endpoint }}" @change="changed('{{ $field }}', $event.target.value)">
+            <label class="field-label" for="{{ $field }}">{{ $label }} <span class="text-rose-600">*</span></label>
+            <select class="input-control" id="{{ $field }}" name="{{ $field }}" required data-location-select="{{ $endpoint }}" @change="changed('{{ $field }}', $event.target.value)">
                 <option value="">Select {{ strtolower($label) }}</option>
                 @foreach ($locationOptions[$field] as $option)
                     <option value="{{ $option->id }}" @selected(old($field, $address->$field) == $option->id)>
@@ -29,21 +29,11 @@
             <x-input-error :messages="$errors->get($field)" />
         </div>
     @endforeach
-    <div>
-        <label class="field-label" for="building_name">Building name</label>
-        <input class="input-control" id="building_name" name="building_name" value="{{ old('building_name', $address->building_name) }}">
-    </div>
-    <div>
-        <label class="field-label" for="unit_number">Unit / Room</label>
-        <input class="input-control" id="unit_number" name="unit_number" value="{{ old('unit_number', $address->unit_number) }}">
-    </div>
-    <div>
-        <label class="field-label" for="postal_code">Postal code</label>
-        <input class="input-control" id="postal_code" name="postal_code" value="{{ old('postal_code', $address->postal_code) }}">
-    </div>
-    <div>
-        <label class="field-label" for="landmark">Landmark</label>
-        <input class="input-control" id="landmark" name="landmark" value="{{ old('landmark', $address->landmark) }}">
+    <div class="sm:col-span-2">
+        <label class="field-label" for="address_detail">Address Detail</label>
+        <textarea class="input-control min-h-24" id="address_detail" name="address_detail" maxlength="255" rows="3" placeholder="House number, street, building, nearby landmark, or other residential details">{{ old('address_detail', $addressDetail ?? '') }}</textarea>
+        <p class="mt-1 text-xs text-slate-500">Optional. Add details that help identify your home within the selected ward / village tract.</p>
+        <x-input-error :messages="$errors->get('address_detail')" />
     </div>
     <div class="sm:col-span-2">
         <label class="inline-flex items-center gap-2 text-sm text-slate-700">

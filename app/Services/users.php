@@ -5,9 +5,11 @@ namespace App\Services;
 use App\Models\Role;
 use App\Models\User;
 use App\Repositories\UserRepository;
+use App\Support\ParentPortalAccess;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class users extends common
 {
@@ -125,6 +127,12 @@ class users extends common
             ->where('guard_name', 'web')
             ->whereKey($roleIds)
             ->get();
+
+        if ($roles->contains(fn (Role $role): bool => Str::slug($role->name) === 'health-worker')) {
+            $roles = $roles
+                ->reject(fn (Role $role): bool => ParentPortalAccess::isParentRole($role))
+                ->values();
+        }
 
         $user->syncRoles($roles);
     }

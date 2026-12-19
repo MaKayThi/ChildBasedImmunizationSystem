@@ -89,7 +89,13 @@ class ChildManagementRepository extends BaseRepository implements ChildManagemen
             ->with($this->getEagerLoads())
             ->with([
                 'guardian.user.userAddresses' => fn (HasMany $addressQuery) => $addressQuery
-                    ->whereIn('ward_id', $wardIds)->where('is_active', true)->whereNull('ended_at')->with('ward'),
+                    ->whereIn('ward_id', $wardIds)
+                    ->where('is_active', true)
+                    ->whereNull('ended_at')
+                    ->with('ward.township.district.state.country'),
+                'guardian.user.addresses' => fn ($addressQuery) => $addressQuery
+                    ->with(['ward.township.district.state.country'])
+                    ->latest(),
                 'guardian.ward',
                 'schedules.vaccine',
                 'vaccinationRecords.vaccine',
@@ -310,6 +316,7 @@ class ChildManagementRepository extends BaseRepository implements ChildManagemen
             'sex_value_id' => $registration->sex_value_id,
             'birth_weight' => $registration->birth_weight,
             'place_of_birth' => $registration->place_of_birth,
+            'birth_registration_number' => $registration->birth_registration_number,
         ]);
 
         UserAddress::firstOrCreate(

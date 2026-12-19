@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Role;
+use App\Support\AdminDashboardAccess;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -60,12 +61,13 @@ class UserManagementRequest extends FormRequest
                 ->filter()
                 ->map(fn ($id) => (int) $id)
                 ->all();
+            $user = $this->user();
 
-            if ($roleIds === []) {
+            if ($roleIds === [] || ! $user || AdminDashboardAccess::isSuperAdmin($user)) {
                 return;
             }
 
-            $allowedPermissionIds = $this->user()->getAllPermissions()->modelKeys();
+            $allowedPermissionIds = $user->getAllPermissions()->modelKeys();
             $hasUnmanageablePermissions = Role::query()
                 ->with('permissions')
                 ->whereIn('id', $roleIds)

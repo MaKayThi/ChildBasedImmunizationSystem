@@ -8,6 +8,8 @@ use App\Models\Country;
 use App\Models\District;
 use App\Models\State;
 use App\Models\Township;
+use App\Models\User;
+use App\Models\UserAddress;
 use App\Models\Ward;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,6 +26,12 @@ class AddressController extends Controller
                 ->with(['country', 'state', 'district', 'township', 'ward'])
                 ->latest()
                 ->paginate(10),
+            'userAddressesByWard' => $request->user()->userAddresses()
+                ->where('is_active', true)
+                ->whereNull('ended_at')
+                ->orderByDesc('is_primary')
+                ->get()
+                ->keyBy('ward_id'),
         ]);
     }
 
@@ -38,19 +46,23 @@ class AddressController extends Controller
                 'ward_id' => collect(),
             ],
             'address' => new Address(),
+            'addressDetail' => '',
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
         $data = $this->validatedData($request);
+        $addressData = $data;
+        unset($addressData['address_detail']);
 
-        DB::transaction(function () use ($request, &$data): void {
+        DB::transaction(function () use ($request, $data, $addressData): void {
             if ($data['is_default'] ?? false) {
                 $request->user()->addresses()->update(['is_default' => false]);
             }
 
-            $request->user()->addresses()->create($data);
+            $address = $request->user()->addresses()->create($addressData);
+            $this->syncUserAddress($request->user(), $address, $data);
         });
 
         return redirect('/profile')->with('success', 'Address saved.');
@@ -61,9 +73,22 @@ class AddressController extends Controller
         $this->ensureOwner($request, $address);
 
         $address->load(['country', 'state', 'district', 'township', 'ward']);
+        $addressDetail = $request->user()->userAddresses()
+            ->where('ward_id', $address->ward_id)
+            ->where('is_active', true)
+            ->whereNull('ended_at')
+            ->orderByDesc('is_primary')
+            ->value('address_detail');
+        $addressDetail ??= collect([
+            $address->building_name,
+            $address->unit_number,
+            $address->postal_code,
+            $address->landmark,
+        ])->filter()->implode(', ');
 
         return view('addresses.edit', [
             'address' => $address,
+            'addressDetail' => $addressDetail,
             'countries' => Country::query()->orderBy('name')->get(),
             'locationOptions' => [
                 'state_id' => $address->country?->states()->orderBy('name')->get() ?? collect(),
@@ -78,13 +103,18 @@ class AddressController extends Controller
     {
         $this->ensureOwner($request, $address);
         $data = $this->validatedData($request);
+        $addressData = $data;
+        unset($addressData['address_detail']);
+        $previousWardId = $address->ward_id;
+        $wasDefault = $address->is_default;
 
-        DB::transaction(function () use ($request, $address, $data): void {
+        DB::transaction(function () use ($request, $address, $data, $addressData, $previousWardId, $wasDefault): void {
             if ($data['is_default'] ?? false) {
                 $request->user()->addresses()->where('id', '!=', $address->getKey())->update(['is_default' => false]);
             }
 
-            $address->update($data);
+            $address->update($addressData);
+            $this->syncUserAddress($request->user(), $address, $data, $previousWardId, $wasDefault);
         });
 
         return redirect('/profile')->with('success', 'Address updated.');
@@ -102,14 +132,11 @@ class AddressController extends Controller
     {
         $data = $request->validate([
             'country_id' => ['required', 'exists:countries,id'],
-            'state_id' => ['nullable', 'exists:states,id'],
-            'district_id' => ['nullable', 'exists:districts,id'],
-            'township_id' => ['nullable', 'exists:townships,id'],
-            'ward_id' => ['nullable', 'exists:wards,id'],
-            'building_name' => ['nullable', 'string', 'max:255'],
-            'unit_number' => ['nullable', 'string', 'max:50'],
-            'postal_code' => ['nullable', 'string', 'max:20'],
-            'landmark' => ['nullable', 'string', 'max:255'],
+            'state_id' => ['required', 'exists:states,id'],
+            'district_id' => ['required', 'exists:districts,id'],
+            'township_id' => ['required', 'exists:townships,id'],
+            'ward_id' => ['required', 'exists:wards,id'],
+            'address_detail' => ['nullable', 'string', 'max:255'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'is_default' => ['sometimes', 'boolean'],
@@ -119,6 +146,49 @@ class AddressController extends Controller
         $data['is_default'] = $request->boolean('is_default');
 
         return $data;
+    }
+
+    private function syncUserAddress(
+        User $user,
+        Address $address,
+        array $data,
+        ?int $previousWardId = null,
+        bool $wasDefault = false
+    ): void
+    {
+        if ($data['is_default']) {
+            $user->userAddresses()
+                ->where('is_active', true)
+                ->whereNull('ended_at')
+                ->update(['is_primary' => false]);
+        } elseif ($wasDefault && $previousWardId) {
+            $user->userAddresses()
+                ->where('ward_id', $previousWardId)
+                ->where('is_active', true)
+                ->whereNull('ended_at')
+                ->update(['is_primary' => false]);
+        }
+
+        $userAddress = $user->userAddresses()
+            ->where('ward_id', $address->ward_id)
+            ->where('is_active', true)
+            ->whereNull('ended_at')
+            ->first();
+
+        if (! $userAddress) {
+            $userAddress = new UserAddress([
+                'user_id' => $user->getKey(),
+                'ward_id' => $address->ward_id,
+                'assigned_at' => today()->toDateString(),
+                'is_active' => true,
+            ]);
+        }
+
+        $userAddress->address_detail = $data['address_detail'] ?? null;
+        if ($data['is_default'] || ! $userAddress->exists || ($wasDefault && $previousWardId === $address->ward_id)) {
+            $userAddress->is_primary = $data['is_default'];
+        }
+        $userAddress->save();
     }
 
     private function assertHierarchy(array $data): void

@@ -16,7 +16,10 @@ class PasswordResetTest extends TestCase
     {
         $response = $this->get('/forgot-password');
 
-        $response->assertStatus(200);
+        $response->assertOk()
+            ->assertSee('images/cbims/cbims_logo.png')
+            ->assertSee('Child-Based Immunization')
+            ->assertSee('images/cbims/hero-vaccination.png');
     }
 
     public function test_reset_password_link_can_be_requested(): void

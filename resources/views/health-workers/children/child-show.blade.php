@@ -4,7 +4,29 @@
 @section('description', '')
 
 @section('content')
-@php($activeAddress = $child->guardian?->user?->userAddresses?->first())
+@php
+    $user = $child->guardian?->user;
+    $profileAddress = $user?->addresses?->firstWhere('is_default', true)
+        ?? $user?->addresses?->first();
+    $activeUserAddress = $user?->userAddresses?->firstWhere('ward_id', $profileAddress?->ward_id)
+        ?? $user?->userAddresses?->firstWhere('is_primary', true)
+        ?? $user?->userAddresses?->first();
+    $ward = $profileAddress?->ward
+        ?? $activeUserAddress?->ward
+        ?? $child->guardian?->ward;
+    $addressDetail = $activeUserAddress?->address_detail;
+    if (! filled($addressDetail)) {
+        $addressDetail = collect([
+            $profileAddress?->building_name,
+            $profileAddress?->unit_number,
+            $profileAddress?->landmark,
+        ])->map(fn ($detail) => trim((string) $detail))->filter()->unique()->implode(', ');
+    }
+    $fullAddress = collect([
+        $addressDetail,
+        $ward?->name ?: $child->village_name,
+    ])->map(fn ($detail) => trim((string) $detail))->filter()->unique()->implode(', ');
+@endphp
 <section class="mx-auto max-w-5xl space-y-5" aria-labelledby="child-details-heading">
     <a href="{{ route('role.children.index', ['tab' => 'children']) }}" class="inline-flex items-center gap-2 text-sm font-medium text-sky-700 hover:text-sky-900">
         <x-icon name="arrow-left" class="h-4 w-4" /> Back to Children List
@@ -15,7 +37,7 @@
             <p class="text-xs font-semibold uppercase tracking-[0.14em] text-sky-700">CH-{{ str_pad((string) $child->child_id, 3, '0', STR_PAD_LEFT) }}</p>
             <h2 id="child-details-heading" class="mt-1 text-xl font-semibold text-slate-900">{{ $child->full_name }}</h2>
             <p class="mt-1 text-sm text-slate-500">
-                {{ $child->village_name ? $child->village_name.' · ' : '' }}{{ $activeAddress?->ward?->name ?? $child->guardian?->ward?->name ?? 'Village unavailable' }}
+                {{ $fullAddress ?: ($child->village_name ?: 'Address unavailable') }}
             </p>
         </div>
         @if ($child->schedules->contains(fn ($schedule) => ! $schedule->completed_at && ! $schedule->isSkippedAt(today()) && $schedule->due_date && $schedule->due_date->lte(today())))
@@ -38,7 +60,8 @@
                 <div class="flex justify-between gap-4 border-b border-slate-100 pb-3"><dt class="text-sm text-slate-500">Date of birth</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $child->date_of_birth?->format('d M Y') ?? '—' }}</dd></div>
                 <div class="flex justify-between gap-4 border-b border-slate-100 pb-3"><dt class="text-sm text-slate-500">Age</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $child->age_label ?? '—' }}</dd></div>
                 <div class="flex justify-between gap-4 border-b border-slate-100 pb-3"><dt class="text-sm text-slate-500">Gender</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $child->sexValue?->label ?? 'Not recorded' }}</dd></div>
-                <div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Birth weight</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $child->birth_weight ? $child->birth_weight.' kg' : 'Not recorded' }}</dd></div>
+                <div class="flex justify-between gap-4 border-b border-slate-100 pb-3"><dt class="text-sm text-slate-500">Birth weight</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $child->birth_weight ? $child->birth_weight.' kg' : 'Not recorded' }}</dd></div>
+                <!-- <div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Birth registration number</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $child->birth_registration_number ?: 'Not recorded' }}</dd></div> -->
             </dl>
         </section>
 
@@ -49,7 +72,12 @@
                 <div class="flex justify-between gap-4 border-b border-slate-100 pb-3"><dt class="text-sm text-slate-500">Email</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $child->guardian?->email ?? $child->guardian?->user?->email ?? 'Not recorded' }}</dd></div>
                 <div class="flex justify-between gap-4 border-b border-slate-100 pb-3"><dt class="text-sm text-slate-500">Phone</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $child->guardian?->phone ?? $child->guardian?->user?->phone ?? 'Not recorded' }}</dd></div>
                
-                <div class="flex justify-between gap-4 border-b border-slate-100 pb-3"><dt class="text-sm text-slate-500">Village / Tract</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $child->village_name ? $child->village_name.' · ' : '' }}{{ $activeAddress?->ward?->name ?? $child->guardian?->ward?->name ?? 'Not recorded' }}</dd></div>
+                <div class="flex justify-between gap-4 border-b border-slate-100 pb-3">
+                    <dt class="text-sm text-slate-500">Address</dt>
+                    <dd class="max-w-[70%] text-right text-sm font-medium text-slate-800">
+                        {{ $fullAddress ?: ($child->village_name ?: 'Not recorded') }}
+                    </dd>
+                </div>
                 
             </dl>
         </section>

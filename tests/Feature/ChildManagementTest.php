@@ -48,6 +48,11 @@ class ChildManagementTest extends TestCase
             ->assertOk()
             ->assertSee('Register New Child')
             ->assertSee('Submit for Verification')
+            ->assertSee('Child’s full name')
+            ->assertSee('Gender')
+            ->assertSee('Place of birth')
+            ->assertSee('Birth weight (lb)')
+            ->assertSee('Birth registration number (optional)')
             ->assertSee('Immunization Schedule')
             ->assertSee('Health Education')
             ->assertSee('Parent Reported BCG')
@@ -96,6 +101,7 @@ class ChildManagementTest extends TestCase
                 'child_name' => 'My Child',
                 'date_of_birth' => today()->subYears(2)->toDateString(),
                 'birth_weight' => '3.25',
+                'birth_registration_number' => 'BR-2026-001',
                 'prior_vaccinations' => [[
                     'vaccine_id' => $vaccine->vaccine_id,
                     'dose_number' => 2,
@@ -109,6 +115,7 @@ class ChildManagementTest extends TestCase
             ->where('child_name', 'My Child')
             ->firstOrFail();
         $this->assertSame(ChildRegistration::STATUS_PENDING, $registration->status);
+        $this->assertSame('BR-2026-001', $registration->birth_registration_number);
         $this->assertDatabaseHas('child_registration_vaccinations', [
             'registration_id' => $registration->registration_id,
             'vaccine_id' => $vaccine->vaccine_id,
@@ -474,6 +481,13 @@ class ChildManagementTest extends TestCase
     {
         [$worker, $parent, $assignedWard] = $this->createUsersAndWards();
         $child = $this->createChildForParent($parent, $assignedWard, 'Assigned Child Details');
+        $parent->userAddresses()
+            ->where('ward_id', $assignedWard->id)
+            ->update(['address_detail' => 'House 23, Kan Street, near the clinic']);
+        $parent->addresses()
+            ->where('ward_id', $assignedWard->id)
+            ->update(['landmark' => 'Legacy landmark duplicate']);
+        $child->update(['village_name' => 'Old village detail duplicate']);
 
         $this->actingAs($worker)
             ->get(route('role.children.index', ['roleSlug' => 'health-worker', 'tab' => 'children']))
@@ -483,7 +497,10 @@ class ChildManagementTest extends TestCase
         $this->actingAs($worker)
             ->get(route('role.children.records.show', ['roleSlug' => 'health-worker', 'child' => $child]))
             ->assertOk()
-            ->assertSee('Assigned Child Details');
+            ->assertSee('Assigned Child Details')
+            ->assertSee('House 23, Kan Street, near the clinic')
+            ->assertDontSee('Legacy landmark duplicate')
+            ->assertDontSee('Old village detail duplicate');
     }
 
     public function test_health_worker_can_register_a_child_in_an_assigned_village(): void
@@ -805,7 +822,6 @@ class ChildManagementTest extends TestCase
             'district_id' => $district->id,
             'township_id' => $township->id,
             'ward_id' => $assignedWard->id,
-            'address_line_1' => 'Parent profile address',
             'is_default' => true,
         ]);
 

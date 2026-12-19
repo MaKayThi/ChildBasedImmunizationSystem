@@ -26,21 +26,15 @@
     @enderror
 
     <div class="grid gap-4 sm:grid-cols-2">
-        <label class="sm:col-span-2">
+        <label>
             <span class="mb-1.5 block text-sm font-medium text-slate-700">Child’s full name <span class="text-rose-600">*</span></span>
-            <input type="text" name="child_name" value="{{ old('child_name', $registration?->child_name) }}" maxlength="150" required class="input-control" autocomplete="name">
+            <input type="text" name="child_name" value="{{ old('child_name', $registration?->child_name) }}" maxlength="150" required class="input-control" autocomplete="name" placeholder="Enter child’s full name">
             @error('child_name')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror
         </label>
 
         <label>
-            <span class="mb-1.5 block text-sm font-medium text-slate-700">Date of birth <span class="text-rose-600">*</span></span>
-            <input type="date" name="date_of_birth" value="{{ old('date_of_birth', $registration?->date_of_birth?->format('Y-m-d')) }}" max="{{ today()->toDateString() }}" min="{{ today()->subYears(18)->addDay()->toDateString() }}" required class="input-control">
-            @error('date_of_birth')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror
-        </label>
-
-        <label>
-            <span class="mb-1.5 block text-sm font-medium text-slate-700">Gender</span>
-            <select name="sex_value_id" class="input-control">
+            <span class="mb-1.5 block text-sm font-medium text-slate-700">Gender <span class="text-rose-600">*</span></span>
+            <select name="sex_value_id" required class="input-control">
                 <option value="">Select Gender</option>
                 @foreach ($sexOptions as $option)
                     <option value="{{ $option->id }}" @selected((string) old('sex_value_id', $registration?->sex_value_id) === (string) $option->id)>{{ $option->label }}</option>
@@ -50,21 +44,31 @@
         </label>
 
         <label>
+            <span class="mb-1.5 block text-sm font-medium text-slate-700">Date of birth <span class="text-rose-600">*</span></span>
+            <input type="date" name="date_of_birth" value="{{ old('date_of_birth', $registration?->date_of_birth?->format('Y-m-d')) }}" max="{{ today()->toDateString() }}" min="{{ today()->subYears(18)->addDay()->toDateString() }}" required class="input-control">
+            @error('date_of_birth')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror
+        </label>
+
+        <label>
+            <span class="mb-1.5 block text-sm font-medium text-slate-700">Place of birth</span>
+            <input type="text" name="place_of_birth" value="{{ old('place_of_birth', $registration?->place_of_birth) }}" maxlength="200" class="input-control" placeholder="Enter hospital, clinic, or city of birth">
+            @error('place_of_birth')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror
+        </label>
+
+        <label>
             <span class="mb-1.5 block text-sm font-medium text-slate-700">Birth weight (lb)</span>
-            <input type="number" name="birth_weight" value="{{ old('birth_weight', $registration?->birth_weight) }}" min="1" max="15" step="0.1" class="input-control" inputmode="decimal">
+            <div class="flex gap-2">
+                <input id="birth_weight" type="number" name="birth_weight" value="{{ old('birth_weight', $registration?->birth_weight) }}" min="1" max="15" step="0.1" class="input-control min-w-0 flex-1" inputmode="decimal" placeholder="Enter birth weight in lbs (e.g. 7.2)">
+                <button type="button" data-birth-weight-step="-1" aria-label="Decrease birth weight" class="btn-secondary !h-10 !min-h-0 !w-10 !px-0 !py-0">−</button>
+                <button type="button" data-birth-weight-step="1" aria-label="Increase birth weight" class="btn-secondary !h-10 !min-h-0 !w-10 !px-0 !py-0">+</button>
+            </div>
             @error('birth_weight')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror
         </label>
 
-         <label>
-                    <span class="field-label">Phone Number <span class="text-rose-600">*</span></span>
-                    <input type="tel" name="guardian_phone" value="{{ old('guardian_phone') }}" maxlength="30" required class="input-control" autocomplete="tel" placeholder="09XXXXXXXXX">
-                    @error('guardian_phone')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror
-                </label>
-
-        <label class="sm:col-span-2">
-            <span class="mb-1.5 block text-sm font-medium text-slate-700">Place of birth</span>
-            <input type="text" name="place_of_birth" value="{{ old('place_of_birth', $registration?->place_of_birth) }}" maxlength="200" class="input-control">
-            @error('place_of_birth')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror
+        <label>
+            <span class="mb-1.5 block text-sm font-medium text-slate-700">Birth registration number (optional)</span>
+            <input type="text" name="birth_registration_number" value="{{ old('birth_registration_number', $registration?->birth_registration_number) }}" maxlength="100" class="input-control" placeholder="Enter birth certificate number">
+            @error('birth_registration_number')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror
         </label>
 
         <div class="sm:col-span-2 rounded-xl border border-sky-100 bg-sky-50/60 p-4">
@@ -144,6 +148,16 @@
         const vaccinationList = document.getElementById('prior-vaccination-list');
         const vaccinationTemplate = document.getElementById('prior-vaccination-template');
         const addVaccinationButton = document.getElementById('add-prior-vaccination');
+        const birthWeightInput = document.getElementById('birth_weight');
+
+        document.querySelectorAll('[data-birth-weight-step]').forEach((button) => {
+            button.addEventListener('click', () => {
+                if (!birthWeightInput) return;
+                const current = Number.parseFloat(birthWeightInput.value) || 0;
+                const next = Math.min(15, Math.max(1, current + Number(button.dataset.birthWeightStep)));
+                birthWeightInput.value = next.toFixed(1);
+            });
+        });
 
         if (vaccinationList && vaccinationTemplate && addVaccinationButton) {
             addVaccinationButton.addEventListener('click', () => {

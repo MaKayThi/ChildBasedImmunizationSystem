@@ -23,6 +23,7 @@ class ChildRegistration extends BaseModel
         'sex_value_id',
         'birth_weight',
         'place_of_birth',
+        'birth_registration_number',
         'reported_vaccine_id',
         'reported_dose_number',
         'status',

@@ -28,7 +28,16 @@ class ProfileTest extends TestCase
 
         $response->assertOk()
             ->assertDontSee('name="address_line_1"', false)
-            ->assertDontSee('name="address_line_2"', false);
+            ->assertDontSee('name="address_line_2"', false)
+            ->assertSee('name="address_detail"', false)
+            ->assertDontSee('name="building_name"', false)
+            ->assertDontSee('name="unit_number"', false)
+            ->assertDontSee('name="postal_code"', false)
+            ->assertDontSee('name="landmark"', false)
+            ->assertSee('name="phone"', false)
+            ->assertSee('type="text"', false)
+            ->assertDontSee('name="phone" readonly', false)
+            ->assertDontSee('name="phone" disabled', false);
     }
 
     public function test_profile_address_can_be_saved_without_address_lines(): void
@@ -62,6 +71,7 @@ class ProfileTest extends TestCase
                 'district_id' => $district->id,
                 'township_id' => $township->id,
                 'ward_id' => $ward->id,
+                'address_detail' => 'House 12, Main Street, near clinic',
                 'is_default' => true,
             ])
             ->assertRedirect('/profile')
@@ -71,12 +81,40 @@ class ProfileTest extends TestCase
             'addressable_type' => User::class,
             'addressable_id' => $user->id,
             'ward_id' => $ward->id,
-            'address_line_1' => null,
-            'address_line_2' => null,
+        ]);
+        $this->assertDatabaseHas('user_addresses', [
+            'user_id' => $user->id,
+            'ward_id' => $ward->id,
+            'address_detail' => 'House 12, Main Street, near clinic',
+            'is_primary' => true,
+            'is_active' => true,
+        ]);
+
+        $address = $user->addresses()->firstOrFail();
+        $this->actingAs($user)
+            ->put(route('addresses.update', $address), [
+                'country_id' => $country->id,
+                'state_id' => $state->id,
+                'district_id' => $district->id,
+                'township_id' => $township->id,
+                'ward_id' => $ward->id,
+                'address_detail' => 'Updated house detail',
+                'is_default' => true,
+            ])
+            ->assertRedirect('/profile')
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('user_addresses', [
+            'user_id' => $user->id,
+            'ward_id' => $ward->id,
+            'address_detail' => 'Updated house detail',
+            'is_primary' => true,
+            'is_active' => true,
         ]);
 
         $this->get(route('addresses.index'))
             ->assertOk()
+            ->assertSee('Updated house detail')
             ->assertSee('Profile Address Ward');
     }
 
@@ -89,6 +127,7 @@ class ProfileTest extends TestCase
             ->patch('/profile', [
                 'name' => 'Test User',
                 'email' => 'test@example.com',
+                'phone' => '09123456789',
             ]);
 
         $response
@@ -99,6 +138,7 @@ class ProfileTest extends TestCase
 
         $this->assertSame('Test User', $user->name);
         $this->assertSame('test@example.com', $user->email);
+        $this->assertSame('09123456789', $user->phone);
         $this->assertNull($user->email_verified_at);
     }
 

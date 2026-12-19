@@ -147,30 +147,64 @@
             <x-icon name="moon" class="h-5 w-5" x-show="!dark" />
         </button>
         <main class="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(24rem,0.82fr)]">
-            <section class="relative hidden overflow-hidden bg-slate-950 p-10 text-white lg:flex lg:flex-col lg:justify-between xl:p-14">
-                <div class="absolute -right-36 -top-32 h-[28rem] w-[28rem] rounded-full border border-white/[0.06]"></div>
-                <div class="absolute -right-20 -top-16 h-[22rem] w-[22rem] rounded-full border border-white/[0.08]"></div>
-                <a href="{{ route('home') }}" class="relative z-10 inline-flex w-fit items-center gap-3">
-                    <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500">
-                        <x-icon name="layers" class="h-5 w-5" />
-                    </span>
-                    <span class="text-sm font-semibold tracking-wide">{{ config('app.name', 'Workspace') }}</span>
-                </a>
-                <div class="relative z-10 max-w-xl">
-                    <p class="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-indigo-300">Administration</p>
-                    <h1 class="text-4xl font-semibold leading-tight tracking-tight xl:text-5xl">Everything in order.<br>Room to move faster.</h1>
-                    <p class="mt-5 max-w-md text-base leading-7 text-slate-400">A clear, focused workspace for managing access and keeping your team moving.</p>
-                </div>
-                <p class="relative z-10 text-xs text-slate-500">Secure access to your workspace</p>
+            <section @class([
+                'relative hidden overflow-hidden p-10 lg:flex lg:flex-col lg:justify-between xl:p-14',
+                'bg-gradient-to-br from-[#f7fbff] via-[#eaf4ff] to-[#dcecff] text-slate-900' => request()->routeIs('password.request'),
+                'bg-slate-950 text-white' => ! request()->routeIs('password.request'),
+            ])>
+                @if (request()->routeIs('password.request'))
+                    <div class="absolute -right-36 -top-32 h-[28rem] w-[28rem] rounded-full border border-white/[0.06]"></div>
+                    <div class="absolute -right-20 -top-16 h-[22rem] w-[22rem] rounded-full border border-white/[0.08]"></div>
+                    <a href="{{ route('home') }}" class="relative z-10 inline-flex w-fit items-center gap-3 rounded-xl bg-white/90 px-3 py-2 shadow-sm">
+                        <img src="{{ asset('images/cbims/cbims_logo.png') }}" alt="CBIMS Logo" class="h-12 w-auto object-contain">
+                        <span>
+                            <span class="block text-base font-extrabold leading-tight tracking-tight text-slate-800">CBIMS</span>
+                            <span class="block text-[10px] leading-tight text-slate-500">Child-Based Immunization<br>Management System</span>
+                        </span>
+                    </a>
+                    <div class="relative z-10 flex flex-1 items-center justify-center py-8">
+                        <img
+                            src="{{ asset('images/cbims/hero-vaccination.png') }}"
+                            alt="A healthcare worker vaccinates a child with her mother nearby"
+                            class="max-h-[68vh] w-full max-w-[760px] object-contain drop-shadow-2xl"
+                        >
+                    </div>
+                    <p class="relative z-10 text-xs text-slate-400">Protecting children through timely immunization</p>
+                @else
+                    <div class="absolute -right-36 -top-32 h-[28rem] w-[28rem] rounded-full border border-white/[0.06]"></div>
+                    <div class="absolute -right-20 -top-16 h-[22rem] w-[22rem] rounded-full border border-white/[0.08]"></div>
+                    <a href="{{ route('home') }}" class="relative z-10 inline-flex w-fit items-center gap-3">
+                        <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500">
+                            <x-icon name="layers" class="h-5 w-5" />
+                        </span>
+                        <span class="text-sm font-semibold tracking-wide">{{ config('app.name', 'Workspace') }}</span>
+                    </a>
+                    <div class="relative z-10 max-w-xl">
+                        <p class="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-indigo-300">Administration</p>
+                        <h1 class="text-4xl font-semibold leading-tight tracking-tight xl:text-5xl">Everything in order.<br>Room to move faster.</h1>
+                        <p class="mt-5 max-w-md text-base leading-7 text-slate-400">A clear, focused workspace for managing access and keeping your team moving.</p>
+                    </div>
+                    <p class="relative z-10 text-xs text-slate-500">Secure access to your workspace</p>
+                @endif
             </section>
 
             <section class="flex min-h-screen flex-col items-center justify-center px-5 py-10 sm:px-8">
-                <a href="{{ route('home') }}" class="mb-8 inline-flex items-center gap-2.5 lg:hidden">
-                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white">
-                        <x-icon name="layers" class="h-[18px] w-[18px]" />
-                    </span>
-                    <span class="text-sm font-semibold">{{ config('app.name', 'Workspace') }}</span>
-                </a>
+                @if (request()->routeIs('password.request'))
+                    <a href="{{ route('home') }}" class="mb-8 inline-flex items-center gap-3 rounded-xl bg-white/90 px-3 py-2 shadow-sm lg:hidden">
+                        <img src="{{ asset('images/cbims/cbims_logo.png') }}" alt="CBIMS Logo" class="h-10 w-auto object-contain">
+                        <span>
+                            <span class="block text-sm font-extrabold leading-tight tracking-tight text-slate-800">CBIMS</span>
+                            <span class="block text-[10px] leading-tight text-slate-500">Child-Based Immunization<br>Management System</span>
+                        </span>
+                    </a>
+                @else
+                    <a href="{{ route('home') }}" class="mb-8 inline-flex items-center gap-2.5 lg:hidden">
+                        <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white">
+                            <x-icon name="layers" class="h-[18px] w-[18px]" />
+                        </span>
+                        <span class="text-sm font-semibold">{{ config('app.name', 'Workspace') }}</span>
+                    </a>
+                @endif
                 <div class="w-full max-w-[25rem]">
                     {{ $slot }}
                 </div>

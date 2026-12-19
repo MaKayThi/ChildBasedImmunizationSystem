@@ -70,6 +70,12 @@ class ParentChildRegistrationRequest extends FormRequest
                 'max:200',
             ],
 
+            'birth_registration_number' => [
+                'nullable',
+                'string',
+                'max:100',
+            ],
+
             'prior_vaccinations' => [
                 'nullable',
                 'array',

@@ -263,7 +263,7 @@ class ParentPortalTest extends TestCase
         $this->assertSame(route('home'), AdminDashboardAccess::dashboardUrlFor($parent));
     }
 
-    public function test_parent_role_is_used_for_login_even_when_another_role_is_active(): void
+    public function test_login_dashboard_respects_the_active_role_for_parent_with_multiple_roles(): void
     {
         $parentRole = Role::create(['name' => 'Parent / Guardian', 'guard_name' => 'web']);
         $otherRole = Role::create(['name' => 'Local Administrator', 'guard_name' => 'web']);
@@ -272,10 +272,19 @@ class ParentPortalTest extends TestCase
 
         session(['active_role_id' => $otherRole->id]);
 
-        $this->assertSame(route('home'), AdminDashboardAccess::dashboardUrlFor($parent));
+        $this->assertSame(
+            route('role.dashboard', ['roleSlug' => 'local-administrator']),
+            AdminDashboardAccess::dashboardUrlFor($parent)
+        );
 
         $this->actingAs($parent)
-            ->get(route('home'))
+            ->get(route('role.dashboard', ['roleSlug' => 'local-administrator']))
+            ->assertOk();
+
+        session(['active_role_id' => $parentRole->id]);
+        $this->assertSame(route('home'), AdminDashboardAccess::dashboardUrlFor($parent));
+
+        $this->get(route('home'))
             ->assertOk()
             ->assertSee(route('child-registrations.create'), false)
             ->assertSee(route('parent.children.index'), false)
@@ -576,7 +585,6 @@ class ParentPortalTest extends TestCase
             'township_id' => $ward->township_id,
             'ward_id' => $ward->id,
             'is_default' => true,
-            'address_line_1' => 'Unverified profile address',
         ]);
         $vaccine = Vaccine::create([
             'vaccine_name' => 'Unverified Address Vaccine',

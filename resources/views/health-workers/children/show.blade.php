@@ -42,6 +42,7 @@
             <div><dt class="text-xs font-medium text-slate-500">Sex</dt><dd class="mt-1 text-sm font-semibold text-slate-800">{{ $registration->sexValue?->label ?? 'Not provided' }}</dd></div>
             <div><dt class="text-xs font-medium text-slate-500">Birth weight</dt><dd class="mt-1 text-sm font-semibold text-slate-800">{{ $registration->birth_weight ? $registration->birth_weight.' kg' : 'Not provided' }}</dd></div>
             <div><dt class="text-xs font-medium text-slate-500">Place of birth</dt><dd class="mt-1 text-sm font-semibold text-slate-800">{{ $registration->place_of_birth ?: 'Not provided' }}</dd></div>
+            <div><dt class="text-xs font-medium text-slate-500">Birth registration number</dt><dd class="mt-1 text-sm font-semibold text-slate-800">{{ $registration->birth_registration_number ?: 'Not provided' }}</dd></div>
             <div><dt class="text-xs font-medium text-slate-500">Village</dt><dd class="mt-1 text-sm font-semibold text-slate-800">{{ $registration->ward?->name ?? 'Village unavailable' }}{{ $registration->ward?->township?->name ? ' · '.$registration->ward->township->name : '' }}</dd></div>
         </dl>
         <div class="mt-5 border-t border-slate-100 pt-4">

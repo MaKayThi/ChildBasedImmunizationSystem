@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\Permission;
+use App\Models\Guardian;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\AdminDashboardAccess;
+use App\Support\ParentPortalAccess;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -160,6 +162,79 @@ class AdminDashboardTest extends TestCase
         $this->assertSame($originalPassword, $updated->password);
     }
 
+    public function test_super_admin_can_assign_health_worker_and_remove_parent_access(): void
+    {
+        $manager = $this->createAdminUser();
+        $manager->givePermissionTo(Permission::create([
+            'name' => 'manage system permissions',
+            'guard_name' => 'web',
+        ]));
+        $parentRole = Role::create(['name' => 'Parent / Guardian', 'guard_name' => 'web']);
+        $healthWorkerRole = Role::create(['name' => 'Health Worker', 'guard_name' => 'web']);
+        $healthWorkerRole->givePermissionTo(Permission::create([
+            'name' => 'manage child vaccinations',
+            'guard_name' => 'web',
+        ]));
+        $parent = User::factory()->create(['email_verified_at' => now()]);
+        $parent->assignRole($parentRole);
+        Guardian::create(['user_id' => $parent->id]);
+
+        $this->actingAs($manager)
+            ->get($this->roleRoute('role.users.edit', 'super-admin', ['user' => $parent]))
+            ->assertOk()
+            ->assertSee('Health Worker')
+            ->assertSee('value="'.$healthWorkerRole->id.'"', false);
+
+        $this->put($this->roleRoute('role.users.update', 'super-admin', ['user' => $parent]), [
+            'first_name' => $parent->first_name,
+            'email' => $parent->email,
+            'roles_present' => '1',
+            'roles' => [$parentRole->id, $healthWorkerRole->id],
+        ])
+            ->assertRedirect($this->roleRoute('role.users.show', 'super-admin', ['user' => $parent]))
+            ->assertSessionHasNoErrors();
+
+        $updated = $parent->fresh();
+        $this->assertSame([$healthWorkerRole->id], $updated->roles()->pluck('id')->all());
+        $this->assertFalse(ParentPortalAccess::isParentGuardian($updated));
+        $this->assertSame(
+            route('role.dashboard', ['roleSlug' => 'health-worker']),
+            AdminDashboardAccess::dashboardUrlFor($updated)
+        );
+
+        $this->actingAs($updated)
+            ->get(route('parent.children.index'))
+            ->assertForbidden();
+
+        $this->get(route('role.dashboard', ['roleSlug' => 'health-worker']))
+            ->assertOk();
+    }
+
+    public function test_user_manager_cannot_assign_health_worker_role_with_permissions_they_lack(): void
+    {
+        $manager = $this->createUserManager();
+        $healthWorkerRole = Role::create(['name' => 'Health Worker', 'guard_name' => 'web']);
+        $healthWorkerRole->givePermissionTo(Permission::create([
+            'name' => 'manage child vaccinations',
+            'guard_name' => 'web',
+        ]));
+        $user = User::factory()->create();
+
+        $this->actingAs($manager)
+            ->get($this->roleRoute('role.users.edit', 'user-manager', ['user' => $user]))
+            ->assertOk()
+            ->assertDontSee('value="'.$healthWorkerRole->id.'"', false);
+
+        $this->put($this->roleRoute('role.users.update', 'user-manager', ['user' => $user]), [
+            'first_name' => $user->first_name,
+            'email' => $user->email,
+            'roles_present' => '1',
+            'roles' => [$healthWorkerRole->id],
+        ])
+            ->assertRedirect($this->roleRoute('role.users.edit', 'user-manager', ['user' => $user]))
+            ->assertSessionHasErrors('roles');
+    }
+
     public function test_role_dashboard_requires_the_matching_assigned_role_and_selects_roles_explicitly(): void
     {
         $user = $this->createAdminUser();
@@ -169,7 +244,10 @@ class AdminDashboardTest extends TestCase
         $this->actingAs($user)
             ->get('/super-admin/dashboard')
             ->assertOk()
-            ->assertSee('Active role');
+            ->assertSee('Active role')
+            ->assertDontSee('aria-label="Master Data"', false)
+            ->assertDontSee(route('master-data-categories.index'), false)
+            ->assertDontSee(route('master-data-items.index'), false);
 
         $this->get('/user-administrator/dashboard')->assertForbidden();
         $this->post(route('active-role.update'), ['role_id' => $secondRole->id])

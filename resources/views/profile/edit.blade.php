@@ -120,11 +120,11 @@
                         </div>
                     </div>
 
+                    @php($savedUserAddress = $userAddressesByWard->get($savedAddress->ward_id))
+                    @php($addressDetails = $savedUserAddress?->address_detail ?: collect([$savedAddress->building_name, $savedAddress->unit_number, $savedAddress->postal_code, $savedAddress->landmark])->filter()->implode(', '))
                     <p class="mt-2 text-sm leading-6 text-slate-600">
                         {{ collect([
-                            $savedAddress->address_line_1,
-                            $savedAddress->address_line_2,
-                            $savedAddress->unit_number,
+                            $addressDetails,
                             $savedAddress->ward?->name,
                             $savedAddress->township?->name,
                             $savedAddress->district?->name,
@@ -133,12 +133,6 @@
                             $savedAddress->postal_code,
                         ])->filter()->implode(', ') }}
                     </p>
-
-                    @if ($savedAddress->landmark)
-                        <p class="mt-1 text-xs text-slate-500">
-                            Landmark: {{ $savedAddress->landmark }}
-                        </p>
-                    @endif
                 </div>
             @empty
                 <div class="rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center">

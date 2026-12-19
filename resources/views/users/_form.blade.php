@@ -50,6 +50,7 @@
         <div>
             <h2 class="text-sm font-semibold text-slate-900">Role assignment</h2>
             <p class="mt-1 text-sm text-slate-500">Permissions inherited by this user are based on their assigned roles.</p>
+            <p class="mt-1 text-sm text-slate-500">Assigning Health Worker removes the Parent / Guardian role.</p>
         </div>
         <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{{ $roles->count() }} available</span>
     </div>

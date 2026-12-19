@@ -6,6 +6,7 @@ use App\Http\Requests\UserManagementRequest;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\users;
+use App\Support\AdminDashboardAccess;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -99,11 +100,18 @@ class UserController extends Controller
 
     private function assignableRoles(): Collection
     {
-        $permissionIds = request()->user()->getAllPermissions()->modelKeys();
+        $user = request()->user();
+        $query = Role::query()->where('guard_name', 'web');
 
-        return Role::query()
-            ->where('guard_name', 'web')
-            ->whereDoesntHave('permissions', fn ($query) => $query->whereNotIn('permissions.id', $permissionIds))
+        if (! AdminDashboardAccess::isSuperAdmin($user)) {
+            $permissionIds = $user->getAllPermissions()->modelKeys();
+            $query->whereDoesntHave(
+                'permissions',
+                fn ($query) => $query->whereNotIn('permissions.id', $permissionIds)
+            );
+        }
+
+        return $query
             ->withCount('permissions')
             ->orderBy('name')
             ->get();

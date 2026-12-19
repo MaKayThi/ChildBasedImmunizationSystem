@@ -65,13 +65,11 @@ final class AdminDashboardAccess
     {
         $role = self::activeRole($user);
 
-        if (ParentPortalAccess::isParentGuardian($user)) {
-            return route('home');
+        if ($role && ! ParentPortalAccess::isParentRole($role)) {
+            return route('role.dashboard', ['roleSlug' => self::slugFor($role)]);
         }
 
-        return $role
-            ? route('role.dashboard', ['roleSlug' => self::slugFor($role)])
-            : route('home');
+        return route('home');
     }
 
     public static function profileUrlFor(User $user): string

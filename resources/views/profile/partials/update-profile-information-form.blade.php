@@ -5,7 +5,7 @@
         </h2>
 
         <p class="mt-1 text-sm text-gray-600">
-            {{ __("Update your account's profile information and email address.") }}
+            {{ __("Update your account's profile information, email address, and phone number.") }}
         </p>
     </header>
 
@@ -45,6 +45,23 @@
                     @endif
                 </div>
             @endif
+        </div>
+
+        <div>
+            <x-input-label for="phone" :value="__('Phone')" />
+            <input
+                id="phone"
+                name="phone"
+                type="text"
+                inputmode="tel"
+                autocomplete="tel"
+                maxlength="30"
+                aria-label="Phone"
+                value="{{ old('phone', $user->phone) }}"
+                placeholder="09XXXXXXXXX"
+                class="input-control mt-1 block w-full"
+            >
+            <x-input-error class="mt-2" :messages="$errors->get('phone')" />
         </div>
 
         <div class="flex items-center gap-4">
