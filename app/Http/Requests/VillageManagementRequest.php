@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class VillageManagementRequest extends FormRequest
 {
@@ -35,6 +36,13 @@ class VillageManagementRequest extends FormRequest
                     'required',
                     'integer',
                     'exists:townships,id',
+                ],
+                'parent_ward_id' => [
+                    'required',
+                    'integer',
+                    Rule::exists('wards', 'id')->where(fn ($query) => $query
+                        ->where('township_id', $this->input('township_id'))
+                        ->whereNull('parent_ward_id')),
                 ],
                 'name' => ['required', 'string', 'max:255'],
                 'name_local' => ['nullable', 'string', 'max:255'],

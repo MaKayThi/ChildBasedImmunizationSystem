@@ -69,7 +69,48 @@ class VaccineRequestManagementTest extends TestCase
             ->assertOk()
             ->assertSee('Request Information')
             ->assertSee('Requested Vaccines')
+            ->assertSee('To partially approve, enter fewer doses than requested')
+            ->assertSee('Partially Approve Request')
             ->assertSee('BCG');
+    }
+
+    public function test_admin_can_partially_approve_requested_vaccine_quantities(): void
+    {
+        $manager = $this->createRequestManager();
+        $this->seed([MasterDataCategorySeeder::class, MasterDataItemSeeder::class]);
+        $ward = $this->createWard();
+        $vaccine = Vaccine::create(['vaccine_name' => 'OPV', 'is_active' => true]);
+        $request = $this->createRequest('pending', 'Health Worker', $ward, $vaccine);
+        $item = $request->items()->firstOrFail();
+        $statusCategory = MasterDataCategory::query()->where('key', 'status')->firstOrFail();
+        $partiallyApprovedStatus = MasterDataItem::query()
+            ->where('master_data_category_id', $statusCategory->id)
+            ->where('key', 'partially_approved')
+            ->firstOrFail();
+
+        $this->actingAs($manager)
+            ->post(route('role.vaccine-requests.approve', [
+                'roleSlug' => 'request-manager',
+                'vaccineRequest' => $request->request_id,
+            ]), [
+                'approved_quantities' => [
+                    $item->request_item_id => 20,
+                ],
+            ])
+            ->assertRedirect(route('role.vaccine-requests.show', [
+                'roleSlug' => 'request-manager',
+                'vaccineRequest' => $request->request_id,
+            ]))
+            ->assertSessionHas('success', 'Vaccine request partially approved successfully.');
+
+        $this->assertDatabaseHas('vaccine_request_items', [
+            'request_item_id' => $item->request_item_id,
+            'approved_quantity' => 20,
+        ]);
+        $this->assertDatabaseHas('vaccine_requests', [
+            'request_id' => $request->request_id,
+            'status_value_id' => $partiallyApprovedStatus->id,
+        ]);
     }
 
     public function test_filtered_request_export_downloads_csv(): void

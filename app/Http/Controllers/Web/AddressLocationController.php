@@ -28,6 +28,8 @@ class AddressLocationController extends Controller
 
     public function wards(int $township): JsonResponse
     {
-        return response()->json(Ward::where('township_id', $township)->orderBy('name')->get(['id', 'name', 'name_local', 'postal_code']));
+        return response()->json(Ward::where('township_id', $township)
+            ->orderBy('name')
+            ->get(['id', 'name', 'name_local', 'postal_code', 'parent_ward_id']));
     }
 }

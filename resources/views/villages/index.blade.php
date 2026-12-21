@@ -83,7 +83,8 @@
                 <table class="w-full min-w-[850px] text-left">
                     <thead>
                         <tr class="table-heading border-b border-slate-100 uppercase tracking-wide">
-                            <th scope="col" class="px-5 py-3.5 font-semibold">Village Name</th>
+                            <th scope="col" class="px-5 py-3.5 font-semibold">Location name</th>
+                            <th scope="col" class="px-5 py-3.5 font-semibold">Parent ward / village tract</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold">State / Region</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold">District</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold">Township</th>
@@ -99,6 +100,7 @@
                                         <p class="mt-0.5 text-xs text-slate-500">{{ $village->name_local }}</p>
                                     @endif
                                 </td>
+                                <td class="px-5 py-4 text-sm text-slate-600">{{ $village->parentArea?->name ?? '—' }}</td>
                                 <td class="px-5 py-4 text-sm text-slate-600">{{ $village->township?->district?->state?->name ?? '—' }}</td>
                                 <td class="px-5 py-4 text-sm text-slate-600">{{ $village->township?->district?->name ?? '—' }}</td>
                                 <td class="px-5 py-4 text-sm text-slate-600">{{ $village->township?->name ?? '—' }}</td>

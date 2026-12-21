@@ -144,6 +144,31 @@ class MyVaccineRequestTest extends TestCase
         ]);
     }
 
+    public function test_health_worker_can_see_the_admin_rejection_reason(): void
+    {
+        $this->seedStatuses();
+        [$worker, $assignedWard] = $this->createWorkerWithWards();
+        $vaccine = Vaccine::create(['vaccine_name' => 'BCG', 'is_active' => true]);
+        $request = $this->createRequest($worker, $assignedWard, $vaccine, 'pending');
+        $rejectionReason = 'Insufficient stock for the requested quantities.';
+        $admin = User::factory()->create();
+
+        $this->actingAs($admin);
+        app(VaccineRequestService::class)->rejectRequest(
+            $request->request_id,
+            $rejectionReason
+        );
+
+        $this->actingAs($worker)
+            ->get(route('role.my-vaccine-requests.show', [
+                'roleSlug' => 'health-worker',
+                'vaccineRequest' => $request->request_id,
+            ]))
+            ->assertOk()
+            ->assertSee('Rejection Reason')
+            ->assertSee($rejectionReason);
+    }
+
     public function test_request_form_shows_stock_balances_only_for_assigned_villages(): void
     {
         [$worker, $assignedWard, $otherWard] = $this->createWorkerWithWards();

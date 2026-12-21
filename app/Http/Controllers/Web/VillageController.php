@@ -75,6 +75,7 @@ class VillageController extends Controller
             fputcsv($output, [
                 'Village ID',
                 'Village name',
+                'Parent ward / village tract',
                 'Local name',
                 'State',
                 'District',
@@ -85,6 +86,7 @@ class VillageController extends Controller
                 fputcsv($output, [
                     $village->source_id,
                     $village->name,
+                    $village->parent_area_name,
                     $village->name_local,
                     $village->state_name,
                     $village->district_name,

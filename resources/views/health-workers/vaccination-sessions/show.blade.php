@@ -10,7 +10,6 @@
         ? 'Routine milestone'.($session->milestone_age_months !== null ? ' · '.$session->milestone_age_months.' months' : '')
         : 'Catch-up / Mixed-age';
     $vaccineTypeCount = $session->vaccines->count();
-    $plannedDoseCount = (int) $session->vaccines->sum('planned_quantity');
 @endphp
 
 @section('title', 'Vaccination Session Details')
@@ -37,6 +36,9 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2 print:hidden">
+            <!-- <a href="#eligible-children" class="px-2 text-sm font-semibold text-sky-700 hover:text-sky-900">
+                View Eligible List <span aria-hidden="true">→</span>
+            </a> -->
             <button type="button" onclick="window.print()" class="btn-secondary !py-2">
                 <x-icon name="printer" class="h-4 w-4" /> Print Session Report
             </button>
@@ -47,57 +49,6 @@
             @endif
         </div>
     </header>
-
-    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <article class="surface-card flex items-center justify-between gap-3 p-4">
-            <div>
-                <p class="text-xs font-medium text-slate-500">Eligible Children</p>
-                <p class="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{{ number_format($session->children_count) }}</p>
-                <p class="mt-1 text-[10px] text-slate-500">Selected for this session</p>
-                <a href="#eligible-children" class="mt-2 inline-flex text-[10px] font-semibold text-sky-700 hover:text-sky-900">View Eligible List <span aria-hidden="true" class="ml-1">→</span></a>
-            </div>
-            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                <x-icon name="users-round" class="h-5 w-5" />
-            </span>
-        </article>
-
-        <article class="surface-card flex items-center justify-between gap-3 p-4">
-            <div>
-                <p class="text-xs font-medium text-slate-500">Planned Vaccines</p>
-                <p class="mt-1 text-2xl font-semibold text-slate-900">
-                    {{ $vaccineTypeCount }} {{ \Illuminate\Support\Str::plural('Type', $vaccineTypeCount) }}
-                </p>
-                <p class="mt-1 text-[10px] text-slate-500">{{ number_format($plannedDoseCount) }} planned doses</p>
-            </div>
-            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
-                <x-icon name="syringe" class="h-5 w-5" />
-            </span>
-        </article>
-
-        <article class="surface-card flex items-center justify-between gap-3 p-4">
-            <div class="min-w-0">
-                <p class="text-xs font-medium text-slate-500">Session Type</p>
-                <p class="mt-1 truncate text-sm font-semibold text-slate-900">{{ $sessionTypeLabel }}</p>
-                <p class="mt-1 truncate text-[10px] text-slate-500">{{ $session->location ?: 'Location not set' }}</p>
-            </div>
-            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
-                <x-icon name="clipboard-list" class="h-5 w-5" />
-            </span>
-        </article>
-
-        <article class="surface-card flex items-center justify-between gap-3 p-4">
-            <div>
-                <p class="text-xs font-medium text-slate-500">Schedule</p>
-                <p class="mt-1 text-sm font-semibold text-slate-900">{{ $session->session_date?->format('d M Y') ?? 'Date not set' }}</p>
-                <p class="mt-1 text-[10px] text-slate-500">
-                    {{ $session->start_time ? substr($session->start_time, 0, 5) : 'Time not set' }}{{ $session->end_time ? ' – '.substr($session->end_time, 0, 5) : '' }}
-                </p>
-            </div>
-            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
-                <x-icon name="clock" class="h-5 w-5" />
-            </span>
-        </article>
-    </div>
 
     <div class="grid gap-5 xl:grid-cols-[minmax(0,1.75fr)_minmax(17rem,.75fr)]">
         <div class="min-w-0 space-y-5">

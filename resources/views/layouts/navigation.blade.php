@@ -12,7 +12,11 @@
     :class="{ 'translate-x-0': sidebarOpen, '-translate-x-full': !sidebarOpen, 'lg:w-[5.5rem]': sidebarCollapsed }"
     aria-label="Main navigation"
 >
-    <div class="flex h-[4.5rem] items-center gap-3 border-b border-slate-800 px-5">
+    <a
+        href="{{ route('home') }}"
+        aria-label="CBIMS home"
+        class="flex h-[4.5rem] items-center gap-3 border-b border-slate-800 px-5 transition-colors hover:bg-sky-900/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400"
+    >
         <img
             src="{{ asset('images/cbims/cbims_logo.png') }}"
             alt=""
@@ -26,7 +30,7 @@
                 Management System
             </span>
         </span>
-    </div>
+    </a>
 
     @php($isHealthWorker = ($activeRole ?? null) && \Illuminate\Support\Str::slug($activeRole->name) === 'health-worker')
     <div class="flex-1 overflow-y-auto px-3 py-5">

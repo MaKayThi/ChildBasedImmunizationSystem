@@ -308,7 +308,7 @@ window.addEventListener('scroll', () => {
                                 href="{{ route('profile.edit') }}"
                                 class="rounded-full border border-sky-200 px-5 py-2.5 text-sm font-semibold text-sky-700 transition hover:bg-sky-50 2xl:px-6 2xl:py-3"
                             >
-                                My Profile
+                                {{ auth()->user()->name }}
                             </a>
 
                             <form method="POST" action="{{ route('logout') }}">
@@ -457,7 +457,7 @@ window.addEventListener('scroll', () => {
                                     href="{{ route('profile.edit') }}"
                                     class="mt-2 rounded-full bg-sky-700 px-4 py-3 text-center text-sm font-semibold text-white"
                                 >
-                                    My Profile
+                                    {{ auth()->user()->name }}
                                 </a>
                             @endif
 
@@ -538,7 +538,7 @@ window.addEventListener('scroll', () => {
                     <a href="{{ route('home') }}" class="hover:text-white">Home</a>
 
                     <a href="{{ route('home') }}#schedule" class="hover:text-white">
-                        Immunization Guidelines
+                        Immunization Schedule
                     </a>
 
                     <a href="{{ route('home') }}#health-education" class="hover:text-white">

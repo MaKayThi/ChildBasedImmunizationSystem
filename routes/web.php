@@ -37,6 +37,8 @@ Route::get('/', function (HealthEducationService $healthEducationService) {
     ]);
 })->name('home');
 
+Route::redirect('/immunization-schedule', '/#schedule');
+
 Route::get('/health-education/{article}/image', function (
     string $article,
     HealthEducationService $healthEducationService

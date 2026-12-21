@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Contracts\MyVaccineRequestInterface;
+use App\Models\ActivityLog;
 use App\Models\HealthWorkerAssignment;
 use App\Models\MasterDataItem;
 use App\Models\Vaccine;
@@ -117,13 +118,30 @@ class MyVaccineRequestRepository extends BaseRepository implements MyVaccineRequ
 
     public function findRequest(int $requestId): VaccineRequest
     {
-        return VaccineRequest::query()
+        $vaccineRequest = VaccineRequest::query()
             ->with([
                 'village:id,name',
                 'status:id,key,value,label',
                 'items.vaccine:vaccine_id,vaccine_name',
             ])
             ->findOrFail($requestId);
+
+        if ($vaccineRequest->status?->key === 'rejected') {
+            $rejectionLog = ActivityLog::query()
+                ->where('entity_type', VaccineRequest::class)
+                ->where('entity_id', $vaccineRequest->request_id)
+                ->where('action', 'vaccine_request_rejected')
+                ->orderByDesc('activity_log_id')
+                ->first(['new_values']);
+
+            $newValues = $rejectionLog?->new_values ?? [];
+            $vaccineRequest->setAttribute(
+                'rejection_reason',
+                $newValues['rejection_reason'] ?? null
+            );
+        }
+
+        return $vaccineRequest;
     }
 
     public function createRequest(

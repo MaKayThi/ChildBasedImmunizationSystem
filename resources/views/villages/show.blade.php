@@ -23,6 +23,7 @@
         <article class="surface-card p-5">
             <h3 class="text-sm font-semibold text-slate-900">Administrative location</h3>
             <dl class="mt-4 space-y-3">
+                <div class="flex justify-between gap-4 border-b border-slate-100 pb-3"><dt class="text-sm text-slate-500">Parent ward / village tract</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $village->parentArea?->name ?? '—' }}</dd></div>
                 <div class="flex justify-between gap-4 border-b border-slate-100 pb-3"><dt class="text-sm text-slate-500">State / Region</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $village->township?->district?->state?->name ?? '—' }}</dd></div>
                 <div class="flex justify-between gap-4 border-b border-slate-100 pb-3"><dt class="text-sm text-slate-500">District</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $village->township?->district?->name ?? '—' }}</dd></div>
                 <div class="flex justify-between gap-4"><dt class="text-sm text-slate-500">Township</dt><dd class="text-right text-sm font-medium text-slate-800">{{ $village->township?->name ?? '—' }}</dd></div>

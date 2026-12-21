@@ -21,12 +21,6 @@
         Back to Vaccine Requests
     </a>
 
-    @if (session('success'))
-        <div class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-            {{ session('success') }}
-        </div>
-    @endif
-
     @if ($errors->any())
         <div class="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             <p class="font-semibold">Please check the following:</p>
@@ -187,10 +181,12 @@
 
             <p class="mt-1 text-sm text-slate-500">
                 Enter the quantity to approve for each vaccine.
-                You may approve fewer doses than requested.
+                To partially approve, enter fewer doses than requested for at least one vaccine.
+                At least one dose must be approved.
             </p>
 
-            <form method="POST"
+            <form id="vaccine-request-approval-form"
+                  method="POST"
                   action="{{ route('role.vaccine-requests.approve', [
                       'roleSlug' => $roleSlug,
                       'vaccineRequest' => $vaccineRequest->request_id,
@@ -231,14 +227,51 @@
                     @endforeach
                 </div>
 
-                <div class="mt-5 flex justify-end">
+                <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
+                    <p id="approval-outcome" class="text-sm text-slate-500" role="status" aria-live="polite">
+                        All requested doses are selected. This will be fully approved.
+                    </p>
                     <button type="submit"
                             class="inline-flex items-center rounded-lg bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700">
-                        Approve Quantities
+                        <span id="approval-submit-label">Approve Full Request</span>
                     </button>
                 </div>
             </form>
         </section>
+
+        <script>
+            document.addEventListener('DOMContentLoaded', () => {
+                const form = document.getElementById('vaccine-request-approval-form');
+                const inputs = Array.from(form.querySelectorAll('input[name^="approved_quantities["]'));
+                const buttonLabel = document.getElementById('approval-submit-label');
+                const outcome = document.getElementById('approval-outcome');
+
+                function updateApprovalAction() {
+                    if (inputs.some((input) => !input.checkValidity())) {
+                        buttonLabel.textContent = 'Review Quantities';
+                        outcome.textContent = 'Enter a valid whole number between zero and the requested amount for each vaccine.';
+                        return;
+                    }
+
+                    const totalApproved = inputs.reduce((total, input) => total + Number(input.value), 0);
+
+                    if (totalApproved === 0) {
+                        buttonLabel.textContent = 'Review Quantities';
+                        outcome.textContent = 'At least one dose must be approved.';
+                        return;
+                    }
+
+                    const isPartialApproval = inputs.some((input) => Number(input.value) < Number(input.max));
+                    buttonLabel.textContent = isPartialApproval ? 'Partially Approve Request' : 'Approve Full Request';
+                    outcome.textContent = isPartialApproval
+                        ? 'This request will be marked Partially Approved.'
+                        : 'All requested doses are selected. This request will be fully approved.';
+                }
+
+                inputs.forEach((input) => input.addEventListener('input', updateApprovalAction));
+                updateApprovalAction();
+            });
+        </script>
 
         {{-- ADMIN REJECTION --}}
         <section class="surface-card mt-5 p-5 sm:p-6"

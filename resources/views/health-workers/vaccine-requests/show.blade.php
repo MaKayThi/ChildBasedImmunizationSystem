@@ -9,12 +9,6 @@
     $statusLabel = $vaccineRequest->status?->label ?: $vaccineRequest->status?->value ?: \Illuminate\Support\Str::headline($statusKey);
 @endphp
 <section class="mx-auto max-w-4xl space-y-5" aria-labelledby="request-detail-heading">
-    @if (session('success'))
-        <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700" role="status">
-            {{ session('success') }}
-        </div>
-    @endif
-
     <a href="{{ route('role.my-vaccine-requests.index') }}" class="inline-flex items-center gap-2 text-sm font-medium text-sky-700 hover:text-sky-900">
         <x-icon name="arrow-left" class="h-4 w-4" /> Back to Vaccine Requests
     </a>
@@ -49,6 +43,14 @@
                 <div class="mt-5 border-t border-slate-100 pt-4">
                     <h4 class="text-xs font-semibold text-slate-700">Notes</h4>
                     <p class="mt-1 whitespace-pre-line text-sm leading-6 text-slate-600">{{ $vaccineRequest->notes }}</p>
+                </div>
+            @endif
+            @if ($statusKey === 'rejected')
+                <div class="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-4">
+                    <h4 class="text-xs font-semibold text-rose-800">Rejection Reason</h4>
+                    <p class="mt-1 whitespace-pre-line text-sm leading-6 text-rose-700">
+                        {{ $vaccineRequest->rejection_reason ?? 'No rejection reason was recorded.' }}
+                    </p>
                 </div>
             @endif
         </section>

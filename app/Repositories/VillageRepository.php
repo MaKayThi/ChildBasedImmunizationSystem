@@ -24,7 +24,7 @@ class VillageRepository extends BaseRepository implements VillageInterface
     {
         return $this->getModelInstance()
             ->newQuery()
-            ->with($this->getEagerLoads())
+            ->with([...$this->getEagerLoads(), 'parentArea'])
             ->when(
                 $filters['township_id'] ?? null,
                 fn ($query, $townshipId) => $query->where('township_id', $townshipId)
@@ -66,9 +66,13 @@ class VillageRepository extends BaseRepository implements VillageInterface
     public function createVillage(array $data): Ward
     {
         $township = Township::query()->findOrFail($data['township_id']);
+        $parentArea = $township->wards()
+            ->whereNull('parent_ward_id')
+            ->findOrFail($data['parent_ward_id']);
 
         return $township->wards()->create([
             'source_id' => 'manual-' . Str::uuid(),
+            'parent_ward_id' => $parentArea->getKey(),
             'name' => $data['name'],
             'name_local' => $data['name_local'] ?? null,
             'postal_code' => $data['postal_code'] ?? null,
@@ -79,6 +83,7 @@ class VillageRepository extends BaseRepository implements VillageInterface
     {
     return $village
         ->load($this->getEagerLoads())
+        ->load('parentArea')
         ->loadCount('userAddresses');
     }
 
@@ -86,12 +91,14 @@ class VillageRepository extends BaseRepository implements VillageInterface
     {
         return DB::table('wards')
             ->join('townships', 'townships.id', '=', 'wards.township_id')
+            ->leftJoin('wards as parent_areas', 'parent_areas.id', '=', 'wards.parent_ward_id')
             ->join('districts', 'districts.id', '=', 'townships.district_id')
             ->join('states', 'states.id', '=', 'districts.state_id')
             ->select([
                 'wards.source_id',
                 'wards.name',
                 'wards.name_local',
+                'parent_areas.name as parent_area_name',
                 'states.name as state_name',
                 'districts.name as district_name',
                 'townships.name as township_name',

@@ -36,20 +36,38 @@ class VillageManagementTest extends TestCase
             ->assertSee('Mingaladon Village');
     }
 
-    public function test_village_manager_can_add_a_village_under_an_existing_township(): void
+    public function test_village_manager_can_add_a_village_under_an_existing_ward_or_village_tract(): void
     {
         $manager = $this->createVillageManager();
         $township = $this->createTownship('Test Township');
+        $parentArea = $township->wards()->create([
+            'source_id' => 'parent-area-source',
+            'name' => 'Existing Village Tract',
+        ]);
 
         $this->actingAs($manager)
             ->get('/super-admin/villages/create')
             ->assertOk()
+            ->assertSee('Type or choose a township')
+            ->assertSee('Type or choose a ward / village tract')
+            ->assertSee('list="township-options"', false)
+            ->assertSee('list="parent-area-options"', false)
+            ->assertSee('Ward / village tract')
+            ->assertSee('Village name')
             ->assertDontSee('Local name')
             ->assertDontSee('Postal code');
+
+        $this->get('/address-locations/townships/'.$township->id.'/wards')
+            ->assertOk()
+            ->assertJsonFragment([
+                'id' => $parentArea->id,
+                'parent_ward_id' => null,
+            ]);
 
         $this->actingAs($manager)
             ->post('/super-admin/villages', [
                 'township_id' => $township->id,
+                'parent_ward_id' => $parentArea->id,
                 'name' => 'New Village',
                 'name_local' => 'New Local Name',
                 'postal_code' => '11111',
@@ -59,10 +77,59 @@ class VillageManagementTest extends TestCase
 
         $this->assertDatabaseHas('wards', [
             'township_id' => $township->id,
+            'parent_ward_id' => $parentArea->id,
             'name' => 'New Village',
             'name_local' => 'New Local Name',
             'postal_code' => '11111',
         ]);
+    }
+
+    public function test_village_manager_must_choose_a_parent_area(): void
+    {
+        $manager = $this->createVillageManager();
+        $township = $this->createTownship('Test Township');
+
+        $this->actingAs($manager)
+            ->from('/super-admin/villages/create')
+            ->post('/super-admin/villages', [
+                'township_id' => $township->id,
+                'name' => 'New Village',
+            ])
+            ->assertSessionHasErrors('parent_ward_id');
+
+        $this->assertDatabaseMissing('wards', ['name' => 'New Village']);
+    }
+
+    public function test_village_parent_must_be_a_top_level_area_in_the_selected_township(): void
+    {
+        $manager = $this->createVillageManager();
+        $township = $this->createTownship('Test Township');
+        $otherTownship = $this->createTownship('Other Township');
+        $parentArea = $township->wards()->create([
+            'source_id' => 'parent-area-source',
+            'name' => 'Existing Village Tract',
+        ]);
+        $childArea = $township->wards()->create([
+            'source_id' => 'child-area-source',
+            'parent_ward_id' => $parentArea->id,
+            'name' => 'Existing Village',
+        ]);
+
+        $this->actingAs($manager)
+            ->from('/super-admin/villages/create')
+            ->post('/super-admin/villages', [
+                'township_id' => $otherTownship->id,
+                'parent_ward_id' => $parentArea->id,
+                'name' => 'Invalid Village',
+            ])
+            ->assertSessionHasErrors('parent_ward_id');
+
+        $this->post('/super-admin/villages', [
+            'township_id' => $township->id,
+            'parent_ward_id' => $childArea->id,
+            'name' => 'Another Invalid Village',
+        ])
+            ->assertSessionHasErrors('parent_ward_id');
     }
 
     public function test_village_management_requires_the_existing_master_data_permission(): void
@@ -100,19 +167,19 @@ class VillageManagementTest extends TestCase
 
     private function createTownship(string $name): Township
     {
-        $country = Country::create([
+        $country = Country::firstOrCreate(['iso2' => 'MM'], [
             'iso2' => 'MM',
             'iso3' => 'MMR',
             'name' => 'Myanmar',
         ]);
         $state = State::create([
             'country_id' => $country->id,
-            'source_id' => 'state-1',
+            'source_id' => 'state-'.uniqid(),
             'name' => 'Test State',
         ]);
         $district = District::create([
             'state_id' => $state->id,
-            'source_id' => 'district-1',
+            'source_id' => 'district-'.uniqid(),
             'name' => 'Test District',
         ]);
 
