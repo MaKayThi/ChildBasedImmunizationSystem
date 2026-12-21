@@ -20,8 +20,8 @@
 <body class="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased">
     @if (request()->routeIs('login') || request()->routeIs('register'))
         <header class="sticky top-0 z-40 border-b border-slate-100 bg-white/95 shadow-sm shadow-slate-900/[0.03] backdrop-blur">
-            <nav x-data="{ menuOpen: false, activeSection: 'home' }"
-                class="relative mx-auto flex min-h-[72px] w-full max-w-screen-2xl items-center justify-between gap-4 px-4 sm:px-6 xl:grid xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:px-6"
+            <nav x-data="{ menuOpen: false, activeSection: null }"
+                class="relative mx-auto flex min-h-[64px] w-full max-w-screen-2xl items-center justify-between gap-4 px-4 sm:px-6 xl:grid xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:px-6"
                 aria-label="Main navigation">
                 <a href="{{ route('home') }}" @click="activeSection = 'home'"
                     class="flex shrink-0 items-center gap-2 xl:justify-self-start">
@@ -64,10 +64,10 @@
                 <div class="hidden items-center justify-end gap-2 xl:flex xl:justify-self-end 2xl:gap-3">
                     <a href="{{ route('login') }}"
                         @if (request()->routeIs('login')) aria-current="page" @endif
-                        class="rounded-full border border-sky-200 px-5 py-2.5 text-sm font-semibold text-sky-700 transition hover:bg-sky-50 2xl:px-6 2xl:py-3">Login</a>
+                        class="rounded-full border border-sky-200 px-4 py-2 text-sm font-semibold text-sky-700 transition hover:bg-sky-50">Login</a>
                     <a href="{{ route('register') }}"
                         @if (request()->routeIs('register')) aria-current="page" @endif
-                        class="rounded-full bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 2xl:px-6 2xl:py-3">Register</a>
+                        class="rounded-full bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800">Register</a>
                 </div>
 
                 <div x-cloak x-show="menuOpen" x-transition
@@ -96,8 +96,8 @@
             </nav>
         </header>
 
-        <main class="grid min-h-[calc(100vh-4.5rem)] bg-[#e7f2ff] lg:grid-cols-[54%_46%]">
-            <section class="relative flex min-h-[450px] flex-col overflow-hidden bg-gradient-to-br from-[#f7fbff] via-[#eaf4ff] to-[#dcecff] px-6 pt-8 sm:px-10 lg:h-[calc(100vh-4.5rem)] lg:min-h-[calc(100vh-4.5rem)] lg:px-12 lg:pt-9 xl:px-16">
+        <main class="grid min-h-[calc(100vh-4rem)] bg-[#e7f2ff] lg:grid-cols-[54%_46%]">
+            <section class="relative flex min-h-[450px] flex-col overflow-hidden bg-gradient-to-br from-[#f7fbff] via-[#eaf4ff] to-[#dcecff] px-6 pt-8 sm:px-10 lg:h-[calc(100vh-4rem)] lg:min-h-[calc(100vh-4rem)] lg:px-12 lg:pt-9 xl:px-16">
                 <div class="pointer-events-none absolute -left-28 -top-32 h-72 w-72 rounded-full bg-white/70"></div>
                 <div class="pointer-events-none absolute -right-28 top-0 h-96 w-96 rounded-full bg-blue-100/60"></div>
                 <div class="pointer-events-none absolute right-[-8rem] top-44 h-[27rem] w-[27rem] rounded-full border-[3rem] border-white/35"></div>
@@ -106,7 +106,7 @@
                     <img
                         src="{{ asset('images/cbims/hero-vaccination.png') }}"
                         alt="A healthcare worker vaccinates a child with her mother nearby"
-                        class="w-full max-w-[760px] object-contain object-bottom lg:absolute lg:bottom-0 lg:left-1/2 lg:w-[110%] lg:max-w-none lg:-translate-x-1/2"
+                        class="w-full max-w-[760px] object-contain object-bottom lg:absolute lg:top-0 lg:left-1/2 lg:w-full lg:max-w-none lg:-translate-x-1/2"
                     >
                 </div>
 
@@ -132,7 +132,7 @@
                 </div>
             </section>
 
-            <section class="relative flex min-h-[calc(100vh-4.5rem)] items-center justify-center px-5 py-10 sm:px-8">
+            <section class="relative flex min-h-[calc(100vh-4rem)] items-center justify-center px-5 py-10 sm:px-8">
                 <div class="w-full max-w-[27rem] rounded-2xl bg-white px-6 py-7 shadow-xl shadow-blue-900/10 sm:px-8 sm:py-8">
                     {{ $slot }}
                 </div>

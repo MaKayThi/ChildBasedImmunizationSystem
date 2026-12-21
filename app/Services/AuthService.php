@@ -47,6 +47,13 @@ class AuthService
             ], 401);
         }
 
+        if (! $user->is_active) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Your account is inactive. Please contact an administrator.',
+            ], 403);
+        }
+
         // 🔒 Optional 2FA
         if ($user->two_factor_enabled) {
             session(['2fa:user:id' => $user->id]);

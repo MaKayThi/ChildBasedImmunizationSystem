@@ -31,6 +31,12 @@ class AuthenticatedSessionController extends Controller
 
         $user = $request->validateCredentials();
 
+        if (! $user->is_active) {
+            throw ValidationException::withMessages([
+                'email' => 'Your account is inactive. Please contact an administrator.',
+            ]);
+        }
+
         if (! $user->hasVerifiedEmail()) {
             throw ValidationException::withMessages([
                 'email' => 'Please verify your email address before logging in.',

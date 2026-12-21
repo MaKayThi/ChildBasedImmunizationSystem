@@ -60,6 +60,14 @@ class HealthWorkerAssignmentService extends Common
         return $this->assignmentRepository->findHealthWorker($id) ?? abort(404);
     }
 
+    public function setHealthWorkerActive(int $id, bool $isActive): User
+    {
+        $worker = $this->findHealthWorkerOrFail($id);
+        $worker->update(['is_active' => $isActive]);
+
+        return $worker;
+    }
+
     public function assign(array $data, User $assignedBy): HealthWorkerAssignment
     {
         $worker = $this->assignmentRepository->findHealthWorker(

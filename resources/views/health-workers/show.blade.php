@@ -19,11 +19,21 @@
                 <p class="mt-1 text-sm text-slate-500">{{ $worker->email }}</p>
             </div>
         </div>
-        @if ($worker->is_active)
-            <span class="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">Active</span>
-        @else
-            <span class="rounded-full bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700">Inactive</span>
-        @endif
+        <div class="flex flex-wrap items-center gap-3">
+            @if ($worker->is_active)
+                <span class="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">Active</span>
+            @else
+                <span class="rounded-full bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700">Inactive</span>
+            @endif
+            <form method="POST" action="{{ route('role.health-workers.status', $worker) }}">
+                @csrf
+                @method('PATCH')
+                <input type="hidden" name="is_active" value="{{ $worker->is_active ? '0' : '1' }}">
+                <button type="submit" class="{{ $worker->is_active ? 'btn-danger' : 'btn-primary' }}">
+                    {{ $worker->is_active ? 'Deactivate Account' : 'Activate Account' }}
+                </button>
+            </form>
+        </div>
     </div>
 
     <div class="mt-4 grid gap-4 sm:grid-cols-3">

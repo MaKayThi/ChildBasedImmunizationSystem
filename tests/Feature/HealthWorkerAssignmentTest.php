@@ -73,6 +73,55 @@ class HealthWorkerAssignmentTest extends TestCase
         ]);
     }
 
+    public function test_manager_can_deactivate_and_reactivate_a_health_worker_from_details(): void
+    {
+        [$manager, $worker] = $this->createUsers();
+        $workerUrl = '/super-admin/health-workers/'.$worker->id;
+
+        $this->actingAs($manager)
+            ->get($workerUrl)
+            ->assertOk()
+            ->assertSee('Deactivate Account');
+
+        $this->patch($workerUrl.'/status', ['is_active' => false])
+            ->assertRedirect($workerUrl)
+            ->assertSessionHas('success', 'Health worker account deactivated.');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $worker->id,
+            'is_active' => false,
+        ]);
+
+        $this->get($workerUrl)
+            ->assertOk()
+            ->assertSee('Inactive')
+            ->assertSee('Activate Account');
+
+        $this->patch($workerUrl.'/status', ['is_active' => true])
+            ->assertRedirect($workerUrl)
+            ->assertSessionHas('success', 'Health worker account activated.');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $worker->id,
+            'is_active' => true,
+        ]);
+    }
+
+    public function test_status_update_cannot_target_a_non_health_worker(): void
+    {
+        [$manager] = $this->createUsers();
+        $user = User::factory()->create(['is_active' => true]);
+
+        $this->actingAs($manager)
+            ->patch('/super-admin/health-workers/'.$user->id.'/status', ['is_active' => false])
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'is_active' => true,
+        ]);
+    }
+
     public function test_manager_cannot_assign_a_worker_to_a_village_in_another_township(): void
     {
         [$manager, $worker] = $this->createUsers();

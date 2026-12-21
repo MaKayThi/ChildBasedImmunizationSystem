@@ -37,6 +37,12 @@ class HealthWorkerAssignmentRequest extends FormRequest
         ];
     }
 
+    if ($this->routeIs('role.health-workers.status')) {
+        return [
+            'is_active' => ['required', 'boolean'],
+        ];
+    }
+
     // Store assignment
     return [
         'health_worker_id' => ['required', 'integer', 'exists:users,id'],

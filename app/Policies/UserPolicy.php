@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\User;
+use App\Support\AdminDashboardAccess;
 
 class UserPolicy
 {
@@ -24,7 +25,8 @@ class UserPolicy
     public function update(User $actor, User $user): bool
     {
         return $actor->is($user)
-            || ($actor->can('manage users') && $this->canManageAccessOf($actor, $user));
+            || ($actor->can('manage users')
+                && (AdminDashboardAccess::isSuperAdmin($actor) || $this->canManageAccessOf($actor, $user)));
     }
 
     public function delete(User $actor, User $user): bool

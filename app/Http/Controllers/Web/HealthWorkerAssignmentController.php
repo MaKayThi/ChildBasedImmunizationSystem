@@ -77,6 +77,20 @@ class HealthWorkerAssignmentController extends Controller
         return view('health-workers.show', ['worker' => $worker]);
     }
 
+    public function updateStatus(HealthWorkerAssignmentRequest $request, string $roleSlug, User $user): RedirectResponse
+    {
+        $this->authorize('updateStatus', [HealthWorkerAssignment::class, $user]);
+
+        $worker = $this->assignmentService->setHealthWorkerActive(
+            $user->getKey(),
+            (bool) $request->validated('is_active')
+        );
+
+        return redirect()
+            ->route('role.health-workers.show', $worker)
+            ->with('success', 'Health worker account '.($worker->is_active ? 'activated.' : 'deactivated.'));
+    }
+
     public function export(HealthWorkerAssignmentRequest $request): StreamedResponse
 {
     $this->authorize('export', HealthWorkerAssignment::class);

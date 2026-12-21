@@ -28,6 +28,15 @@ class AuthenticationTest extends TestCase
             ->assertSee('images/cbims/hero-vaccination.png');
     }
 
+    public function test_login_and_register_navigation_do_not_mark_home_as_active(): void
+    {
+        foreach (['/login', '/register'] as $uri) {
+            $this->get($uri)
+                ->assertOk()
+                ->assertSee('activeSection: null', false);
+        }
+    }
+
     public function test_login_does_not_load_recaptcha_when_server_verification_is_disabled(): void
     {
         config([
@@ -64,6 +73,58 @@ class AuthenticationTest extends TestCase
 
         $this->assertAuthenticated();
         $response->assertRedirect(route('home', absolute: false));
+    }
+
+    public function test_inactive_users_cannot_authenticate_using_the_login_screen(): void
+    {
+        $user = User::factory()->create(['is_active' => false]);
+
+        $this->post('/login', [
+            'email' => $user->email,
+            'password' => 'password',
+        ])
+            ->assertRedirect()
+            ->assertSessionHasErrors([
+                'email' => 'Your account is inactive. Please contact an administrator.',
+            ]);
+
+        $this->assertGuest();
+    }
+
+    public function test_inactive_users_cannot_authenticate_through_the_api(): void
+    {
+        $user = User::factory()->create(['is_active' => false]);
+
+        $this->postJson('/api/auth/login', [
+            'email' => $user->email,
+            'password' => 'password',
+        ])
+            ->assertForbidden()
+            ->assertExactJson([
+                'success' => false,
+                'message' => 'Your account is inactive. Please contact an administrator.',
+            ]);
+    }
+
+    public function test_inactive_users_cannot_authenticate_through_google_oauth(): void
+    {
+        $user = User::factory()->create(['is_active' => false]);
+        $providerUser = (object) ['email' => $user->email];
+        $driver = \Mockery::mock();
+        $driver->shouldReceive('user')->once()->andReturn($providerUser);
+
+        \Laravel\Socialite\Facades\Socialite::shouldReceive('driver')
+            ->once()
+            ->with('google')
+            ->andReturn($driver);
+
+        $this->get(route('google.callback'))
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors([
+                'oauth' => 'Your account is inactive. Please contact an administrator.',
+            ]);
+
+        $this->assertGuest();
     }
 
     public function test_administrators_are_redirected_to_the_dashboard_after_login(): void
@@ -243,6 +304,23 @@ class AuthenticationTest extends TestCase
         $this->assertAuthenticatedAs($user);
         $response->assertSessionMissing('2fa:web:user:id');
         $this->assertArrayNotHasKey('google2fa_secret', $user->toArray());
+    }
+
+    public function test_inactive_users_cannot_complete_two_factor_login(): void
+    {
+        $user = User::factory()->create([
+            'is_active' => false,
+            'two_factor_enabled' => true,
+        ]);
+
+        $this->withSession(['2fa:web:user:id' => $user->id])
+            ->post(route('twofactor.verify.post'), ['code' => '123456'])
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors([
+                'email' => 'Your account is inactive. Please contact an administrator.',
+            ]);
+
+        $this->assertGuest();
     }
 
     public function test_users_can_not_authenticate_with_invalid_password(): void

@@ -16,6 +16,11 @@ class HealthWorkerAssignmentPolicy
         return $user->can('manage master data');
     }
 
+    public function updateStatus(User $user, User $worker): bool
+    {
+        return $user->can('manage master data');
+    }
+
     public function create(User $user): bool
     {
         return $user->can('manage master data');

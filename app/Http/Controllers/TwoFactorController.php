@@ -145,6 +145,13 @@ class TwoFactorController extends Controller
         $sessionKey = $webVerification ? '2fa:web:user:id' : '2fa:user:id';
         $user = User::find(session($sessionKey));
 
+        if ($user && ! $user->is_active) {
+            session()->forget($sessionKey);
+
+            return redirect()->route('login')
+                ->withErrors(['email' => 'Your account is inactive. Please contact an administrator.']);
+        }
+
         if (! $user?->two_factor_enabled) {
             session()->forget($sessionKey);
 

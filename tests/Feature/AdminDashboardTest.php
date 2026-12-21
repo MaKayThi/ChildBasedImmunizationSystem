@@ -210,6 +210,32 @@ class AdminDashboardTest extends TestCase
             ->assertOk();
     }
 
+    public function test_super_admin_can_edit_users_with_permissions_they_lack(): void
+    {
+        $manager = $this->createAdminUser();
+        $manager->givePermissionTo(Permission::create([
+            'name' => 'manage system permissions',
+            'guard_name' => 'web',
+        ]));
+
+        $healthWorkerRole = Role::create(['name' => 'Health Worker', 'guard_name' => 'web']);
+        $healthWorkerRole->givePermissionTo(Permission::create([
+            'name' => 'manage child vaccinations',
+            'guard_name' => 'web',
+        ]));
+        $healthWorker = User::factory()->create();
+        $healthWorker->assignRole($healthWorkerRole);
+
+        $this->actingAs($manager)
+            ->get($this->roleRoute('role.users.index', 'super-admin'))
+            ->assertOk()
+            ->assertSee('aria-label="Edit '.$healthWorker->name.'"', false);
+
+        $this->get($this->roleRoute('role.users.edit', 'super-admin', ['user' => $healthWorker]))
+            ->assertOk()
+            ->assertSee('Save changes');
+    }
+
     public function test_user_manager_cannot_assign_health_worker_role_with_permissions_they_lack(): void
     {
         $manager = $this->createUserManager();

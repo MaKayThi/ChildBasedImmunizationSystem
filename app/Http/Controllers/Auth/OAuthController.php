@@ -91,6 +91,12 @@ class OAuthController extends Controller
             $action = 'register';
 
         }
+
+        if (! $user->is_active) {
+            return redirect()->route('login')
+                ->withErrors(['oauth' => 'Your account is inactive. Please contact an administrator.']);
+        }
+
         // ------------------------------
 
         // -------------------------------

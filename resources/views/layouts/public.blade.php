@@ -91,7 +91,7 @@ window.addEventListener('scroll', () => {
 });
                     }
                 }"
-                class="relative mx-auto flex min-h-[72px] w-full max-w-screen-2xl items-center justify-between gap-4 px-4 sm:px-6 xl:grid xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:px-6"
+                class="relative mx-auto flex min-h-[68px] w-full max-w-screen-2xl items-center justify-between gap-4 px-4 sm:px-6 xl:grid xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:px-6"
                 aria-label="Main navigation"
             >
 
@@ -248,14 +248,14 @@ window.addEventListener('scroll', () => {
 
                         <a
                             href="{{ route('login') }}"
-                            class="rounded-full border border-sky-200 px-5 py-2.5 text-sm font-semibold text-sky-700 transition hover:bg-sky-50 2xl:px-6 2xl:py-3"
+                            class="rounded-full border border-sky-200 px-4 py-2 text-sm font-semibold text-sky-700 transition hover:bg-sky-50"
                         >
                             Login
                         </a>
 
                         <a
                             href="{{ route('register') }}"
-                            class="rounded-full bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 2xl:px-6 2xl:py-3"
+                            class="rounded-full bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800"
                         >
                             Register
                         </a>

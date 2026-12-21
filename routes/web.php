@@ -244,6 +244,7 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                     Route::get('/create', 'create')->name('create');
                     Route::post('/assignments', 'storeAssignment')->name('assignments.store');
                     Route::get('/export', 'export')->name('export');
+                    Route::patch('/{user}/status', 'updateStatus')->whereNumber('user')->name('status');
                     Route::get('/{user}', 'showHealthWorker')->whereNumber('user')->name('show');
                     });
                     
