@@ -1,15 +1,12 @@
 
 @extends('layouts.app')
 
-@section('title', 'Edit Health Education Article')
-@section('description', 'Update a health education article.')
+@section('title', '')
+@section('description', '')
 
 @section('content')
 <section aria-labelledby="edit-article-heading">
     <div class="mb-5">
-        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-sky-700">
-            Administration / Health Education
-        </p>
 
         <h2 id="edit-article-heading" class="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
             Edit Article

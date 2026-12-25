@@ -4,10 +4,15 @@ namespace Tests\Feature;
 
 use App\Models\Country;
 use App\Models\District;
+use App\Models\Child;
+use App\Models\Guardian;
 use App\Models\HealthWorkerAssignment;
+use App\Models\ImmunizationGuideline;
 use App\Models\MasterDataCategory;
 use App\Models\MasterDataItem;
 use App\Models\Role;
+use App\Models\SessionChild;
+use App\Models\SessionVaccine;
 use App\Models\State;
 use App\Models\Township;
 use App\Models\User;
@@ -17,6 +22,8 @@ use App\Models\VaccineRequestItem;
 use App\Models\VaccineStock;
 use App\Models\VaccineStockBatch;
 use App\Models\VaccineStockTransaction;
+use App\Models\VaccinationSchedule;
+use App\Models\VaccinationSession;
 use App\Models\VillageVaccineStock;
 use App\Models\Ward;
 use App\Services\VaccineRequestService;
@@ -83,30 +90,122 @@ class MyVaccineRequestTest extends TestCase
         $this->assertStringNotContainsString('REQ-'.str_pad((string) $notMine->request_id, 3, '0', STR_PAD_LEFT), $csv);
     }
 
-    public function test_health_worker_can_submit_a_request_for_an_assigned_village_with_multiple_vaccines(): void
+    public function test_health_worker_request_uses_only_session_participants_outstanding_schedules_and_usable_stock(): void
     {
         $this->seedStatuses();
         [$worker, $assignedWard, $otherWard] = $this->createWorkerWithWards();
         $bcg = Vaccine::create(['vaccine_name' => 'BCG', 'is_active' => true]);
         $opv = Vaccine::create(['vaccine_name' => 'OPV', 'is_active' => true]);
+        $session = $this->createRequestSession($worker, $assignedWard, [$bcg, $opv]);
+        $participantOne = $this->createChild($assignedWard, 'Participant One');
+        $participantTwo = $this->createChild($assignedWard, 'Participant Two');
+        $outsideChild = $this->createChild($assignedWard, 'Not In Session');
+        SessionChild::create([
+            'session_id' => $session->session_id,
+            'child_id' => $participantOne->child_id,
+        ]);
+        SessionChild::create([
+            'session_id' => $session->session_id,
+            'child_id' => $participantTwo->child_id,
+        ]);
+
+        $bcgGuideline = $this->createGuideline($bcg);
+        $opvGuideline = $this->createGuideline($opv);
+        foreach ([$participantOne, $participantTwo, $outsideChild] as $child) {
+            VaccinationSchedule::create([
+                'child_id' => $child->child_id,
+                'vaccine_id' => $bcg->vaccine_id,
+                'guideline_id' => $bcgGuideline->guideline_id,
+                'dose_number' => 1,
+                'due_date' => today()->toDateString(),
+            ]);
+        }
+        VaccinationSchedule::create([
+            'child_id' => $participantOne->child_id,
+            'vaccine_id' => $opv->vaccine_id,
+            'guideline_id' => $opvGuideline->guideline_id,
+            'dose_number' => 1,
+            'due_date' => today()->toDateString(),
+        ]);
+        $completedSchedule = VaccinationSchedule::create([
+            'child_id' => $participantTwo->child_id,
+            'vaccine_id' => $opv->vaccine_id,
+            'guideline_id' => $opvGuideline->guideline_id,
+            'dose_number' => 1,
+            'due_date' => today()->toDateString(),
+            'status_value_id' => $this->statusId('completed'),
+            'completed_at' => now(),
+        ]);
+
+        $activeBatch = VaccineStockBatch::create([
+            'vaccine_id' => $bcg->vaccine_id,
+            'batch_number' => 'REQUEST-USABLE-BCG',
+            'received_date' => today()->toDateString(),
+            'expiry_date' => today()->addYear()->toDateString(),
+            'stock_status_value_id' => $this->statusId('active'),
+        ]);
+        $expiredBatch = VaccineStockBatch::create([
+            'vaccine_id' => $bcg->vaccine_id,
+            'batch_number' => 'REQUEST-EXPIRED-BCG',
+            'received_date' => today()->subYear()->toDateString(),
+            'expiry_date' => today()->subDay()->toDateString(),
+        ]);
+        $inactiveBatch = VaccineStockBatch::create([
+            'vaccine_id' => $bcg->vaccine_id,
+            'batch_number' => 'REQUEST-INACTIVE-BCG',
+            'received_date' => today()->toDateString(),
+            'expiry_date' => today()->addYear()->toDateString(),
+            'stock_status_value_id' => $this->statusId('inactive'),
+        ]);
+        $opvBatch = VaccineStockBatch::create([
+            'vaccine_id' => $opv->vaccine_id,
+            'batch_number' => 'REQUEST-USABLE-OPV',
+            'received_date' => today()->toDateString(),
+            'expiry_date' => today()->addYear()->toDateString(),
+            'stock_status_value_id' => $this->statusId('active'),
+        ]);
+        $bcgStock = VillageVaccineStock::create([
+            'village_id' => $assignedWard->id,
+            'batch_id' => $activeBatch->batch_id,
+            'quantity_on_hand' => 1,
+        ]);
+        VillageVaccineStock::create([
+            'village_id' => $assignedWard->id,
+            'batch_id' => $expiredBatch->batch_id,
+            'quantity_on_hand' => 8,
+        ]);
+        VillageVaccineStock::create([
+            'village_id' => $assignedWard->id,
+            'batch_id' => $inactiveBatch->batch_id,
+            'quantity_on_hand' => 5,
+        ]);
+        $opvStock = VillageVaccineStock::create([
+            'village_id' => $assignedWard->id,
+            'batch_id' => $opvBatch->batch_id,
+            'quantity_on_hand' => 2,
+        ]);
 
         $this->actingAs($worker)
-            ->get(route('role.my-vaccine-requests.create', ['roleSlug' => 'health-worker']))
+            ->get(route('role.my-vaccine-requests.create', [
+                'roleSlug' => 'health-worker',
+                'session_id' => $session->session_id,
+            ]))
             ->assertOk()
             ->assertSee('Create Vaccine Request')
+            ->assertSee($session->session_name)
             ->assertSee($assignedWard->name)
-            ->assertDontSee($otherWard->name)
-            ->assertSee('BCG')
-            ->assertSee('OPV');
+            ->assertSee('Target Children Count')
+            ->assertSee('Children Requiring This Vaccine')
+            ->assertSee('>2</dd>', false)
+            ->assertSee('Available Village Stock');
 
         $response = $this->post(route('role.my-vaccine-requests.store', ['roleSlug' => 'health-worker']), [
-            'village_id' => $assignedWard->id,
-            'needed_by_date' => today()->addWeek()->toDateString(),
+            'session_id' => $session->session_id,
+            'notes' => 'Session-based request',
+            'village_id' => 99999,
             'vaccines' => [
-                ['vaccine_id' => $bcg->vaccine_id, 'requested_quantity' => 30],
-                ['vaccine_id' => $opv->vaccine_id, 'requested_quantity' => 50],
+                ['vaccine_id' => $opv->vaccine_id, 'requested_quantity' => 999],
             ],
-            'notes' => 'Routine outreach session',
         ]);
 
         $request = VaccineRequest::query()->where('requested_by_user_id', $worker->id)->firstOrFail();
@@ -123,25 +222,88 @@ class MyVaccineRequestTest extends TestCase
             ->assertOk()
             ->assertSee('Vaccine Request Details')
             ->assertSee('BCG')
-            ->assertSee('50 doses requested');
+            ->assertSee($session->session_name)
+            ->assertSee('1 doses requested');
 
         $this->assertDatabaseHas('vaccine_requests', [
             'request_id' => $request->request_id,
             'requested_by_user_id' => $worker->id,
             'village_id' => $assignedWard->id,
+            'session_id' => $session->session_id,
+            'target_children_count' => 2,
             'status_value_id' => $this->statusId('pending'),
-            'notes' => 'Routine outreach session',
+            'notes' => 'Session-based request',
         ]);
+        $this->assertSame(
+            $session->session_date->toDateString(),
+            $request->fresh()->needed_by_date->toDateString()
+        );
         $this->assertDatabaseHas('vaccine_request_items', [
             'request_id' => $request->request_id,
             'vaccine_id' => $bcg->vaccine_id,
-            'requested_quantity' => 30,
+            'children_requiring_count' => 2,
+            'required_doses' => 2,
+            'available_stock' => 1,
+            'requested_quantity' => 1,
         ]);
         $this->assertDatabaseHas('vaccine_request_items', [
             'request_id' => $request->request_id,
             'vaccine_id' => $opv->vaccine_id,
-            'requested_quantity' => 50,
+            'children_requiring_count' => 1,
+            'required_doses' => 1,
+            'available_stock' => 2,
+            'requested_quantity' => 0,
         ]);
+        $this->assertNotNull($completedSchedule->fresh()->completed_at);
+        $this->assertSame(1, (int) $bcgStock->fresh()->quantity_on_hand);
+        $this->assertSame(2, (int) $opvStock->fresh()->quantity_on_hand);
+        $this->assertSame(1, VaccineRequest::query()->where('session_id', $session->session_id)->count());
+
+        $this->get(route('role.my-vaccine-requests.create', ['roleSlug' => 'health-worker']))
+            ->assertOk()
+            ->assertDontSee('value="'.$session->session_id.'"', false);
+        $this->post(route('role.my-vaccine-requests.store', ['roleSlug' => 'health-worker']), [
+            'session_id' => $session->session_id,
+        ])->assertSessionHasErrors('session_id');
+    }
+
+    public function test_health_worker_cannot_request_another_workers_or_completed_sessions(): void
+    {
+        $this->seedStatuses();
+        [$worker, $assignedWard, $otherWard] = $this->createWorkerWithWards();
+        $otherWorker = User::factory()->create(['email_verified_at' => now()]);
+        $otherWorker->assignRole($worker->roles()->first());
+        HealthWorkerAssignment::create([
+            'health_worker_id' => $otherWorker->id,
+            'ward_id' => $assignedWard->id,
+            'assigned_at' => today()->toDateString(),
+            'is_active' => true,
+        ]);
+        $vaccine = Vaccine::create(['vaccine_name' => 'BCG', 'is_active' => true]);
+        $otherWorkersSession = $this->createRequestSession($otherWorker, $assignedWard, [$vaccine]);
+        $completedSession = $this->createRequestSession($worker, $assignedWard, [$vaccine], 'Completed Session');
+        $unassignedSession = $this->createRequestSession($worker, $otherWard, [$vaccine], 'Unassigned Session');
+        $completedSession->status_value_id = $this->statusId('completed');
+        $completedSession->save();
+
+        $this->actingAs($worker)
+            ->get(route('role.my-vaccine-requests.create', ['roleSlug' => 'health-worker']))
+            ->assertOk()
+            ->assertDontSee($otherWorkersSession->session_name)
+            ->assertDontSee($completedSession->session_name)
+            ->assertDontSee($unassignedSession->session_name);
+
+        $this->post(route('role.my-vaccine-requests.store', ['roleSlug' => 'health-worker']), [
+            'session_id' => $otherWorkersSession->session_id,
+        ])->assertSessionHasErrors('session_id');
+
+        $this->post(route('role.my-vaccine-requests.store', ['roleSlug' => 'health-worker']), [
+            'session_id' => $completedSession->session_id,
+        ])->assertSessionHasErrors('session_id');
+
+        $this->post(route('role.my-vaccine-requests.store', ['roleSlug' => 'health-worker']), [
+            'session_id' => $unassignedSession->session_id,
+        ])->assertSessionHasErrors('session_id');
     }
 
     public function test_health_worker_can_see_the_admin_rejection_reason(): void
@@ -169,10 +331,25 @@ class MyVaccineRequestTest extends TestCase
             ->assertSee($rejectionReason);
     }
 
-    public function test_request_form_shows_stock_balances_only_for_assigned_villages(): void
+    public function test_request_form_uses_stock_from_the_selected_session_village_only(): void
     {
+        $this->seedStatuses();
         [$worker, $assignedWard, $otherWard] = $this->createWorkerWithWards();
         $vaccine = Vaccine::create(['vaccine_name' => 'BCG', 'is_active' => true]);
+        $session = $this->createRequestSession($worker, $assignedWard, [$vaccine]);
+        $child = $this->createChild($assignedWard, 'Stock Test Child');
+        SessionChild::create([
+            'session_id' => $session->session_id,
+            'child_id' => $child->child_id,
+        ]);
+        $guideline = $this->createGuideline($vaccine);
+        VaccinationSchedule::create([
+            'child_id' => $child->child_id,
+            'vaccine_id' => $vaccine->vaccine_id,
+            'guideline_id' => $guideline->guideline_id,
+            'dose_number' => 1,
+            'due_date' => today()->toDateString(),
+        ]);
         $assignedBatch = VaccineStockBatch::create([
             'vaccine_id' => $vaccine->vaccine_id,
             'batch_number' => 'ASSIGNED-STOCK',
@@ -196,17 +373,16 @@ class MyVaccineRequestTest extends TestCase
             'quantity_on_hand' => 99,
         ]);
 
-        $stockBalances = app(\App\Services\MyVaccineRequestService::class)
-            ->createData($worker)['stockBalances'];
-
-        $this->assertSame(17, $stockBalances[$assignedWard->id.':'.$vaccine->vaccine_id]);
-        $this->assertArrayNotHasKey($otherWard->id.':'.$vaccine->vaccine_id, $stockBalances);
-
         $this->actingAs($worker)
-            ->get(route('role.my-vaccine-requests.create', ['roleSlug' => 'health-worker']))
+            ->get(route('role.my-vaccine-requests.create', [
+                'roleSlug' => 'health-worker',
+                'session_id' => $session->session_id,
+            ]))
             ->assertOk()
             ->assertSee('Request Summary')
-            ->assertSee('Current Stock');
+            ->assertSee('Available Village Stock')
+            ->assertSee('>17</dd>', false)
+            ->assertDontSee('99');
     }
 
     public function test_requesting_health_worker_can_confirm_receipt_of_a_shipped_request(): void
@@ -457,30 +633,22 @@ class MyVaccineRequestTest extends TestCase
         ]);
     }
 
-    public function test_health_worker_cannot_submit_for_unassigned_village_or_duplicate_vaccine_items(): void
+    public function test_health_worker_cannot_submit_a_village_based_request_without_a_session(): void
     {
         $this->seedStatuses();
         [$worker, , $otherWard] = $this->createWorkerWithWards();
         $vaccine = Vaccine::create(['vaccine_name' => 'BCG', 'is_active' => true]);
-        $payload = [
-            'village_id' => $otherWard->id,
-            'needed_by_date' => today()->addWeek()->toDateString(),
-            'vaccines' => [
-                ['vaccine_id' => $vaccine->vaccine_id, 'requested_quantity' => 10],
-            ],
-        ];
 
         $this->actingAs($worker)
             ->from(route('role.my-vaccine-requests.create', ['roleSlug' => 'health-worker']))
-            ->post(route('role.my-vaccine-requests.store', ['roleSlug' => 'health-worker']), $payload)
+            ->post(route('role.my-vaccine-requests.store', ['roleSlug' => 'health-worker']), [
+                'village_id' => $otherWard->id,
+                'vaccines' => [
+                    ['vaccine_id' => $vaccine->vaccine_id, 'requested_quantity' => 10],
+                ],
+            ])
             ->assertRedirect(route('role.my-vaccine-requests.create', ['roleSlug' => 'health-worker']))
-            ->assertSessionHasErrors('village_id');
-
-        $payload['village_id'] = $worker->activeHealthWorkerAssignments()->value('ward_id');
-        $payload['vaccines'][] = ['vaccine_id' => $vaccine->vaccine_id, 'requested_quantity' => 5];
-
-        $this->post(route('role.my-vaccine-requests.store', ['roleSlug' => 'health-worker']), $payload)
-            ->assertSessionHasErrors('vaccines.1.vaccine_id');
+            ->assertSessionHasErrors('session_id');
 
         $this->assertDatabaseCount('vaccine_requests', 0);
     }
@@ -531,6 +699,64 @@ class MyVaccineRequestTest extends TestCase
         ]);
 
         return [$worker, $assignedWard, $otherWard];
+    }
+
+    private function createRequestSession(
+        User $creator,
+        Ward $ward,
+        array $vaccines,
+        string $name = 'Request Session'
+    ): VaccinationSession {
+        $session = VaccinationSession::create([
+            'created_by_user_id' => $creator->id,
+            'session_name' => $name,
+            'session_date' => today()->addWeek()->toDateString(),
+            'village_id' => $ward->id,
+            'location' => 'Test Clinic',
+            'start_time' => '09:00',
+            'status_value_id' => $this->statusId('planned'),
+            'session_type' => 'catch_up',
+            'created_at' => now(),
+        ]);
+
+        foreach ($vaccines as $vaccine) {
+            SessionVaccine::create([
+                'session_id' => $session->session_id,
+                'vaccine_id' => $vaccine->vaccine_id,
+                'planned_quantity' => 10,
+            ]);
+        }
+
+        return $session;
+    }
+
+    private function createChild(Ward $ward, string $name): Child
+    {
+        $parent = User::factory()->create();
+        $guardian = Guardian::create([
+            'user_id' => $parent->id,
+            'full_name' => $name.' Guardian',
+            'ward_id' => $ward->id,
+        ]);
+
+        return Child::create([
+            'guardian_id' => $guardian->guardian_id,
+            'full_name' => $name,
+            'date_of_birth' => today()->subYears(2)->toDateString(),
+        ]);
+    }
+
+    private function createGuideline(Vaccine $vaccine): ImmunizationGuideline
+    {
+        return ImmunizationGuideline::create([
+            'vaccine_id' => $vaccine->vaccine_id,
+            'guideline_name' => $vaccine->vaccine_name.' Dose 1',
+            'version' => 'request-test',
+            'dose_number' => 1,
+            'recommended_age_days' => 0,
+            'minimum_age_days' => 0,
+            'is_active' => true,
+        ]);
     }
 
     private function createRequest(User $requester, Ward $ward, Vaccine $vaccine, string $statusKey): VaccineRequest

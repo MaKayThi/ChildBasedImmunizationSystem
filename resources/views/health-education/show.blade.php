@@ -1,16 +1,12 @@
 
 @extends('layouts.app')
 
-@section('title', 'View Health Education Article')
+@section('title', '')
 @section('description', 'View health education article details.')
 
 @section('content')
 <section aria-labelledby="show-article-heading">
     <div class="mb-5">
-        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-sky-700">
-            Administration / Health Education
-        </p>
-
         <h2 id="show-article-heading" class="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
             Article Details
         </h2>

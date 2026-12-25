@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', $village->village_name)
+
 
 @section('content')
 <section class="mx-auto max-w-6xl space-y-5" aria-labelledby="village-details-heading">

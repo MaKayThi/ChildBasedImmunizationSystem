@@ -40,6 +40,8 @@ class AdminDashboardTest extends TestCase
             ->get(route('role.dashboard', ['roleSlug' => 'super-admin']))
             ->assertOk()
             ->assertSee('Admin Dashboard')
+            ->assertSee('from-sky-700 via-cyan-700 to-teal-500', false)
+            ->assertSee('rounded-[50%] border-[28px] border-white/5', false)
             ->assertSee('Registered children')
             ->assertSee('Recent registrations')
             ->assertSee('Recent Sessions')

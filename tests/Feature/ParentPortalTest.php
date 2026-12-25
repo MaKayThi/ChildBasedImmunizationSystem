@@ -416,6 +416,10 @@ class ParentPortalTest extends TestCase
             ->get(route('parent.children.show', ['child' => $child]))
             ->assertOk()
             ->assertSee('My Child')
+            ->assertSee('Print Vaccination Card')
+            ->assertSee('Age group')
+            ->assertSee('Scheduled vaccination date')
+            ->assertSee('Parent Vaccine')
             ->assertSee('aria-label="Main navigation"', false)
             ->assertSee('aria-current="page"', false);
 

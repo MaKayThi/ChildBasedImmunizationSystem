@@ -13,7 +13,7 @@
     <div class="pointer-events-none absolute -right-36 -top-40 h-[28rem] w-[28rem] rounded-full bg-white/40 blur-3xl"></div>
     <div class="pointer-events-none absolute -bottom-48 left-1/3 h-[26rem] w-[26rem] rounded-full bg-cyan-100/40 blur-3xl"></div>
 
-    <div class="relative mx-auto grid w-full max-w-6xl items-center gap-8 px-5 py-12 sm:px-8 md:grid-cols-2 md:gap-6 lg:min-h-[calc(100vh-72px)] lg:-translate-y-8 lg:px-0 lg:py-8">
+    <div class="relative mx-auto grid w-full max-w-6xl items-center gap-8 px-5 py-12 sm:px-8 md:grid-cols-2 md:gap-6 lg:min-h-[calc(100vh-60px)] lg:-translate-y-8 lg:px-0 lg:py-8">
         <div class="relative z-10 max-w-xl landing-fade-up">
             <p class="mb-5 inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/75 px-4 py-2 text-xs font-semibold text-sky-900 shadow-sm">
                 <x-icon name="shield" class="h-4 w-4 text-sky-700" />
@@ -144,7 +144,7 @@
 {{-- Immunization Schedule --}}
 <section
     id="schedule"
-    class="scroll-mt-[72px] bg-[#f5faff]"
+    class="scroll-mt-[60px] bg-[#f5faff]"
     x-data="{
         ageFilter: 'all',
         search: '',
@@ -280,7 +280,7 @@
 
 
 {{-- Health Education --}}
-<section id="health-education" class="scroll-mt-[72px] bg-white px-4 pt-8 pb-10 sm:px-6 lg:flex lg:min-h-screen lg:items-start lg:px-8 lg:pt-8 lg:pb-12">
+<section id="health-education" class="scroll-mt-[60px] bg-white px-4 pt-8 pb-10 sm:px-6 lg:flex lg:min-h-screen lg:items-start lg:px-8 lg:pt-8 lg:pb-12">
 
     <div class="mx-auto w-full max-w-7xl">
 
@@ -367,7 +367,7 @@
 
 
 {{-- Vaccine Information --}}
-<section id="vaccines" class="scroll-mt-[72px] bg-gradient-to-b from-[#eaf6ff] to-[#f5faff] px-4 pt-8 pb-16 sm:px-6 lg:px-8">
+<section id="vaccines" class="scroll-mt-[60px] bg-gradient-to-b from-[#eaf6ff] to-[#f5faff] px-4 pt-8 pb-16 sm:px-6 lg:px-8">
 
     <div class="mx-auto w-full max-w-7xl">
 
@@ -480,7 +480,7 @@
 
 
 {{-- About Us --}}
-<section id="about" class="scroll-mt-[72px] bg-gradient-to-b from-[#eaf6ff] to-[#f5faff] px-4 pt-8 pb-16 sm:px-6 lg:px-8">
+<section id="about" class="scroll-mt-[60px] bg-gradient-to-b from-[#eaf6ff] to-[#f5faff] px-4 pt-8 pb-16 sm:px-6 lg:px-8">
 
     <div class="mx-auto w-full max-w-7xl">
 
@@ -797,7 +797,7 @@
 {{-- Contact Section --}}
 <section
     id="contact"
-    class="scroll-mt-[72px] bg-[#f2f8fc]"
+    class="scroll-mt-[60px] bg-[#f2f8fc]"
     x-data="{
         locationStatus: 'Choose “Use my current location” to center the map.',
         locationCoordinates: null,

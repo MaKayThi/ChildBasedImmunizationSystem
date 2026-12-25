@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class VaccinationSession extends BaseModel
 {
@@ -27,5 +28,6 @@ class VaccinationSession extends BaseModel
     public function vaccines(): HasMany { return $this->hasMany(SessionVaccine::class, 'session_id', 'session_id'); }
     public function children(): HasMany { return $this->hasMany(SessionChild::class, 'session_id', 'session_id'); }
     public function vaccinationRecords(): HasMany { return $this->hasMany(VaccinationRecord::class, 'session_id', 'session_id'); }
+    public function vaccineRequest(): HasOne { return $this->hasOne(VaccineRequest::class, 'session_id', 'session_id'); }
     public function notifications(): HasMany { return $this->hasMany(Notification::class, 'session_id', 'session_id'); }
 }

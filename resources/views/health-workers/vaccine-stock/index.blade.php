@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'My Vaccine Stock')
-@section('description', 'View vaccine stock balances and transaction history for your assigned villages.')
+@section('title', '')
+@section('description', '')
 
 @section('content')
 <section class="space-y-5" aria-labelledby="my-vaccine-stock-heading">

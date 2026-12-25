@@ -113,12 +113,13 @@
 
         @if ($requests->isNotEmpty())
             <div class="overflow-x-auto px-4 sm:px-5">
-                <table class="w-full min-w-[850px] text-left">
+                <table class="w-full min-w-[950px] text-left">
                     <thead>
                         <tr class="table-heading border-b border-slate-100 uppercase tracking-wide">
                             <th scope="col" class="px-3 py-3 font-semibold">Request ID</th>
                             <th scope="col" class="px-3 py-3 font-semibold">Health Worker</th>
                             <th scope="col" class="px-3 py-3 font-semibold">Village</th>
+                            <th scope="col" class="px-3 py-3 font-semibold">Session</th>
                             <th scope="col" class="px-3 py-3 font-semibold">Vaccine</th>
                             <th scope="col" class="px-3 py-3 font-semibold">Requested</th>
                             <th scope="col" class="px-3 py-3 font-semibold">Required Date</th>
@@ -138,6 +139,7 @@
                                 </td>
                                 <td class="px-3 py-3.5 text-xs text-slate-600">{{ $vaccineRequest->requester?->name ?: '—' }}</td>
                                 <td class="px-3 py-3.5 text-xs text-slate-600">{{ $vaccineRequest->village?->name ?: '—' }}</td>
+                                <td class="px-3 py-3.5 text-xs text-slate-600">{{ $vaccineRequest->session?->session_name ?: '—' }}</td>
                                 <td class="px-3 py-3.5 text-xs text-slate-600">{{ $vaccineRequest->items->pluck('vaccine.vaccine_name')->filter()->join(', ') ?: '—' }}</td>
                                 <td class="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{{ number_format($vaccineRequest->items->sum('requested_quantity')) }} doses</td>
                                 <td class="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{{ $vaccineRequest->needed_by_date?->format('d M Y') ?? '—' }}</td>

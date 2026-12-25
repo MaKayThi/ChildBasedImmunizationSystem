@@ -36,7 +36,9 @@
             <h3 id="request-info-heading" class="text-base font-semibold text-slate-900">Request Information</h3>
             <dl class="mt-4 grid gap-4 sm:grid-cols-2">
                 <div><dt class="text-xs text-slate-500">Village</dt><dd class="mt-1 text-sm font-medium text-slate-800">{{ $vaccineRequest->village?->name ?? '—' }}</dd></div>
-                <div><dt class="text-xs text-slate-500">Needed By</dt><dd class="mt-1 text-sm font-medium text-slate-800">{{ $vaccineRequest->needed_by_date?->format('d M Y') ?? '—' }}</dd></div>
+                <div><dt class="text-xs text-slate-500">Vaccination Session</dt><dd class="mt-1 text-sm font-medium text-slate-800">{{ $vaccineRequest->session?->session_name ?? '—' }}</dd></div>
+                <div><dt class="text-xs text-slate-500">Session Date</dt><dd class="mt-1 text-sm font-medium text-slate-800">{{ $vaccineRequest->session?->session_date?->format('d M Y') ?? $vaccineRequest->needed_by_date?->format('d M Y') ?? '—' }}</dd></div>
+                <div><dt class="text-xs text-slate-500">Target Children Count</dt><dd class="mt-1 text-sm font-medium text-slate-800">{{ $vaccineRequest->target_children_count === null ? '—' : number_format($vaccineRequest->target_children_count) }}</dd></div>
                 <div><dt class="text-xs text-slate-500">Submitted</dt><dd class="mt-1 text-sm font-medium text-slate-800">{{ $vaccineRequest->created_at?->format('d M Y, H:i') ?? '—' }}</dd></div>
             </dl>
             @if ($vaccineRequest->notes)
@@ -70,6 +72,9 @@
                             <div class="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
                                 <div>
                                     <p class="text-sm font-semibold text-slate-800">{{ $item->vaccine?->vaccine_name ?? 'Vaccine unavailable' }}</p>
+                                    @if ($item->required_doses !== null)
+                                        <p class="mt-1 text-xs text-slate-500">{{ number_format($item->children_requiring_count) }} children · {{ number_format($item->required_doses) }} required · {{ number_format($item->available_stock) }} available at request</p>
+                                    @endif
                                     <p class="mt-1 text-xs text-slate-500">{{ number_format($item->requested_quantity) }} requested · {{ number_format((int) $item->approved_quantity) }} approved · {{ number_format((int) $item->approved_quantity) }} dispatched</p>
                                 </div>
                                 <label class="w-40 text-right">
@@ -98,7 +103,12 @@
                 <div class="divide-y divide-slate-100">
                     @foreach ($vaccineRequest->items as $item)
                         <div class="flex items-start justify-between gap-4 px-5 py-4">
-                            <p class="text-sm font-semibold text-slate-800">{{ $item->vaccine?->vaccine_name ?? 'Vaccine unavailable' }}</p>
+                            <div>
+                                <p class="text-sm font-semibold text-slate-800">{{ $item->vaccine?->vaccine_name ?? 'Vaccine unavailable' }}</p>
+                                @if ($item->required_doses !== null)
+                                    <p class="mt-1 text-xs text-slate-500">{{ number_format($item->children_requiring_count) }} children requiring · {{ number_format($item->required_doses) }} required · {{ number_format($item->available_stock) }} available at request</p>
+                                @endif
+                            </div>
                             <div class="shrink-0 text-right">
                                 <p class="text-sm font-semibold text-slate-800">{{ number_format($item->requested_quantity) }} doses requested</p>
                                 <p class="mt-1 text-xs text-slate-500">{{ $item->approved_quantity === null ? 'Awaiting approval' : number_format($item->approved_quantity).' approved' }}</p>

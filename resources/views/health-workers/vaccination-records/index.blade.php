@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Vaccination Records')
+@section('title', '')
 @section('description', '')
 
 @section('content')
@@ -55,7 +55,7 @@
             <x-icon name="search" class="h-4 w-4 text-slate-500" />
             <h3 id="record-search-heading" class="text-sm font-semibold text-slate-900">Search &amp; Filter Records</h3>
         </div>
-        <form method="GET" action="{{ route('role.vaccination-records.index') }}" class="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-[minmax(180px,1.8fr)_minmax(105px,1fr)_minmax(105px,1fr)_minmax(105px,1fr)_minmax(90px,.9fr)_minmax(90px,.9fr)_auto_auto]">
+        <form method="GET" action="{{ route('role.vaccination-records.index') }}" class="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-7">
             <label class="min-w-0">
                 <span class="mb-1 block text-[11px] font-medium text-slate-600">Search</span>
                 <span class="relative block">
@@ -86,14 +86,6 @@
                         @endforeach
                     </select>
                 </span>
-            </label>
-            <label class="min-w-0">
-                <span class="mb-1 block text-[11px] font-medium text-slate-600">Verification Filter</span>
-                <select name="status" class="input-control">
-                    <option value="">All Verification States</option>
-                    <option value="verified" @selected(($filters['status'] ?? '') === 'verified')>Verified</option>
-                    <option value="recorded" @selected(($filters['status'] ?? '') === 'recorded')>Unverified</option>
-                </select>
             </label>
             <label class="min-w-0">
                 <span class="mb-1 block text-[11px] font-medium text-slate-600">Date From</span>

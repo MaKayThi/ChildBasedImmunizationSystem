@@ -13,6 +13,7 @@ use App\Models\VaccineStockBatch;
 use App\Models\VaccineStockTransaction;
 use App\Models\VillageVaccineStock;
 use App\Models\Ward;
+use App\Models\VaccinationSession;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -77,43 +78,80 @@ class MyVaccineRequestRepository extends BaseRepository implements MyVaccineRequ
 
     public function createData(int $userId): array
     {
-        $wardIds = $this->activeWardIds($userId);
-        $vaccines = Vaccine::query()
-            ->where('is_active', true)
-            ->orderBy('vaccine_name')
-            ->get(['vaccine_id', 'vaccine_name']);
-        $stockBalances = DB::table('village_vaccine_stock as village_stock')
+        return [
+            'sessions' => $this->requestableSessions($userId),
+        ];
+    }
+
+    public function requestableSessions(int $userId): Collection
+    {
+        return $this->requestableSessionsQuery($userId)
+            ->with([
+                'village:id,name',
+                'status:id,key,value,label',
+                'vaccines.vaccine:vaccine_id,vaccine_name',
+            ])
+            ->withCount('children')
+            ->orderBy('session_date')
+            ->orderBy('session_id')
+            ->get();
+    }
+
+    public function findRequestableSession(
+        int $sessionId,
+        int $userId,
+        bool $lockForUpdate = false
+    ): ?VaccinationSession {
+        $query = $this->requestableSessionsQuery($userId)
+            ->with([
+                'village:id,name',
+                'status:id,key,value,label',
+                'vaccines.vaccine:vaccine_id,vaccine_name',
+            ])
+            ->withCount('children');
+
+        if ($lockForUpdate) {
+            $query->lockForUpdate();
+        }
+
+        return $query->where('session_id', $sessionId)->first();
+    }
+
+    public function availableStockByVaccine(int $villageId, array $vaccineIds): array
+    {
+        if ($vaccineIds === []) {
+            return [];
+        }
+
+        return DB::table('village_vaccine_stock as village_stock')
             ->join(
                 'vaccine_stock_batches as batches',
                 'village_stock.batch_id',
                 '=',
                 'batches.batch_id'
             )
-            ->whereIn('village_stock.village_id', $wardIds)
-            ->whereIn('batches.vaccine_id', $vaccines->pluck('vaccine_id'))
-            ->groupBy('village_stock.village_id', 'batches.vaccine_id')
-            ->select([
-                'village_stock.village_id',
-                'batches.vaccine_id',
-            ])
-            ->selectRaw(
-                'SUM(CASE WHEN batches.expiry_date >= ? THEN village_stock.quantity_on_hand ELSE 0 END) AS available_quantity',
-                [today()->toDateString()]
+            ->leftJoin(
+                'master_data_items as batch_status',
+                'batches.stock_status_value_id',
+                '=',
+                'batch_status.id'
             )
+            ->where('village_stock.village_id', $villageId)
+            ->whereIn('batches.vaccine_id', $vaccineIds)
+            ->whereDate('batches.expiry_date', '>=', today()->toDateString())
+            ->where('village_stock.quantity_on_hand', '>', 0)
+            ->where(function ($query): void {
+                $query->whereNull('batches.stock_status_value_id')
+                    ->orWhere('batch_status.key', 'active');
+            })
+            ->groupBy('batches.vaccine_id')
+            ->select('batches.vaccine_id')
+            ->selectRaw('SUM(village_stock.quantity_on_hand) AS available_quantity')
             ->get()
             ->mapWithKeys(fn (object $balance): array => [
-                $balance->village_id.':'.$balance->vaccine_id => (int) $balance->available_quantity,
+                (int) $balance->vaccine_id => (int) $balance->available_quantity,
             ])
             ->all();
-
-        return [
-            'villages' => Ward::query()
-                ->whereIn('id', $wardIds)
-                ->orderBy('name')
-                ->get(['id', 'name']),
-            'vaccines' => $vaccines,
-            'stockBalances' => $stockBalances,
-        ];
     }
 
     public function findRequest(int $requestId): VaccineRequest
@@ -122,6 +160,9 @@ class MyVaccineRequestRepository extends BaseRepository implements MyVaccineRequ
             ->with([
                 'village:id,name',
                 'status:id,key,value,label',
+                'session:session_id,session_name,session_date,village_id',
+                'session.village:id,name',
+                'items:request_item_id,request_id,vaccine_id,children_requiring_count,required_doses,available_stock,requested_quantity,approved_quantity,received_quantity,notes',
                 'items.vaccine:vaccine_id,vaccine_name',
             ])
             ->findOrFail($requestId);
@@ -153,6 +194,8 @@ class MyVaccineRequestRepository extends BaseRepository implements MyVaccineRequ
             $vaccineRequest = VaccineRequest::query()->create([
                 'village_id' => $data['village_id'],
                 'requested_by_user_id' => $userId,
+                'session_id' => $data['session_id'],
+                'target_children_count' => $data['target_children_count'],
                 'needed_by_date' => $data['needed_by_date'],
                 'status_value_id' => $pendingStatusId,
                 'notes' => $data['notes'] ?? null,
@@ -162,6 +205,9 @@ class MyVaccineRequestRepository extends BaseRepository implements MyVaccineRequ
                 VaccineRequestItem::query()->create([
                     'request_id' => $vaccineRequest->request_id,
                     'vaccine_id' => $item['vaccine_id'],
+                    'children_requiring_count' => $item['children_requiring_count'],
+                    'required_doses' => $item['required_doses'],
+                    'available_stock' => $item['available_stock'],
                     'requested_quantity' => $item['requested_quantity'],
                 ]);
             }
@@ -506,6 +552,7 @@ class MyVaccineRequestRepository extends BaseRepository implements MyVaccineRequ
             ->with([
                 'village:id,name',
                 'status:id,key,value,label',
+                'session:session_id,session_name,session_date,village_id',
                 'items.vaccine:vaccine_id,vaccine_name',
             ])
             ->when(! empty($filters['search']), function (Builder $query) use ($filters): void {
@@ -528,5 +575,21 @@ class MyVaccineRequestRepository extends BaseRepository implements MyVaccineRequ
                 ->where('key', $filters['status'])))
             ->when(! empty($filters['date_from']), fn (Builder $query) => $query->whereDate('created_at', '>=', $filters['date_from']))
             ->when(! empty($filters['date_to']), fn (Builder $query) => $query->whereDate('created_at', '<=', $filters['date_to']));
+    }
+
+    private function requestableSessionsQuery(int $userId): Builder
+    {
+        $wardIds = $this->activeWardIds($userId);
+
+        return VaccinationSession::query()
+            ->where('created_by_user_id', $userId)
+            ->whereIn('village_id', $wardIds)
+            ->whereDate('session_date', '>=', today()->toDateString())
+            ->whereDoesntHave('vaccineRequest')
+            ->where(function (Builder $query): void {
+                $query->whereNull('status_value_id')
+                    ->orWhereHas('status', fn (Builder $statusQuery) => $statusQuery
+                        ->where('key', 'planned'));
+            });
     }
 }

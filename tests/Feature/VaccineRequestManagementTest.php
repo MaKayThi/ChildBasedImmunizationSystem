@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\Vaccine;
 use App\Models\VaccineRequest;
 use App\Models\VaccineRequestItem;
+use App\Models\VaccinationSession;
 use App\Models\Ward;
 use Database\Seeders\MasterDataCategorySeeder;
 use Database\Seeders\MasterDataItemSeeder;
@@ -110,6 +111,73 @@ class VaccineRequestManagementTest extends TestCase
         $this->assertDatabaseHas('vaccine_requests', [
             'request_id' => $request->request_id,
             'status_value_id' => $partiallyApprovedStatus->id,
+        ]);
+    }
+
+    public function test_admin_can_view_session_and_request_time_requirement_snapshots(): void
+    {
+        $manager = $this->createRequestManager();
+        $this->seed([MasterDataCategorySeeder::class, MasterDataItemSeeder::class]);
+        $ward = $this->createWard();
+        $vaccine = Vaccine::create(['vaccine_name' => 'BCG', 'is_active' => true]);
+        $request = $this->createRequest('pending', 'Health Worker', $ward, $vaccine);
+        $session = VaccinationSession::create([
+            'created_by_user_id' => $request->requested_by_user_id,
+            'session_name' => 'Session Request Outreach',
+            'session_date' => today()->addWeek()->toDateString(),
+            'village_id' => $ward->id,
+            'status_value_id' => MasterDataItem::query()->where('key', 'planned')->value('id'),
+            'session_type' => 'catch_up',
+            'created_at' => now(),
+        ]);
+        $request->session_id = $session->session_id;
+        $request->target_children_count = 3;
+        $request->needed_by_date = $session->session_date;
+        $request->save();
+        $item = $request->items()->firstOrFail();
+        $item->children_requiring_count = 2;
+        $item->required_doses = 4;
+        $item->available_stock = 1;
+        $item->save();
+
+        $this->actingAs($manager)
+            ->get(route('role.vaccine-requests.show', [
+                'roleSlug' => 'request-manager',
+                'vaccineRequest' => $request->request_id,
+            ]))
+            ->assertOk()
+            ->assertSee('Session Request Outreach')
+            ->assertSee($session->session_date->format('d M Y'))
+            ->assertSee('Target Children Count')
+            ->assertSee('2 children requiring')
+            ->assertSee('4 required')
+            ->assertSee('1 available at request');
+    }
+
+    public function test_admin_can_reject_a_vaccine_request_with_a_reason(): void
+    {
+        $manager = $this->createRequestManager();
+        $this->seed([MasterDataCategorySeeder::class, MasterDataItemSeeder::class]);
+        $ward = $this->createWard();
+        $vaccine = Vaccine::create(['vaccine_name' => 'OPV', 'is_active' => true]);
+        $request = $this->createRequest('pending', 'Health Worker', $ward, $vaccine);
+
+        $this->actingAs($manager)
+            ->post(route('role.vaccine-requests.reject', [
+                'roleSlug' => 'request-manager',
+                'vaccineRequest' => $request->request_id,
+            ]), [
+                'reason' => 'The central stock is not available for this session.',
+            ])
+            ->assertRedirect(route('role.vaccine-requests.show', [
+                'roleSlug' => 'request-manager',
+                'vaccineRequest' => $request->request_id,
+            ]))
+            ->assertSessionHas('success', 'Vaccine request rejected successfully.');
+
+        $this->assertDatabaseHas('vaccine_requests', [
+            'request_id' => $request->request_id,
+            'status_value_id' => MasterDataItem::query()->where('key', 'rejected')->value('id'),
         ]);
     }
 

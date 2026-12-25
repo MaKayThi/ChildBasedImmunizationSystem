@@ -52,21 +52,6 @@
                     </select>
                 </label>
 
-                <label>
-                    <span class="sr-only">Filter by status</span>
-                    <select name="status_value_id"
-                            class="input-control min-w-36"
-                            onchange="this.form.submit()">
-                        <option value="">All statuses</option>
-                        @foreach ($statuses as $status)
-                            <option value="{{ $status->id }}"
-                                @selected((string) $filters['status_value_id'] === (string) $status->id)>
-                                {{ $status->label }}
-                            </option>
-                        @endforeach
-                    </select>
-                </label>
-
                 <label class="relative min-w-0 sm:w-52">
                     <span class="sr-only">Search articles</span>
                     <x-icon name="search"
@@ -89,7 +74,6 @@
                         <tr class="table-heading border-b border-slate-100 uppercase tracking-wide">
                             <th scope="col" class="px-5 py-3.5 font-semibold sm:px-6">Article</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold">Category</th>
-                            <th scope="col" class="px-5 py-3.5 font-semibold">Author</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold">Status</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold">Created</th>
                             <th scope="col" class="px-5 py-3.5 text-right font-semibold sm:px-6">Actions</th>
@@ -114,10 +98,6 @@
 
                                 <td class="px-5 py-4 text-sm text-slate-600">
                                     {{ $article->category?->label ?? 'Uncategorized' }}
-                                </td>
-
-                                <td class="px-5 py-4 text-sm text-slate-600">
-                                    {{ $article->author?->full_name ?? 'Unknown' }}
                                 </td>
 
                                 <td class="px-5 py-4">

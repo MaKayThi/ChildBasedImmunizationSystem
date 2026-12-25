@@ -172,6 +172,7 @@ class MyVaccinationSessionService extends Common
                     ->unique()
                     ->values(),
                 'doses' => $child->schedules->map(fn ($schedule): array => [
+                    'schedule_id' => (int) $schedule->schedule_id,
                     'vaccine_id' => (int) $schedule->vaccine_id,
                     'vaccine_name' => $schedule->vaccine?->vaccine_name ?? 'Vaccine',
                     'dose_number' => (int) $schedule->dose_number,
@@ -192,6 +193,88 @@ class MyVaccinationSessionService extends Common
                 ])
                 ->values()
                 ->all(),
+        ];
+    }
+
+    public function getVaccineRequestRequirements(
+        VaccinationSession $session,
+        User $user
+    ): array {
+        $wardIds = $this->activeWardIds($user);
+        $this->assertAssignedVillage((int) $session->village_id, $wardIds);
+
+        if ((int) $session->created_by_user_id !== (int) $user->getKey()) {
+            throw ValidationException::withMessages([
+                'session_id' => 'Select a vaccination session that you created.',
+            ]);
+        }
+
+        $session->loadMissing(['status', 'vaccines.vaccine']);
+
+        if ($session->status?->key === 'completed') {
+            throw ValidationException::withMessages([
+                'session_id' => 'Completed vaccination sessions cannot receive vaccine requests.',
+            ]);
+        }
+
+        $sessionDate = $session->session_date?->toDateString();
+        if ($sessionDate === null) {
+            throw ValidationException::withMessages([
+                'session_id' => 'The selected vaccination session has no session date.',
+            ]);
+        }
+
+        $vaccineIds = $session->vaccines
+            ->pluck('vaccine_id')
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+        $participantIds = $session->children()
+            ->pluck('child_id')
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->values();
+        $eligibleData = $this->getEligibleChildren(
+            $user,
+            (int) $session->village_id,
+            $vaccineIds,
+            $session->session_type,
+            $session->milestone_age_months,
+            $sessionDate,
+            $session
+        );
+        $participantDoses = collect($eligibleData['children'])
+            ->filter(fn (array $child): bool => $participantIds->contains((int) $child['id']))
+            ->flatMap(fn (array $child) => collect($child['doses'])->map(
+                fn (array $dose): array => $dose + ['child_id' => (int) $child['id']]
+            ))
+            ->unique('schedule_id')
+            ->values();
+
+        $requirements = $session->vaccines
+            ->map(function ($sessionVaccine) use ($participantDoses): array {
+                $vaccineId = (int) $sessionVaccine->vaccine_id;
+                $doses = $participantDoses
+                    ->where('vaccine_id', $vaccineId)
+                    ->values();
+
+                return [
+                    'vaccine_id' => $vaccineId,
+                    'vaccine_name' => $sessionVaccine->vaccine?->vaccine_name ?? 'Vaccine',
+                    'children_requiring_count' => $doses
+                        ->pluck('child_id')
+                        ->unique()
+                        ->count(),
+                    'required_doses' => $doses->count(),
+                ];
+            })
+            ->values()
+            ->all();
+
+        return [
+            'target_children_count' => $participantIds->count(),
+            'vaccines' => $requirements,
         ];
     }
 

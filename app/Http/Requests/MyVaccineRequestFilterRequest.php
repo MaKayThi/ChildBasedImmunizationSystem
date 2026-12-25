@@ -19,6 +19,12 @@ class MyVaccineRequestFilterRequest extends FormRequest
 
     public function rules(): array
     {
+        if ($this->routeIs('role.my-vaccine-requests.create')) {
+            return [
+                'session_id' => ['nullable', 'string', 'max:20'],
+            ];
+        }
+
         return [
             'search' => ['nullable', 'string', 'max:100'],
             'village_id' => ['nullable', 'integer', 'exists:wards,id'],

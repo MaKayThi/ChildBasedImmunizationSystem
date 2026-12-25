@@ -80,6 +80,8 @@ class HealthWorkerDashboardTest extends TestCase
             ->assertSee('Last recorded dose')
             ->assertSee('View Village Coverage Summary')
             ->assertSee('role="progressbar"', false)
+            ->assertSee('sidebar-link-active', false)
+            ->assertSee('aria-current="page"', false)
             ->assertSee('Village vaccination coverage chart', false)
             ->assertSee('assigned village', false)
             ->assertSee('Child Management')

@@ -58,9 +58,14 @@ class ParentPortalRepository extends BaseRepository implements ParentPortalInter
             ->whereKey($childId)
             ->with([
                 'guardian.ward:id,name',
+                'sexValue:id,key,value,label',
                 'schedules.vaccine:vaccine_id,vaccine_name',
-                'schedules.latestRecord',
+                'schedules.guideline',
+                'schedules.latestRecord.administeredBy:id,first_name,middle_name,last_name',
+                'schedules.latestRecord.verifiedBy:id,first_name,middle_name,last_name',
                 'vaccinationRecords.vaccine:vaccine_id,vaccine_name',
+                'vaccinationRecords.vaccine.guidelines',
+                'vaccinationRecords.administeredBy:id,first_name,middle_name,last_name',
                 'vaccinationRecords.verifiedBy:id,first_name,middle_name,last_name',
             ])
             ->first();

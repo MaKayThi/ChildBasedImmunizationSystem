@@ -91,7 +91,7 @@ window.addEventListener('scroll', () => {
 });
                     }
                 }"
-                class="relative mx-auto flex min-h-[68px] w-full max-w-screen-2xl items-center justify-between gap-4 px-4 sm:px-6 xl:grid xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:px-6"
+                class="relative mx-auto flex min-h-[60px] w-full max-w-screen-2xl items-center justify-between gap-4 px-4 sm:px-6 xl:grid xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:px-6"
                 aria-label="Main navigation"
             >
 
@@ -104,7 +104,7 @@ window.addEventListener('scroll', () => {
                     <img
                         src="{{ asset('images/cbims/cbims_logo.png') }}"
                         alt="CBIMS Logo"
-                        class="h-12 w-auto object-contain"
+                        class="h-10 w-auto object-contain"
                     >
 
                     <span class="hidden sm:block">
@@ -161,7 +161,7 @@ window.addEventListener('scroll', () => {
                         :class="activeSection === 'home'
                             ? 'border-b-2 border-sky-500 text-sky-700'
                             : 'border-b-2 border-transparent text-slate-600 hover:text-sky-700'"
-                        class="px-1 py-3 text-sm font-semibold transition 2xl:text-base"
+                        class="px-1 py-2 text-sm font-semibold transition 2xl:text-base"
                     >
                         Home
                     </a>
@@ -173,7 +173,7 @@ window.addEventListener('scroll', () => {
                         :class="activeSection === 'schedule'
                             ? 'border-b-2 border-sky-500 text-sky-700'
                             : 'border-b-2 border-transparent text-slate-600 hover:text-sky-700'"
-                        class="whitespace-nowrap px-1 py-3 text-sm font-semibold transition 2xl:text-base"
+                        class="whitespace-nowrap px-1 py-2 text-sm font-semibold transition 2xl:text-base"
                     >
                         Immunization Schedule
                     </a>
@@ -184,7 +184,7 @@ window.addEventListener('scroll', () => {
                             :class="activeSection === 'vaccination-sessions'
                                 ? 'border-b-2 border-sky-500 text-sky-700'
                                 : 'border-b-2 border-transparent text-slate-600 hover:text-sky-700'"
-                            class="whitespace-nowrap px-1 py-3 text-sm font-semibold transition 2xl:text-base"
+                            class="whitespace-nowrap px-1 py-2 text-sm font-semibold transition 2xl:text-base"
                         >
                             Vaccination Sessions
                         </a>
@@ -197,7 +197,7 @@ window.addEventListener('scroll', () => {
                         :class="activeSection === 'health-education'
                             ? 'border-b-2 border-sky-500 text-sky-700'
                             : 'border-b-2 border-transparent text-slate-600 hover:text-sky-700'"
-                        class="whitespace-nowrap px-1 py-3 text-sm font-semibold transition 2xl:text-base"
+                        class="whitespace-nowrap px-1 py-2 text-sm font-semibold transition 2xl:text-base"
                     >
                         Health Education
                     </a>
@@ -209,7 +209,7 @@ window.addEventListener('scroll', () => {
                         :class="activeSection === 'vaccines'
                             ? 'border-b-2 border-sky-500 text-sky-700'
                             : 'border-b-2 border-transparent text-slate-600 hover:text-sky-700'"
-                        class="px-1 py-3 text-sm font-semibold transition 2xl:text-base"
+                        class="px-1 py-2 text-sm font-semibold transition 2xl:text-base"
                     >
                         Vaccines
                     </a>
@@ -221,7 +221,7 @@ window.addEventListener('scroll', () => {
                         :class="activeSection === 'about'
                             ? 'border-b-2 border-sky-500 text-sky-700'
                             : 'border-b-2 border-transparent text-slate-600 hover:text-sky-700'"
-                        class="whitespace-nowrap px-1 py-3 text-sm font-semibold transition 2xl:text-base"
+                        class="whitespace-nowrap px-1 py-2 text-sm font-semibold transition 2xl:text-base"
                     >
                         About Us
                     </a>
@@ -233,7 +233,7 @@ window.addEventListener('scroll', () => {
                         :class="activeSection === 'contact'
                             ? 'border-b-2 border-sky-500 text-sky-700'
                             : 'border-b-2 border-transparent text-slate-600 hover:text-sky-700'"
-                        class="px-1 py-3 text-sm font-semibold transition 2xl:text-base"
+                        class="px-1 py-2 text-sm font-semibold transition 2xl:text-base"
                     >
                         Contact
                     </a>

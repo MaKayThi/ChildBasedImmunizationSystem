@@ -88,9 +88,23 @@
                 </div>
 
                 <div>
-                    <dt class="text-xs text-slate-500">Required Date</dt>
+                    <dt class="text-xs text-slate-500">Vaccination Session</dt>
                     <dd class="mt-1 text-sm font-medium text-slate-800">
-                        {{ $vaccineRequest->needed_by_date?->format('d M Y') ?? '—' }}
+                        {{ $vaccineRequest->session?->session_name ?: '—' }}
+                    </dd>
+                </div>
+
+                <div>
+                    <dt class="text-xs text-slate-500">Session Date</dt>
+                    <dd class="mt-1 text-sm font-medium text-slate-800">
+                        {{ $vaccineRequest->session?->session_date?->format('d M Y') ?? $vaccineRequest->needed_by_date?->format('d M Y') ?? '—' }}
+                    </dd>
+                </div>
+
+                <div>
+                    <dt class="text-xs text-slate-500">Target Children Count</dt>
+                    <dd class="mt-1 text-sm font-medium text-slate-800">
+                        {{ $vaccineRequest->target_children_count === null ? '—' : number_format($vaccineRequest->target_children_count) }}
                     </dd>
                 </div>
 
@@ -134,6 +148,14 @@
                                 <p class="text-sm font-semibold text-slate-800">
                                     {{ $item->vaccine?->vaccine_name ?? 'Vaccine unavailable' }}
                                 </p>
+
+                                @if ($item->required_doses !== null)
+                                    <p class="mt-1 text-xs text-slate-500">
+                                        {{ number_format($item->children_requiring_count) }} children requiring ·
+                                        {{ number_format($item->required_doses) }} required ·
+                                        {{ number_format($item->available_stock) }} available at request
+                                    </p>
+                                @endif
 
                                 @if ($item->notes)
                                     <p class="mt-1 text-xs text-slate-500">
@@ -203,7 +225,10 @@
                                     {{ $item->vaccine?->vaccine_name ?? 'Vaccine unavailable' }}
                                 </p>
                                 <p class="mt-1 text-xs text-slate-500">
-                                    Requested: {{ number_format($item->requested_quantity) }} doses
+                                    {{ number_format($item->children_requiring_count ?? 0) }} children ·
+                                    {{ number_format($item->required_doses ?? 0) }} required ·
+                                    {{ number_format($item->available_stock ?? 0) }} available ·
+                                    {{ number_format($item->requested_quantity) }} requested
                                 </p>
                             </div>
 

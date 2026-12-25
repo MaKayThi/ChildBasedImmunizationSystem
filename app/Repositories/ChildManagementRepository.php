@@ -98,7 +98,12 @@ class ChildManagementRepository extends BaseRepository implements ChildManagemen
                     ->latest(),
                 'guardian.ward',
                 'schedules.vaccine',
+                'schedules.guideline',
+                'schedules.latestRecord.administeredBy',
+                'schedules.latestRecord.verifiedBy',
                 'vaccinationRecords.vaccine',
+                'vaccinationRecords.vaccine.guidelines',
+                'vaccinationRecords.administeredBy',
                 'vaccinationRecords.verifiedBy:id,first_name,middle_name,last_name',
             ])
             ->firstOrFail();

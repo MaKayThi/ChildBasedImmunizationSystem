@@ -12,7 +12,7 @@
             <div>
                 <p class="text-xs font-semibold uppercase tracking-[0.16em] text-cyan-100">Child-Based Immunization · Today is {{ now()->format('l, j M Y') }}</p>
                 <h2 id="health-worker-dashboard-heading" class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-                    Welcome back, {{ auth()->user()->name ?: 'Health Worker' }}! <span aria-hidden="true">👋</span>
+                    Welcome back, {{ auth()->user()->name ?: 'Health Worker' }}! <span aria-hidden="true"></span>
                 </h2>
                 <p class="mt-2 max-w-xl text-sm leading-6 text-sky-50">
                     You have {{ number_format($assignedVillageCount) }} assigned {{ \Illuminate\Support\Str::plural('village', $assignedVillageCount) }} and upcoming vaccination tasks.
@@ -109,7 +109,7 @@
                         <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-semibold text-emerald-800">{{ $coveragePercent }}% coverage</span>
                     </div>
                     <div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Vaccination coverage" aria-valuenow="{{ $coveragePercent }}" aria-valuemin="0" aria-valuemax="100">
-                        <div class="h-full rounded-full bg-gradient-to-r from-sky-500 to-teal-400" style="width: {{ $coveragePercent }}%"></div>
+                        <div class="h-full rounded-full bg-gradient-to-r from-sky-500 to-teal-400" style="width: {{ $coveragePercent }}%;"></div>
                     </div>
                     <dl class="mt-4 grid grid-cols-2 gap-3">
                         <div class="rounded-xl bg-slate-50 p-3">

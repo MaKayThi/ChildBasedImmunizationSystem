@@ -180,7 +180,8 @@ class ChildManagementTest extends TestCase
         $this->actingAs($worker)
             ->get(route('role.children.registrations.show', ['roleSlug' => 'health-worker', 'childRegistration' => $registration]))
             ->assertOk()
-            ->assertSee('Request a Correction')
+            ->assertSee('Submitted Child Information')
+            ->assertDontSee('Request a Correction')
             ->assertSee('Verify Registration');
 
         $this->actingAs($worker)
@@ -264,8 +265,10 @@ class ChildManagementTest extends TestCase
             ->assertOk()
             ->assertSee('Reported BCG')
             ->assertSee('Dose 2')
-            ->assertSee('Confirm or correct the administration date')
-            ->assertSee('not official vaccination records');
+            ->assertDontSee('Request a Correction')
+            ->assertSee('Verify Registration')
+            ->assertSee('Health Worker-confirmed administration date')
+            ->assertSee('official vaccination history');
     }
 
     public function test_verified_prior_dose_drives_catch_up_schedule_using_approved_minimum_interval(): void
@@ -501,6 +504,148 @@ class ChildManagementTest extends TestCase
             ->assertSee('House 23, Kan Street, near the clinic')
             ->assertDontSee('Legacy landmark duplicate')
             ->assertDontSee('Old village detail duplicate');
+    }
+
+    public function test_child_profile_displays_printable_vaccination_card_rows_and_record_sources(): void
+    {
+        [$worker, $parent, $assignedWard] = $this->createUsersAndWards();
+        $child = $this->createChildForParent($parent, $assignedWard, 'Vaccination Card Child');
+        $genderCategory = MasterDataCategory::query()->firstOrCreate(
+            ['key' => 'gender'],
+            ['name' => 'Gender', 'is_active' => true]
+        );
+        $gender = MasterDataItem::create([
+            'master_data_category_id' => $genderCategory->id,
+            'key' => 'female',
+            'value' => 'Female',
+            'label' => 'Female',
+            'sort_order' => 1,
+            'is_active' => true,
+        ]);
+        $child->update(['sex_value_id' => $gender->id, 'birth_weight' => '3.25']);
+
+        $createVaccineAndGuideline = static function (string $name, ?int $days, ?int $months): array {
+            $vaccine = Vaccine::create(['vaccine_name' => $name, 'is_active' => true]);
+            $guideline = ImmunizationGuideline::create([
+                'vaccine_id' => $vaccine->vaccine_id,
+                'guideline_name' => $name.' Dose 1',
+                'version' => 'test',
+                'dose_number' => 1,
+                'recommended_age_days' => $days,
+                'recommended_age_months' => $months,
+                'is_active' => true,
+            ]);
+
+            return [$vaccine, $guideline];
+        };
+
+        [$parentReportedVaccine] = $createVaccineAndGuideline('Card Parent Vaccine', 0, null);
+        [$administeredVaccine] = $createVaccineAndGuideline('Card Administered Vaccine', 0, null);
+        [$historicalVaccine] = $createVaccineAndGuideline('Card Historical Vaccine', 270, null);
+        [$dueVaccine, $dueGuideline] = $createVaccineAndGuideline('Card Due Vaccine', null, 2);
+        [$upcomingVaccine, $upcomingGuideline] = $createVaccineAndGuideline('Card Upcoming Vaccine', null, 2);
+        [$overdueVaccine, $overdueGuideline] = $createVaccineAndGuideline('Card Overdue Vaccine', null, 9);
+        $administeredSchedule = VaccinationSchedule::create([
+            'child_id' => $child->child_id,
+            'vaccine_id' => $administeredVaccine->vaccine_id,
+            'dose_number' => 1,
+            'due_date' => $child->date_of_birth->toDateString(),
+            'completed_at' => today()->subDays(20),
+        ]);
+
+        foreach ([
+            [$dueVaccine, $dueGuideline, today()],
+            [$upcomingVaccine, $upcomingGuideline, today()->addDay()],
+            [$overdueVaccine, $overdueGuideline, today()->subDay()],
+        ] as [$vaccine, $guideline, $dueDate]) {
+            VaccinationSchedule::create([
+                'child_id' => $child->child_id,
+                'vaccine_id' => $vaccine->vaccine_id,
+                'guideline_id' => $guideline->guideline_id,
+                'dose_number' => 1,
+                'due_date' => $dueDate->toDateString(),
+                'requires_manual_review' => false,
+            ]);
+        }
+
+        foreach ([
+            [
+                'vaccine_id' => $parentReportedVaccine->vaccine_id,
+                'administered_at' => today()->subDays(30),
+                'administered_by_user_id' => null,
+                'verified_by_user_id' => $worker->id,
+                'record_source' => VaccinationRecord::SOURCE_PARENT_REPORTED_VERIFIED,
+            ],
+            [
+                'vaccine_id' => $administeredVaccine->vaccine_id,
+                'schedule_id' => $administeredSchedule->schedule_id,
+                'administered_at' => today()->subDays(20),
+                'administered_by_user_id' => $worker->id,
+                'verified_by_user_id' => null,
+                'record_source' => VaccinationRecord::SOURCE_ADMINISTERED,
+            ],
+            [
+                'vaccine_id' => $historicalVaccine->vaccine_id,
+                'administered_at' => today()->subDays(10),
+                'administered_by_user_id' => null,
+                'verified_by_user_id' => null,
+                'record_source' => VaccinationRecord::SOURCE_HEALTH_WORKER_REPORTED,
+            ],
+        ] as $record) {
+            VaccinationRecord::create([
+                ...$record,
+                'child_id' => $child->child_id,
+                'dose_number' => 1,
+                'created_at' => now(),
+            ]);
+        }
+
+        $this->actingAs($worker)
+            ->get(route('role.children.records.show', [
+                'roleSlug' => 'health-worker',
+                'child' => $child,
+            ]))
+            ->assertOk()
+            ->assertSee('Print Vaccination Card')
+            ->assertSee('Child Health Record')
+            ->assertSee('Vaccination Card Child')
+            ->assertSee('Female')
+            ->assertSee('Age')
+            ->assertSee('3.25 lbs')
+            ->assertSee('Age group')
+            ->assertSee('Scheduled vaccination date')
+            ->assertSee('Actual vaccination date')
+            ->assertSee('size: A4 landscape', false)
+            ->assertSee('Card Parent Vaccine')
+            ->assertSee('Parent-reported; verified by '.$worker->name)
+            ->assertSee('Card Administered Vaccine')
+            ->assertSee('Health-worker administered: '.$worker->name)
+            ->assertSee('Card Historical Vaccine')
+            ->assertSee('Historical dose recorded by Health Worker')
+            ->assertSee(today()->subDays(30)->format('d M Y'))
+            ->assertSee('Due')
+            ->assertSee('Upcoming')
+            ->assertSee('Overdue')
+            ->assertSee('bg-emerald-50 text-emerald-700 ring-emerald-200', false)
+            ->assertSee('bg-amber-50 text-amber-800 ring-amber-200', false)
+            ->assertSee('bg-rose-50 text-rose-700 ring-rose-200', false)
+            ->assertSee('bg-sky-50 text-sky-700 ring-sky-200', false)
+            ->assertSee('rowspan="2"', false);
+    }
+
+    public function test_child_detail_includes_village_name_when_no_house_address_detail_is_recorded(): void
+    {
+        [$worker, $parent, $assignedWard] = $this->createUsersAndWards();
+        $child = $this->createChildForParent($parent, $assignedWard, 'Child With Village Detail');
+        $child->update(['village_name' => 'Myo Thit']);
+
+        $this->actingAs($worker)
+            ->get(route('role.children.records.show', [
+                'roleSlug' => 'health-worker',
+                'child' => $child,
+            ]))
+            ->assertOk()
+            ->assertSee('Myo Thit · '.$assignedWard->name);
     }
 
     public function test_health_worker_can_register_a_child_in_an_assigned_village(): void

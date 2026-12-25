@@ -229,7 +229,7 @@
                         </div>
 
                         <label>
-                            <span class="field-label">Village <span class="text-rose-600">*</span></span>
+                            <span class="field-label">Address <span class="text-rose-600">*</span></span>
                             <input type="text" name="village_name" value="{{ old('village_name') }}" maxlength="150" required class="input-control" autocomplete="address-level3" placeholder="Enter village name">
                             @error('village_name')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror
                         </label>

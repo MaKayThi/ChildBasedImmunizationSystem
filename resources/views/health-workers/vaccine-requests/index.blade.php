@@ -96,12 +96,13 @@
         </div>
         @if ($requests->isNotEmpty())
             <div class="overflow-x-auto px-4 sm:px-5">
-                <table class="w-full min-w-[900px] text-left">
+                <table class="w-full min-w-[1000px] text-left">
                     <thead>
                         <tr class="table-heading text-[10px] uppercase tracking-wide">
                             <th scope="col" class="px-3 py-3 font-semibold">Request ID</th>
                             <th scope="col" class="px-3 py-3 font-semibold">Date</th>
                             <th scope="col" class="px-3 py-3 font-semibold">Village</th>
+                            <th scope="col" class="px-3 py-3 font-semibold">Session</th>
                             <th scope="col" class="px-3 py-3 font-semibold">Vaccine Types</th>
                             <th scope="col" class="px-3 py-3 font-semibold">Requested Qty</th>
                             <th scope="col" class="px-3 py-3 font-semibold">Approved Qty</th>
@@ -122,6 +123,7 @@
                                 <td class="whitespace-nowrap px-3 py-3.5 text-xs font-semibold text-slate-800">REQ-{{ str_pad((string) $vaccineRequest->request_id, 3, '0', STR_PAD_LEFT) }}</td>
                                 <td class="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{{ $vaccineRequest->created_at?->format('d M Y') ?? '—' }}</td>
                                 <td class="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{{ $vaccineRequest->village?->name ?? '—' }}</td>
+                                <td class="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{{ $vaccineRequest->session?->session_name ?? '—' }}</td>
                                 <td class="px-3 py-3.5 text-xs text-slate-600">
                                     <span>{{ $vaccineRequest->items->pluck('vaccine.vaccine_name')->filter()->join(', ') ?: '—' }}</span>
                                     <span class="mt-1 block text-[10px] text-slate-400">{{ $vaccineRequest->items->count() }} {{ \Illuminate\Support\Str::plural('vaccine type', $vaccineRequest->items->count()) }}</span>

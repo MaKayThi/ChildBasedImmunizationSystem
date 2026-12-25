@@ -4,10 +4,12 @@
 
 @section('content')
 <section aria-labelledby="dashboard-overview-heading">
-    <div class="mb-6 overflow-hidden rounded-2xl bg-gradient-to-r from-sky-700 via-sky-600 to-cyan-500 px-5 py-6 text-white shadow-lg shadow-sky-900/10 sm:px-7">
+    <header class="relative isolate mb-6 overflow-hidden rounded-2xl bg-gradient-to-r from-sky-700 via-cyan-700 to-teal-500 px-5 py-6 text-white shadow-lg shadow-sky-900/10 sm:px-7">
+        <div aria-hidden="true" class="pointer-events-none absolute -right-10 -top-20 -z-10 h-64 w-64 rounded-full border-[28px] border-white/5"></div>
+        <div aria-hidden="true" class="pointer-events-none absolute -bottom-36 right-1/4 -z-10 h-64 w-[32rem] rotate-[-8deg] rounded-[50%] border-[28px] border-white/5"></div>
         <div class="flex flex-wrap items-end justify-between gap-5">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-sky-100">Child-Based Immunization</p>
+                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-cyan-100">Child-Based Immunization</p>
                 <h2 id="dashboard-overview-heading" class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
                     Welcome, {{ auth()->user()->name ?: 'Administrator' }}
                 </h2>
@@ -19,7 +21,7 @@
                 {{ now()->format('l, j M Y') }}
             </time>
         </div>
-    </div>
+    </header>
 
     @if (count($cbimsStats))
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

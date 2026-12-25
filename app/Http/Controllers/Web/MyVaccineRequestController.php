@@ -66,7 +66,13 @@ class MyVaccineRequestController extends Controller
     ): View {
         $this->authorize('my-vaccine-request.create');
 
-        $data = $this->myVaccineRequestService->createData($request->user());
+        $sessionId = $request->validated('session_id');
+        $data = $this->myVaccineRequestService->createData(
+            $request->user(),
+            $sessionId === null
+                ? null
+                : (ctype_digit($sessionId) ? (int) $sessionId : 0)
+        );
 
         return view('health-workers.vaccine-requests.create', $data);
     }

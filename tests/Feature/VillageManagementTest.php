@@ -27,6 +27,7 @@ class VillageManagementTest extends TestCase
             ->assertOk()
             ->assertSee('Villages Management')
             ->assertSee('Mingaladon Village')
+            ->assertDontSee('Parent ward / village tract')
             ->assertDontSee('Village ID')
             ->assertDontSee('Addresses')
             ->assertSee('Village Directory');
