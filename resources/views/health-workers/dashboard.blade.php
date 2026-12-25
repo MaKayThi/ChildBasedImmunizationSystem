@@ -64,7 +64,7 @@
             <div class="flex items-center justify-between gap-3">
                 <div>
                     <h2 id="immunization-progress-heading" class="text-base font-semibold text-slate-900">Immunization Progress</h2>
-                    <p class="mt-1 text-xs text-slate-500">Children with at least one recorded dose</p>
+                    <p class="mt-1 text-xs text-slate-500">Children with doses due by today who completed all due doses</p>
                 </div>
                 <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">All time</span>
             </div>
@@ -72,7 +72,7 @@
                 <div
                     class="relative h-40 w-40 shrink-0 sm:h-44 sm:w-44"
                     role="img"
-                    aria-label="{{ $coveragePercent }} percent vaccination coverage"
+                    aria-label="{{ $coveragePercent }} percent up-to-date vaccination coverage"
                 >
                     <svg class="absolute inset-0 h-full w-full" viewBox="0 0 100 100" aria-hidden="true">
                         <defs>
@@ -97,24 +97,25 @@
                     </svg>
                     <div class="absolute inset-7 flex flex-col items-center justify-center rounded-full bg-white">
                         <span class="text-3xl font-bold tracking-tight text-slate-900">{{ $coveragePercent }}%</span>
-                        <span class="text-xs font-medium text-slate-500">Coverage</span>
-                        @if ($totalChildren > 0 && $vaccinatedChildren === $totalChildren)
-                            <span class="mt-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">Fully covered</span>
+                        <span class="text-xs font-medium text-slate-500">Up to date</span>
+                        @if ($eligibleChildren > 0 && $upToDateChildren === $eligibleChildren)
+                            <span class="mt-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">All due doses complete</span>
                         @endif
                     </div>
                 </div>
                 <div class="min-w-[13rem] flex-1">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <p class="text-sm font-medium text-slate-700">Vaccinated children: {{ number_format($vaccinatedChildren) }} of {{ number_format($totalChildren) }}</p>
-                        <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-semibold text-emerald-800">{{ $coveragePercent }}% coverage</span>
+                        <p class="text-sm font-medium text-slate-700">Up to date: {{ number_format($upToDateChildren) }} of {{ number_format($eligibleChildren) }} children with doses due</p>
+                        <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-semibold text-emerald-800">{{ $coveragePercent }}% up to date</span>
                     </div>
-                    <div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Vaccination coverage" aria-valuenow="{{ $coveragePercent }}" aria-valuemin="0" aria-valuemax="100">
+                    <div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Up-to-date vaccination coverage" aria-valuenow="{{ $coveragePercent }}" aria-valuemin="0" aria-valuemax="100">
                         <div class="h-full rounded-full bg-gradient-to-r from-sky-500 to-teal-400" style="width: {{ $coveragePercent }}%;"></div>
                     </div>
+                    <p class="mt-2 text-xs text-slate-500">Children with any recorded dose: {{ number_format($vaccinatedChildren) }} of {{ number_format($totalChildren) }} registered ({{ $doseReachPercent }}%).</p>
                     <dl class="mt-4 grid grid-cols-2 gap-3">
                         <div class="rounded-xl bg-slate-50 p-3">
-                            <dt class="text-xs text-slate-500">Target population</dt>
-                            <dd class="mt-1 text-sm font-semibold text-slate-800">{{ number_format($totalChildren) }} children</dd>
+                            <dt class="text-xs text-slate-500">Children with doses due</dt>
+                            <dd class="mt-1 text-sm font-semibold text-slate-800">{{ number_format($eligibleChildren) }} children</dd>
                         </div>
                         <div class="rounded-xl bg-slate-50 p-3">
                             <dt class="text-xs text-slate-500">Last recorded dose</dt>
@@ -140,15 +141,15 @@
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h2 id="my-villages-heading" class="text-base font-semibold text-slate-900">My Villages Overview</h2>
-                    <p class="mt-1 text-xs text-slate-500">Coverage and children due by assigned village</p>
+                    <p class="mt-1 text-xs text-slate-500">Up-to-date coverage and children due by assigned village</p>
                 </div>
                 <div class="flex flex-wrap gap-3 text-xs text-slate-500">
-                    <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-gradient-to-br from-sky-500 to-teal-400"></span>Coverage</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-gradient-to-br from-sky-500 to-teal-400"></span>Up to date</span>
                     <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-amber-400"></span>Due children</span>
                 </div>
             </div>
             @if ($villages->isNotEmpty())
-                <div class="mt-5 flex gap-2" role="img" aria-label="Village vaccination coverage chart; due bars are scaled relative to the village with the most children due">
+                <div class="mt-5 flex gap-2" role="img" aria-label="Village up-to-date vaccination chart; due bars are scaled relative to the village with the most children due">
                     <div class="flex h-36 w-8 shrink-0 flex-col justify-between pb-1 text-right text-[10px] text-slate-400" aria-hidden="true">
                         <span>100%</span>
                         <span>75%</span>
@@ -168,7 +169,7 @@
                                     <div class="flex h-full min-w-0 flex-1 items-end justify-center">
                                         @php
                                             $chartHeight = 144;
-                                            $coverageBarHeight = (int) round($chartHeight * max(0, min(100, (int) $village->coverage_percent)) / 100);
+                                            $coverageBarHeight = (int) round($chartHeight * max(0, min(100, (int) $village->up_to_date_percent)) / 100);
                                             $dueBarHeight = (int) round($chartHeight * max(0, min(100, (int) $village->due_bar_percent)) / 100);
                                         @endphp
                                         <svg viewBox="0 0 48 144" class="h-36 w-full max-w-16" preserveAspectRatio="none" aria-hidden="true">
@@ -180,7 +181,7 @@
                                             </defs>
                                             <rect
                                                 data-chart-series="coverage"
-                                                data-value="{{ $village->coverage_percent }}"
+                                                data-value="{{ $village->up_to_date_percent }}"
                                                 x="3"
                                                 y="{{ $chartHeight - $coverageBarHeight }}"
                                                 width="18"
@@ -188,7 +189,7 @@
                                                 rx="4"
                                                 fill="url(#village-coverage-{{ $village->id }})"
                                             >
-                                                <title>{{ $village->coverage_percent }}% coverage</title>
+                                                <title>{{ $village->up_to_date_percent }}% up-to-date coverage</title>
                                             </rect>
                                             <rect
                                                 data-chart-series="due"
@@ -211,7 +212,7 @@
                             @foreach ($villages as $village)
                                 <div class="min-w-0 flex-1 text-center">
                                     <span class="block truncate text-[10px] text-slate-600 sm:text-[11px]" title="{{ $village->name }}">{{ $village->name }}</span>
-                                    <span class="mt-1 inline-block max-w-full truncate rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-medium text-emerald-700 sm:text-[10px]">{{ $village->coverage_percent }}% · {{ $village->due_children }} due</span>
+                                    <span class="mt-1 inline-block max-w-full truncate rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-medium text-emerald-700 sm:text-[10px]">{{ $village->up_to_date_percent }}% up to date · {{ $village->due_children }} due soon</span>
                                 </div>
                             @endforeach
                         </div>

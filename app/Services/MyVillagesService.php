@@ -68,6 +68,11 @@ class MyVillagesService extends Common
         return $this->myVillagesRepository->findAssignedWard($userId, $wardId);
     }
 
+    public function childrenInVillage(int $userId, int $wardId): LengthAwarePaginator
+    {
+        return $this->myVillagesRepository->childrenInVillage($userId, $wardId);
+    }
+
     public function upcomingSessions(int $userId, int $wardId): Collection
     {
         return $this->myVillagesRepository->upcomingSessions($userId, $wardId);
@@ -78,12 +83,14 @@ class MyVillagesService extends Common
         $village->households = (int) $village->households;
         $village->children_count = (int) $village->children_count;
         $village->vaccinated_children = (int) $village->vaccinated_children;
+        $village->eligible_children = (int) $village->eligible_children;
+        $village->up_to_date_children = (int) $village->up_to_date_children;
         $village->due_children = (int) $village->due_children;
         $village->upcoming_sessions = (int) $village->upcoming_sessions;
 
-        $village->coverage_percent = $village->children_count > 0
+        $village->up_to_date_percent = $village->eligible_children > 0
             ? (int) round(
-                $village->vaccinated_children / $village->children_count * 100
+                $village->up_to_date_children / $village->eligible_children * 100
             )
             : 0;
 

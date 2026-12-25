@@ -39,7 +39,7 @@
         </article>
     </div>
 
-    <div class="surface-card mt-4 p-5">
+    <!-- <div class="surface-card mt-4 p-5">
         <h3 class="text-sm font-semibold text-slate-900">Map coordinates</h3>
         <p class="mt-1 text-sm text-slate-500">
             @if ($village->latitude !== null && $village->longitude !== null)
@@ -48,6 +48,6 @@
                 Coordinates are not available for this village.
             @endif
         </p>
-    </div>
+    </div> -->
 </section>
 @endsection

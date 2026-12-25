@@ -52,6 +52,7 @@ class MyVillagesController extends Controller
 
         return view('health-workers.my-villages.show', [
             'village' => $village,
+            'children' => $this->myVillagesService->childrenInVillage($userId, $ward),
             'upcomingSessions' => $this->myVillagesService->upcomingSessions($userId, $ward),
         ]);
     }
@@ -73,7 +74,7 @@ class MyVillagesController extends Controller
                 'Township',
                 'Households',
                 'Children',
-                'Coverage',
+                'Up-to-date coverage',
                 'Children Due',
                 'Next Session',
                 'Status',
@@ -85,7 +86,7 @@ class MyVillagesController extends Controller
                     $village->township_name,
                     $village->households,
                     $village->children_count,
-                    $village->coverage_percent.'%',
+                    $village->up_to_date_percent.'%',
                     $village->due_children,
                     $village->next_session_date ?? 'Not scheduled',
                     'Active',

@@ -9,18 +9,13 @@
             <h2 id="villages-heading" class="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Villages Management</h2>
             <p class="mt-1 text-sm text-slate-500">Manage village and ward records across Myanmar's administrative divisions.</p>
         </div>
-        <a href="{{ route('role.villages.create') }}" class="btn-primary">
-            <x-icon name="plus" class="h-4 w-4" />
-            Add New Village
-        </a>
     </div>
 
-    <div class="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         @foreach ([
             ['label' => 'Total Villages', 'value' => $stats['villages'], 'caption' => 'Imported and registered wards', 'icon' => 'map-pin', 'color' => 'sky'],
             ['label' => 'Townships Covered', 'value' => $stats['townships'], 'caption' => 'With village records', 'icon' => 'building', 'color' => 'emerald'],
             ['label' => 'States / Regions', 'value' => $stats['states'], 'caption' => 'With village records', 'icon' => 'map', 'color' => 'violet'],
-            ['label' => 'Address-linked Villages', 'value' => $stats['address_linked'], 'caption' => 'Used in saved user addresses', 'icon' => 'house', 'color' => 'amber'],
         ] as $stat)
             <article class="surface-card p-4 sm:p-5">
                 <div class="flex items-start justify-between gap-3">
@@ -45,8 +40,8 @@
 
     <section class="surface-card overflow-hidden" aria-labelledby="village-directory-heading">
         <div class="border-b border-slate-100 px-5 py-4 sm:px-6">
-            <h3 id="village-directory-heading" class="text-base font-semibold text-slate-900">Village Directory</h3>
-            <p class="mt-1 text-xs text-slate-500">Search by village, township, district, state, or source ID.</p>
+            <h3 id="village-directory-heading" class="text-base font-semibold text-slate-900"> Ward / Village Tract Directory</h3>
+            <p class="mt-1 text-xs text-slate-500">Search by ward/village tract, township, district, state, or source ID.</p>
         </div>
 
         <form method="GET" action="{{ route('role.villages.index') }}" class="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/60 p-4 sm:flex-row sm:items-center sm:px-5">
@@ -61,7 +56,7 @@
                     <option value="">All Townships</option>
                     @foreach ($townships as $township)
                         <option value="{{ $township->id }}" @selected((string) ($filters['township_id'] ?? '') === (string) $township->id)>
-                            {{ $township->name }} — {{ $township->district?->name }}
+                            {{ $township->name }} — {{ $township->district?->name }}, {{ $township->district?->state?->name }}
                         </option>
                     @endforeach
                 </select>
@@ -83,7 +78,7 @@
                 <table class="w-full min-w-[750px] text-left">
                     <thead>
                         <tr class="table-heading border-b border-slate-100 uppercase tracking-wide">
-                            <th scope="col" class="px-5 py-3.5 font-semibold">Location name</th>
+                            <th scope="col" class="px-5 py-3.5 font-semibold">Ward/Village Tract</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold">State / Region</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold">District</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold">Township</th>
@@ -123,8 +118,7 @@
             <div class="px-6 py-14 text-center">
                 <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-50 text-sky-700"><x-icon name="map-pin" class="h-6 w-6" /></span>
                 <h3 class="mt-4 text-sm font-semibold text-slate-900">No villages found</h3>
-                <p class="mt-1 text-sm text-slate-500">Try a different search or add a village to the directory.</p>
-                <a href="{{ route('role.villages.create') }}" class="btn-primary mt-4">Add New Village</a>
+                <p class="mt-1 text-sm text-slate-500">Try a different search or clear the filters.</p>
             </div>
         @endif
     </section>

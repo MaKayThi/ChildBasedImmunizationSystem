@@ -34,7 +34,7 @@ return [
     App\Models\Ward::class => [
     'township' => ['label' => 'name'],
     'eager_load' => [
-        'township:id,name,district_id',
+        'township:id,name,district_id,latitude,longitude',
         'township.district:id,name,state_id',
         'township.district.state:id,name',
         ],

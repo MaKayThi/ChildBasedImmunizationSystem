@@ -95,7 +95,7 @@
                             <th scope="col" class="px-5 py-3.5 font-semibold sm:px-6">Village</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold"> Registered Households</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold">Children</th>
-                            <th scope="col" class="px-5 py-3.5 font-semibold">Coverage</th>
+                            <th scope="col" class="px-5 py-3.5 font-semibold">Up-to-date</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold">Children Due</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold">Next Session</th>
                             <th scope="col" class="px-5 py-3.5 font-semibold">Status</th>
@@ -119,10 +119,11 @@
                                 <td class="min-w-36 px-5 py-4">
                                     <div class="flex items-center gap-2">
                                         <div class="h-2 w-20 overflow-hidden rounded-full bg-slate-100">
-                                            <div class="h-full rounded-full bg-sky-500" style="width: {{ $village->coverage_percent }}%"></div>
+                                            <div class="h-full rounded-full bg-sky-500" style="width: {{ $village->up_to_date_percent }}%"></div>
                                         </div>
-                                        <span class="text-xs font-semibold tabular-nums text-slate-700">{{ $village->coverage_percent }}%</span>
+                                        <span class="text-xs font-semibold tabular-nums text-slate-700">{{ $village->up_to_date_percent }}%</span>
                                     </div>
+                                    <p class="mt-1 text-[10px] text-slate-500">{{ number_format($village->up_to_date_children) }} / {{ number_format($village->eligible_children) }} with doses due</p>
                                 </td>
                                 <td class="whitespace-nowrap px-5 py-4 text-sm tabular-nums text-slate-600">{{ number_format($village->due_children) }}</td>
                                 <td class="whitespace-nowrap px-5 py-4 text-sm text-slate-600">

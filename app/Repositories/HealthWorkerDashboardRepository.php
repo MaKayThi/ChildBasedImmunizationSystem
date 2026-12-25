@@ -9,6 +9,7 @@ use App\Models\VaccinationRecord;
 use App\Models\VaccinationSchedule;
 use App\Models\VaccinationSession;
 use App\Models\VaccineRequest;
+use App\Support\VaccinationCoverage;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -49,13 +50,22 @@ class HealthWorkerDashboardRepository extends BaseRepository implements HealthWo
             ->whereIn('child_id', $assignedChildIds);
 
         $totalChildren = (clone $childrenQuery)->count();
+        $eligibleChildren = (clone $childrenQuery)
+            ->whereIn('child_id', VaccinationCoverage::eligibleChildIds($today))
+            ->count();
+        $upToDateChildren = (clone $childrenQuery)
+            ->whereIn('child_id', VaccinationCoverage::upToDateChildIds($today))
+            ->count();
 
         $vaccinatedChildren = (clone $childrenQuery)
             ->whereHas('vaccinationRecords')
             ->count();
 
-        $coveragePercent = $totalChildren > 0
+        $doseReachPercent = $totalChildren > 0
             ? (int) round($vaccinatedChildren / $totalChildren * 100)
+            : 0;
+        $upToDatePercent = $eligibleChildren > 0
+            ? (int) round($upToDateChildren / $eligibleChildren * 100)
             : 0;
 
         $pendingSchedules = VaccinationSchedule::query()
@@ -98,6 +108,31 @@ class HealthWorkerDashboardRepository extends BaseRepository implements HealthWo
             ->get()
             ->keyBy('ward_id');
 
+        $villageScheduleCoverage = DB::query()
+            ->fromSub($this->childLocations(), 'coverage_locations')
+            ->joinSub(
+                VaccinationCoverage::eligibleChildIds($today),
+                'due_child_ids',
+                fn ($join) => $join->on(
+                    'coverage_locations.child_id',
+                    '=',
+                    'due_child_ids.child_id'
+                )
+            )
+            ->leftJoinSub(
+                VaccinationCoverage::upToDateChildIds($today),
+                'up_to_date_child_ids',
+                fn ($join) => $join->on(
+                    'coverage_locations.child_id',
+                    '=',
+                    'up_to_date_child_ids.child_id'
+                )
+            )
+            ->groupBy('coverage_locations.ward_id')
+            ->select('coverage_locations.ward_id')
+            ->selectRaw('COUNT(DISTINCT due_child_ids.child_id) AS eligible_children')
+            ->selectRaw('COUNT(DISTINCT up_to_date_child_ids.child_id) AS up_to_date_children');
+
         $villageStats = DB::table('wards')
             ->leftJoin('townships', 'wards.township_id', '=', 'townships.id')
             ->leftJoinSub(
@@ -115,8 +150,23 @@ class HealthWorkerDashboardRepository extends BaseRepository implements HealthWo
                 '=',
                 'vaccination_records.child_id'
             )
+            ->leftJoinSub(
+                $villageScheduleCoverage,
+                'schedule_coverage',
+                fn ($join) => $join->on(
+                    'wards.id',
+                    '=',
+                    'schedule_coverage.ward_id'
+                )
+            )
             ->whereIn('wards.id', $wardIds)
-            ->groupBy('wards.id', 'wards.name', 'townships.name')
+            ->groupBy(
+                'wards.id',
+                'wards.name',
+                'townships.name',
+                'schedule_coverage.eligible_children',
+                'schedule_coverage.up_to_date_children'
+            )
             ->select(
                 'wards.id',
                 'wards.name',
@@ -128,19 +178,33 @@ class HealthWorkerDashboardRepository extends BaseRepository implements HealthWo
             ->selectRaw(
                 'COUNT(DISTINCT vaccination_records.child_id) AS vaccinated_children'
             )
+            ->selectRaw(
+                'COALESCE(schedule_coverage.eligible_children, 0) AS eligible_children'
+            )
+            ->selectRaw(
+                'COALESCE(schedule_coverage.up_to_date_children, 0) AS up_to_date_children'
+            )
             ->orderBy('wards.name')
             ->get()
             ->map(function ($village) use ($dueByWard): object {
                 $village->registered_children = (int) $village->registered_children;
                 $village->vaccinated_children = (int) $village->vaccinated_children;
+                $village->eligible_children = (int) $village->eligible_children;
+                $village->up_to_date_children = (int) $village->up_to_date_children;
                 $village->due_children = (int) (
                     $dueByWard->get($village->id)->due_children ?? 0
                 );
 
-                $village->coverage_percent = $village->registered_children > 0
+                $village->dose_reach_percent = $village->registered_children > 0
                     ? (int) round(
                         $village->vaccinated_children
                         / $village->registered_children * 100
+                    )
+                    : 0;
+                $village->up_to_date_percent = $village->eligible_children > 0
+                    ? (int) round(
+                        $village->up_to_date_children
+                        / $village->eligible_children * 100
                     )
                     : 0;
 
@@ -241,7 +305,10 @@ class HealthWorkerDashboardRepository extends BaseRepository implements HealthWo
             'assignments' => $assignments,
             'villages' => $villages,
             'assignedVillageCount' => $assignments->count(),
-            'coveragePercent' => $coveragePercent,
+            'coveragePercent' => $upToDatePercent,
+            'doseReachPercent' => $doseReachPercent,
+            'eligibleChildren' => $eligibleChildren,
+            'upToDateChildren' => $upToDateChildren,
             'vaccinatedChildren' => $vaccinatedChildren,
             'totalChildren' => $totalChildren,
             'childrenNeedingVaccination' => $childrenNeedingVaccination,

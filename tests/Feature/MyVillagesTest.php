@@ -43,6 +43,12 @@ class MyVillagesTest extends TestCase
             'dose_number' => 1,
             'due_date' => today()->addDays(7)->toDateString(),
         ]);
+        VaccinationSchedule::create([
+            'child_id' => $assignedChild->child_id,
+            'vaccine_id' => $vaccine->vaccine_id,
+            'dose_number' => 2,
+            'due_date' => today()->subDays(3)->toDateString(),
+        ]);
 
         VaccinationSession::create([
             'created_by_user_id' => $worker->id,
@@ -62,6 +68,8 @@ class MyVillagesTest extends TestCase
             ->assertOk()
             ->assertSee('My Villages')
             ->assertSee('Assigned Village')
+            ->assertSee('Up-to-date')
+            ->assertSee('0 / 1 with doses due')
             ->assertDontSee('Other Village')
             ->assertSee('data-metric="assigned-villages" data-value="1"', false)
             ->assertSee('data-metric="total-children" data-value="2"', false)
@@ -75,11 +83,27 @@ class MyVillagesTest extends TestCase
     public function test_village_details_and_export_cannot_access_unassigned_villages(): void
     {
         [$worker, $assignedWard, $otherWard] = $this->createWorkerWithWards();
+        $this->createChild($assignedWard, 'Assigned Address Child');
+        $this->createChild($otherWard, 'Outside Village Child');
+        $directGuardian = Guardian::create([
+            'user_id' => User::factory()->create()->id,
+            'ward_id' => $assignedWard->id,
+            'full_name' => 'Direct Ward Guardian',
+        ]);
+        Child::create([
+            'guardian_id' => $directGuardian->guardian_id,
+            'full_name' => 'Assigned Ward Child',
+            'date_of_birth' => today()->subYears(2)->toDateString(),
+        ]);
 
         $this->actingAs($worker)
             ->get(route('role.my-villages.show', ['roleSlug' => 'health-worker', 'ward' => $assignedWard->id]))
             ->assertOk()
             ->assertSee('Assigned Village')
+            ->assertSee('Children in this village')
+            ->assertSee('Assigned Address Child')
+            ->assertSee('Assigned Ward Child')
+            ->assertDontSee('Outside Village Child')
             ->assertSee('Assignment details');
 
         $this->actingAs($worker)
@@ -144,7 +168,7 @@ class MyVillagesTest extends TestCase
         return [$worker, $assignedWard, $otherWard];
     }
 
-    private function createChild(Ward $ward): Child
+    private function createChild(Ward $ward, string $name = 'Test Child'): Child
     {
         $guardianUser = User::factory()->create();
         $guardian = Guardian::create(['user_id' => $guardianUser->id]);
@@ -157,7 +181,7 @@ class MyVillagesTest extends TestCase
 
         return Child::create([
             'guardian_id' => $guardian->guardian_id,
-            'full_name' => 'Test Child',
+            'full_name' => $name,
             'date_of_birth' => today()->subYear()->toDateString(),
         ]);
     }

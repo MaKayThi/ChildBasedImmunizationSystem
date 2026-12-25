@@ -249,8 +249,8 @@ class ImmunizationMonitoringTest extends TestCase
             ->assertSee('Session Monitoring')
             ->assertSee('Follow-up Monitoring')
             ->assertSee('Health Worker Activities')
-            ->assertSee('Coverage by Vaccine')
-            ->assertSee('Village Comparison')
+            ->assertSee('Children with a Recorded Dose by Vaccine')
+            ->assertSee('Up-to-date Coverage by Village')
             ->assertSee('Recent Sessions')
             ->assertSee('100%')
             ->assertSee('Monthly Outreach')
@@ -510,6 +510,14 @@ class ImmunizationMonitoringTest extends TestCase
             'batch_number' => 'PARTIAL-COVERAGE-01',
             'expiry_date' => today()->addYear(),
         ]);
+        foreach ($children as $child) {
+            VaccinationSchedule::create([
+                'child_id' => $child->child_id,
+                'vaccine_id' => $vaccine->vaccine_id,
+                'dose_number' => 1,
+                'due_date' => today()->subDay()->toDateString(),
+            ]);
+        }
         VaccinationRecord::create([
             'child_id' => $children->first()->child_id,
             'vaccine_id' => $vaccine->vaccine_id,
@@ -525,6 +533,8 @@ class ImmunizationMonitoringTest extends TestCase
             ]))
             ->assertOk()
             ->assertSee('1 / 2 children')
+            ->assertSee('Up-to-date Coverage')
+            ->assertSee('1 of 2 children with doses due')
             ->assertSee('aria-valuenow="50"', false)
             ->assertSee('style="width: 50%;"', false);
     }

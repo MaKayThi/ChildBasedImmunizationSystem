@@ -34,13 +34,14 @@
     <section id="overview" class="scroll-mt-24" aria-labelledby="monitoring-overview-heading">
         <div class="mb-3">
             <h3 id="monitoring-overview-heading" class="text-base font-semibold text-slate-900">Overview</h3>
-            <p class="mt-1 text-xs text-slate-500">Coverage is based on registered children with at least one vaccination record{{ $isHealthWorker ? ' in your assigned villages' : '' }}.</p>
+            <p class="mt-1 text-xs text-slate-500">Up-to-date coverage counts children with doses due by today who have completed every dose due{{ $isHealthWorker ? ' in your assigned villages' : '' }}. Children with any recorded dose are shown separately.</p>
         </div>
-        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             @foreach ([
                 ['label' => 'Registered Children', 'value' => $stats['registered_children'], 'caption' => 'Active child records', 'icon' => 'users-round', 'tone' => 'sky'],
-                ['label' => 'Vaccinated Children', 'value' => $stats['vaccinated_children'], 'caption' => 'At least one recorded dose', 'icon' => 'heart', 'tone' => 'emerald'],
-                ['label' => 'Overall Coverage', 'value' => $stats['coverage_percent'].'%', 'caption' => 'Of registered children', 'icon' => 'activity', 'tone' => 'blue'],
+                ['label' => 'Children with Any Dose', 'value' => $stats['vaccinated_children'], 'caption' => 'At least one recorded dose', 'icon' => 'heart', 'tone' => 'emerald'],
+                ['label' => 'Any-dose Reach', 'value' => $stats['dose_reach_percent'].'%', 'caption' => 'Of registered children with at least one recorded dose', 'icon' => 'activity', 'tone' => 'blue'],
+                ['label' => 'Up-to-date Coverage', 'value' => $stats['up_to_date_percent'].'%', 'caption' => number_format($stats['up_to_date_children']).' of '.number_format($stats['eligible_children']).' children with doses due', 'icon' => 'check-circle', 'tone' => 'emerald'],
                 ['label' => 'Doses Administered', 'value' => $stats['total_doses'], 'caption' => 'All recorded vaccination doses', 'icon' => 'syringe', 'tone' => 'violet'],
                 ['label' => 'Vaccination Sessions', 'value' => $stats['sessions'], 'caption' => 'Sessions on record', 'icon' => 'calendar-check', 'tone' => 'amber'],
             ] as $stat)
@@ -70,9 +71,9 @@
     <div class="mt-4 grid gap-4 xl:grid-cols-2">
         <section id="vaccination-coverage" class="surface-card scroll-mt-24 p-5 sm:p-6" aria-labelledby="coverage-chart-heading">
             <div class="mb-5">
-                <p class="text-xs font-semibold uppercase tracking-wide text-sky-700">Vaccination Coverage</p>
-                <h3 id="coverage-chart-heading" class="mt-1 text-base font-semibold text-slate-900">Coverage by Vaccine</h3>
-                <p class="mt-1 text-xs text-slate-500">Share of registered children with a recorded dose for each vaccine.</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-sky-700">Dose Reach</p>
+                <h3 id="coverage-chart-heading" class="mt-1 text-base font-semibold text-slate-900">Children with a Recorded Dose by Vaccine</h3>
+                <p class="mt-1 text-xs text-slate-500">Share of registered children with at least one recorded dose of each vaccine.</p>
             </div>
             @if ($coverageByVaccine->isNotEmpty())
                 <div class="space-y-4">
@@ -80,10 +81,10 @@
                         <div>
                             <div class="mb-1.5 flex items-center justify-between gap-3">
                                 <span class="truncate text-xs font-medium text-slate-700">{{ $vaccine->vaccine_name }}</span>
-                                <span class="shrink-0 text-xs text-slate-500">{{ number_format($vaccine->children_covered) }} / {{ number_format($stats['registered_children']) }} children <span class="ml-1 font-semibold text-slate-800">{{ $vaccine->coverage_percent }}%</span></span>
+                                <span class="shrink-0 text-xs text-slate-500">{{ number_format($vaccine->children_covered) }} / {{ number_format($stats['registered_children']) }} children <span class="ml-1 font-semibold text-slate-800">{{ $vaccine->dose_reach_percent }}%</span></span>
                             </div>
-                            <div class="h-2.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="{{ $vaccine->vaccine_name }} coverage" aria-valuenow="{{ $vaccine->coverage_percent }}" aria-valuemin="0" aria-valuemax="100">
-                                <div class="h-full rounded-full bg-sky-600 transition-all" style="width: {{ max(0, min(100, (int) $vaccine->coverage_percent)) }}%;"></div>
+                            <div class="h-2.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="{{ $vaccine->vaccine_name }} recorded-dose reach" aria-valuenow="{{ $vaccine->dose_reach_percent }}" aria-valuemin="0" aria-valuemax="100">
+                                <div class="h-full rounded-full bg-sky-600 transition-all" style="width: {{ max(0, min(100, (int) $vaccine->dose_reach_percent)) }}%;"></div>
                             </div>
                         </div>
                     @endforeach
@@ -100,8 +101,8 @@
         <section id="village-monitoring" class="surface-card scroll-mt-24 p-5 sm:p-6" aria-labelledby="village-comparison-heading">
             <div class="mb-5">
                 <p class="text-xs font-semibold uppercase tracking-wide text-sky-700">Village Monitoring</p>
-                <h3 id="village-comparison-heading" class="mt-1 text-base font-semibold text-slate-900">Village Comparison</h3>
-                <p class="mt-1 text-xs text-slate-500">Children with a recorded dose compared with registered children at each village.</p>
+                <h3 id="village-comparison-heading" class="mt-1 text-base font-semibold text-slate-900">Up-to-date Coverage by Village</h3>
+                <p class="mt-1 text-xs text-slate-500">Children with all doses due by today completed, among children with doses due.</p>
             </div>
             @if ($villageComparison->isNotEmpty())
                 <div class="space-y-4">
@@ -113,10 +114,10 @@
                                 @else
                                     <a href="{{ route('role.villages.show', $village->id) }}" class="truncate text-xs font-medium text-slate-700 hover:text-sky-700">{{ $village->name }}</a>
                                 @endif
-                                <span class="shrink-0 text-xs text-slate-500">{{ number_format($village->vaccinated_children) }} / {{ number_format($village->registered_children) }} children <span class="ml-1 font-semibold text-slate-800">{{ $village->coverage_percent }}%</span></span>
+                                <span class="shrink-0 text-xs text-slate-500">{{ number_format($village->up_to_date_children) }} / {{ number_format($village->eligible_children) }} children with doses due <span class="ml-1 font-semibold text-slate-800">{{ $village->up_to_date_percent }}%</span></span>
                             </div>
-                            <div class="h-2.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="{{ $village->name }} vaccination coverage" aria-valuenow="{{ $village->coverage_percent }}" aria-valuemin="0" aria-valuemax="100">
-                                <div class="h-full rounded-full bg-emerald-500 transition-all" style="width: {{ max(0, min(100, (int) $village->coverage_percent)) }}%;"></div>
+                            <div class="h-2.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="{{ $village->name }} up-to-date coverage" aria-valuenow="{{ $village->up_to_date_percent }}" aria-valuemin="0" aria-valuemax="100">
+                                <div class="h-full rounded-full bg-emerald-500 transition-all" style="width: {{ max(0, min(100, (int) $village->up_to_date_percent)) }}%;"></div>
                             </div>
                         </div>
                     @endforeach

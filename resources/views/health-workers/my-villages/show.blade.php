@@ -20,22 +20,57 @@
         <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Active assignment</span>
     </header>
 
-    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        @foreach ([
-            ['label' => 'Households', 'value' => $village->households, 'icon' => 'house'],
-            ['label' => 'Children', 'value' => $village->children_count, 'icon' => 'users-round'],
-            ['label' => 'Children Due', 'value' => $village->due_children, 'icon' => 'syringe'],
-            ['label' => 'Vaccination Coverage', 'value' => $village->coverage_percent.'%', 'icon' => 'activity'],
-        ] as $stat)
-            <article class="surface-card flex items-center justify-between gap-3 p-4 sm:p-5">
-                <div>
-                    <p class="text-sm font-medium text-slate-500">{{ $stat['label'] }}</p>
-                    <p class="mt-2 text-2xl font-semibold tabular-nums text-slate-900">{{ is_numeric($stat['value']) ? number_format($stat['value']) : $stat['value'] }}</p>
-                </div>
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700"><x-icon :name="$stat['icon']" class="h-5 w-5" /></span>
-            </article>
-        @endforeach
-    </div>
+    
+
+    <section class="surface-card overflow-hidden" aria-labelledby="village-children-heading">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
+            <div>
+                <h3 id="village-children-heading" class="text-base font-semibold text-slate-900">Children in this village</h3>
+                <p class="mt-1 text-xs text-slate-500">Children linked to this village through their guardian's ward or active address.</p>
+            </div>
+            <span class="rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-800">{{ number_format($children->total()) }} {{ \Illuminate\Support\Str::plural('child', $children->total()) }}</span>
+        </div>
+        @if ($children->isNotEmpty())
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-100">
+                    <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        <tr>
+                            <th scope="col" class="px-5 py-3 sm:px-6">Child</th>
+                            <th scope="col" class="px-5 py-3">Date of birth</th>
+                            <th scope="col" class="px-5 py-3">Age</th>
+                            <th scope="col" class="px-5 py-3">Sex</th>
+                            <th scope="col" class="px-5 py-3 text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach ($children as $child)
+                            <tr class="hover:bg-sky-50/50">
+                                <td class="whitespace-nowrap px-5 py-3 sm:px-6">
+                                    <p class="text-sm font-semibold text-slate-800">{{ $child->full_name }}</p>
+                                    <p class="mt-0.5 text-xs text-slate-500">CH-{{ str_pad((string) $child->child_id, 3, '0', STR_PAD_LEFT) }}</p>
+                                </td>
+                                <td class="whitespace-nowrap px-5 py-3 text-sm text-slate-600">{{ $child->date_of_birth?->format('d M Y') ?? '—' }}</td>
+                                <td class="whitespace-nowrap px-5 py-3 text-sm text-slate-600">{{ $child->age_label ?? '—' }}</td>
+                                <td class="whitespace-nowrap px-5 py-3 text-sm text-slate-600">{{ $child->sexValue?->label ?? '—' }}</td>
+                                <td class="whitespace-nowrap px-5 py-3 text-right">
+                                    <a href="{{ route('role.children.records.show', ['child' => $child]) }}" class="text-xs font-semibold text-sky-700 hover:text-sky-900">View</a>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            @if ($children->hasPages())
+                <div class="border-t border-slate-100 px-5 py-4 sm:px-6">{{ $children->links() }}</div>
+            @endif
+        @else
+            <div class="px-6 py-10 text-center">
+                <x-icon name="users-round" class="mx-auto h-7 w-7 text-slate-400" />
+                <p class="mt-2 text-sm font-medium text-slate-700">No children are linked to this village yet.</p>
+                <p class="mt-1 text-xs text-slate-500">Children with a guardian ward or active address in this village will appear here.</p>
+            </div>
+        @endif
+    </section>
 
     <div class="grid gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(18rem,0.9fr)]">
         <section class="surface-card overflow-hidden" aria-labelledby="upcoming-sessions-heading">
@@ -78,6 +113,10 @@
                 <div class="flex items-center justify-between gap-3 py-3">
                     <dt class="text-sm text-slate-500">Vaccinated children</dt>
                     <dd class="text-sm font-medium text-slate-800">{{ number_format($village->vaccinated_children) }}</dd>
+                </div>
+                <div class="flex items-center justify-between gap-3 py-3">
+                    <dt class="text-sm text-slate-500">Children up to date</dt>
+                    <dd class="text-sm font-medium text-slate-800">{{ number_format($village->up_to_date_children) }} / {{ number_format($village->eligible_children) }}</dd>
                 </div>
             </dl>
             <p class="mt-4 rounded-xl bg-sky-50 px-4 py-3 text-xs leading-5 text-sky-800">Assignment changes are managed by your administrator. Contact them if this village is no longer part of your work area.</p>

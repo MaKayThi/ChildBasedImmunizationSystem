@@ -3,8 +3,11 @@
 namespace App\Repositories;
 
 use App\Contracts\MyVillagesInterface;
+use App\Models\Child;
 use App\Models\Ward;
+use App\Support\VaccinationCoverage;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -112,6 +115,35 @@ class MyVillagesRepository extends BaseRepository implements MyVillagesInterface
         })
         ->first();
     }
+
+    public function childrenInVillage(int $userId, int $wardId): LengthAwarePaginator
+    {
+        return Child::query()
+            ->whereHas('guardian', fn (EloquentBuilder $query) => $query
+                ->where('ward_id', $wardId)
+                ->orWhere(fn (EloquentBuilder $addressFallback) => $addressFallback
+                    ->whereNull('ward_id')
+                    ->whereHas('user.userAddresses', fn (EloquentBuilder $addresses) => $addresses
+                        ->where('ward_id', $wardId)
+                        ->where('is_active', true)
+                        ->whereNull('ended_at'))))
+            ->whereExists(fn (QueryBuilder $query) => $query
+                ->selectRaw('1')
+                ->from('health_worker_assignments')
+                ->where('health_worker_id', $userId)
+                ->where('ward_id', $wardId)
+                ->where('is_active', true)
+                ->whereNull('ended_at'))
+            ->with([
+                'sexValue:id,label',
+                'guardian:guardian_id,user_id,ward_id,full_name',
+                'guardian.user:id,first_name,middle_name,last_name',
+            ])
+            ->orderBy('full_name')
+            ->paginate(10)
+            ->withQueryString();
+    }
+
     public function upcomingSessions(int $userId, int $wardId): Collection
     {
         return DB::table('vaccination_sessions')
@@ -147,6 +179,31 @@ class MyVillagesRepository extends BaseRepository implements MyVillagesInterface
             ->select('child_locations.ward_id')
             ->selectRaw('COUNT(DISTINCT child_locations.child_id) AS children_count')
             ->selectRaw('COUNT(DISTINCT vaccination_records.child_id) AS vaccinated_children');
+
+        $scheduleCoverageMetrics = DB::query()
+            ->fromSub($this->childLocations(), 'coverage_locations')
+            ->joinSub(
+                VaccinationCoverage::eligibleChildIds($today),
+                'due_child_ids',
+                fn ($join) => $join->on(
+                    'coverage_locations.child_id',
+                    '=',
+                    'due_child_ids.child_id'
+                )
+            )
+            ->leftJoinSub(
+                VaccinationCoverage::upToDateChildIds($today),
+                'up_to_date_child_ids',
+                fn ($join) => $join->on(
+                    'coverage_locations.child_id',
+                    '=',
+                    'up_to_date_child_ids.child_id'
+                )
+            )
+            ->groupBy('coverage_locations.ward_id')
+            ->select('coverage_locations.ward_id')
+            ->selectRaw('COUNT(DISTINCT due_child_ids.child_id) AS eligible_children')
+            ->selectRaw('COUNT(DISTINCT up_to_date_child_ids.child_id) AS up_to_date_children');
 
         $userHouseholds = DB::table('user_addresses')
             ->where('user_addresses.is_active', true)
@@ -225,6 +282,11 @@ class MyVillagesRepository extends BaseRepository implements MyVillagesInterface
                 fn ($join) => $join->on('wards.id', '=', 'village_metrics.ward_id')
             )
             ->leftJoinSub(
+                $scheduleCoverageMetrics,
+                'schedule_coverage',
+                fn ($join) => $join->on('wards.id', '=', 'schedule_coverage.ward_id')
+            )
+            ->leftJoinSub(
                 $householdMetrics,
                 'household_metrics',
                 fn ($join) => $join->on('wards.id', '=', 'household_metrics.ward_id')
@@ -252,6 +314,8 @@ class MyVillagesRepository extends BaseRepository implements MyVillagesInterface
             ->selectRaw('COALESCE(household_metrics.households, 0) AS households')
             ->selectRaw('COALESCE(village_metrics.children_count, 0) AS children_count')
             ->selectRaw('COALESCE(village_metrics.vaccinated_children, 0) AS vaccinated_children')
+            ->selectRaw('COALESCE(schedule_coverage.eligible_children, 0) AS eligible_children')
+            ->selectRaw('COALESCE(schedule_coverage.up_to_date_children, 0) AS up_to_date_children')
             ->selectRaw('COALESCE(due_metrics.due_children, 0) AS due_children')
             ->selectRaw('COALESCE(session_metrics.upcoming_sessions, 0) AS upcoming_sessions')
             ->selectRaw('session_metrics.next_session_date AS next_session_date')

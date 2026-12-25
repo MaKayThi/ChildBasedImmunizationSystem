@@ -7,6 +7,7 @@ use App\Models\Child;
 use App\Models\FollowUpLog;
 use App\Models\VaccinationRecord;
 use App\Models\VaccinationSession;
+use App\Support\VaccinationCoverage;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -32,14 +33,23 @@ class ImmunizationMonitoringRepository extends BaseRepository implements Immuniz
 
         $today = today()->toDateString();
         $nextSevenDays = today()->addDays(7)->toDateString();
+        $eligibleChildren = Child::query()
+            ->whereIn('child_id', VaccinationCoverage::eligibleChildIds($today))
+            ->count();
+        $upToDateChildren = Child::query()
+            ->whereIn('child_id', VaccinationCoverage::upToDateChildIds($today))
+            ->count();
 
         $followUpsDue = FollowUpLog::query()
             ->whereNotNull('next_follow_up_date')
             ->whereDate('next_follow_up_date', '<=', $today)
             ->count();
 
-        $coveragePercent = $registeredChildren > 0
+        $doseReachPercent = $registeredChildren > 0
             ? (int) round($vaccinatedChildren / $registeredChildren * 100)
+            : 0;
+        $upToDatePercent = $eligibleChildren > 0
+            ? (int) round($upToDateChildren / $eligibleChildren * 100)
             : 0;
 
         $coverageByVaccine = DB::table('vaccines')
@@ -60,7 +70,7 @@ class ImmunizationMonitoringRepository extends BaseRepository implements Immuniz
             ->limit(8)
             ->get()
             ->map(function ($vaccine) use ($registeredChildren) {
-                $vaccine->coverage_percent = $registeredChildren > 0
+                $vaccine->dose_reach_percent = $registeredChildren > 0
                     ? (int) round(
                         $vaccine->children_covered / $registeredChildren * 100
                     )
@@ -123,6 +133,24 @@ class ImmunizationMonitoringRepository extends BaseRepository implements Immuniz
                 '=',
                 'vaccination_records.child_id'
             )
+            ->leftJoinSub(
+                VaccinationCoverage::eligibleChildIds($today),
+                'due_child_ids',
+                fn ($join) => $join->on(
+                    'children.child_id',
+                    '=',
+                    'due_child_ids.child_id'
+                )
+            )
+            ->leftJoinSub(
+                VaccinationCoverage::upToDateChildIds($today),
+                'up_to_date_child_ids',
+                fn ($join) => $join->on(
+                    'children.child_id',
+                    '=',
+                    'up_to_date_child_ids.child_id'
+                )
+            )
             ->groupBy('wards.id', 'wards.name')
             ->select('wards.id', 'wards.name')
             ->selectRaw(
@@ -131,18 +159,30 @@ class ImmunizationMonitoringRepository extends BaseRepository implements Immuniz
             ->selectRaw(
                 'COUNT(DISTINCT vaccination_records.child_id) AS vaccinated_children'
             )
+            ->selectRaw(
+                'COUNT(DISTINCT due_child_ids.child_id) AS eligible_children'
+            )
+            ->selectRaw(
+                'COUNT(DISTINCT up_to_date_child_ids.child_id) AS up_to_date_children'
+            )
             ->orderByRaw(
-                'CASE WHEN COUNT(DISTINCT children.child_id) = 0 THEN 0
-                ELSE COUNT(DISTINCT vaccination_records.child_id) * 100.0
-                / COUNT(DISTINCT children.child_id) END DESC'
+                'CASE WHEN COUNT(DISTINCT due_child_ids.child_id) = 0 THEN 0
+                ELSE COUNT(DISTINCT up_to_date_child_ids.child_id) * 100.0
+                / COUNT(DISTINCT due_child_ids.child_id) END DESC'
             )
             ->limit(6)
             ->get()
             ->map(function ($village) {
-                $village->coverage_percent = (int) round(
+                $village->dose_reach_percent = (int) round(
                     $village->registered_children > 0
                         ? $village->vaccinated_children
                             / $village->registered_children * 100
+                        : 0
+                );
+                $village->up_to_date_percent = (int) round(
+                    $village->eligible_children > 0
+                        ? $village->up_to_date_children
+                            / $village->eligible_children * 100
                         : 0
                 );
 
@@ -207,7 +247,10 @@ class ImmunizationMonitoringRepository extends BaseRepository implements Immuniz
                 'sessions' => $sessionCount,
                 'follow_ups' => $followUpCount,
                 'follow_ups_due' => $followUpsDue,
-                'coverage_percent' => $coveragePercent,
+                'dose_reach_percent' => $doseReachPercent,
+                'eligible_children' => $eligibleChildren,
+                'up_to_date_children' => $upToDateChildren,
+                'up_to_date_percent' => $upToDatePercent,
             ],
             'coverageByVaccine' => $coverageByVaccine,
             'villageComparison' => $villageComparison,

@@ -22,5 +22,7 @@ interface MyVillagesInterface extends BaseInterface
 
     public function findAssignedWard(int $userId, int $wardId): ?Ward;
 
+    public function childrenInVillage(int $userId, int $wardId): LengthAwarePaginator;
+
     public function upcomingSessions(int $userId, int $wardId): Collection;
 }
