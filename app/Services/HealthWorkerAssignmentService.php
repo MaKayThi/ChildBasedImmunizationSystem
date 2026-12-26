@@ -40,6 +40,11 @@ class HealthWorkerAssignmentService extends Common
         return $this->assignmentRepository->healthWorkers();
     }
 
+    public function routineAssignmentsForWards(array $wardIds): Collection
+    {
+        return $this->assignmentRepository->routineAssignmentsForWards($wardIds);
+    }
+
     public function assignedVillages(): Collection
     {
         return $this->assignmentRepository->assignedVillages();

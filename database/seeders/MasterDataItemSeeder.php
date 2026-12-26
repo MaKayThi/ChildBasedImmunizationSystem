@@ -26,13 +26,16 @@ class MasterDataItemSeeder extends Seeder
                 ['key' => 'received', 'value' => 'Received', 'label' => 'Received'],
                 ['key' => 'completed', 'value' => 'Completed', 'label' => 'Completed'],
                 ['key' => 'rejected', 'value' => 'Rejected', 'label' => 'Rejected'],
+                ['key' => 'cancelled', 'value' => 'Cancelled', 'label' => 'Cancelled'],
                 ['key' => 'draft', 'value' => 'Draft', 'label' => 'Draft'],
                 ['key' => 'published', 'value' => 'Published', 'label' => 'Published'],
                 ['key' => 'archived', 'value' => 'Archived', 'label' => 'Archived'],
                 ['key' => 'present', 'value' => 'Present', 'label' => 'Present'],
                 ['key' => 'absent', 'value' => 'Absent', 'label' => 'Absent'],
+                ['key' => 'submitted', 'value' => 'Submitted', 'label' => 'Submitted'],
+                ['key' => 'returned', 'value' => 'Returned', 'label' => 'Returned'],
             ],
-            
+
             'health-education-category' => [
                 ['key' => 'immunization-awareness', 'value' => 'Immunization Awareness', 'label' => 'Immunization Awareness'],
                 ['key' => 'vaccine-information', 'value' => 'Vaccine Information', 'label' => 'Vaccine Information'],
@@ -109,7 +112,7 @@ class MasterDataItemSeeder extends Seeder
         foreach ($items as $categoryKey => $categoryItems) {
             $category = MasterDataCategory::where('key', $categoryKey)->first();
 
-            if (!$category) {
+            if (! $category) {
                 throw new RuntimeException(
                     "Master Data Category '{$categoryKey}' does not exist. Run MasterDataCategorySeeder first."
                 );

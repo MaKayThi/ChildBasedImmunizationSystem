@@ -2,47 +2,49 @@
 
 namespace App\Providers;
 
+use App\Models\Campaign;
+use App\Models\CampaignAssignment;
+use App\Models\Child;
+use App\Models\ChildRegistration;
 use App\Models\ClientProfile;
 use App\Models\CommonTable;
+use App\Models\HealthEducationArticle;
+use App\Models\HealthWorkerAssignment;
 use App\Models\MasterDataCategory;
 use App\Models\MasterDataItem;
 use App\Models\Organization;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
-use App\Models\HealthWorkerAssignment;
-use App\Models\Ward;
-use App\Models\VaccineStockBatch;
-use App\Models\VaccineRequest;
 use App\Models\VaccinationRecord;
-use App\Models\VaccinationSession;
 use App\Models\VaccinationSchedule;
-use App\Models\HealthEducationArticle;
-use App\Models\Child;
-use App\Models\ChildRegistration;
-use App\Policies\HealthWorkerAssignmentPolicy;
-use App\Policies\WardPolicy;
-use App\Policies\VaccineStockBatchPolicy;
-use App\Policies\VaccineRequestPolicy;
-use App\Policies\ImmunizationMonitoringPolicy;
-use App\Policies\HealthEducationPolicy;
-
-use App\Policies\MyVillagePolicy;
+use App\Models\VaccinationSession;
+use App\Models\VaccineRequest;
+use App\Models\VaccineStockBatch;
+use App\Models\Ward;
+use App\Policies\CampaignPolicy;
 use App\Policies\ChildManagementPolicy;
-use App\Policies\VaccinationRecordPolicy;
-use App\Policies\MyVaccinationSessionPolicy;
-use App\Policies\MyVaccineRequestPolicy;
-use App\Policies\MyImmunizationMonitoringPolicy;
-use App\Policies\ParentPortalPolicy;
-
 use App\Policies\ClientProfilePolicy;
 use App\Policies\CommonTablePolicy;
+use App\Policies\HealthEducationPolicy;
+use App\Policies\HealthWorkerAssignmentPolicy;
+use App\Policies\ImmunizationMonitoringPolicy;
 use App\Policies\MasterDataCategoryPolicy;
 use App\Policies\MasterDataItemPolicy;
+use App\Policies\MyCampaignPolicy;
+use App\Policies\MyImmunizationMonitoringPolicy;
+use App\Policies\MyVaccinationSessionPolicy;
+use App\Policies\MyVaccineRequestPolicy;
+use App\Policies\MyVillagePolicy;
 use App\Policies\OrganizationPolicy;
+use App\Policies\ParentPortalPolicy;
 use App\Policies\PermissionPolicy;
 use App\Policies\RolePolicy;
 use App\Policies\UserPolicy;
+use App\Policies\VaccinationRecordPolicy;
+use App\Policies\VaccineRequestPolicy;
+use App\Policies\VaccineStockBatchPolicy;
+use App\Policies\WardPolicy;
 use App\Support\AdminDashboardAccess;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 use Illuminate\Support\Facades\Gate;
@@ -54,6 +56,8 @@ class AuthServiceProvider extends ServiceProvider
         Role::class => RolePolicy::class,
         Permission::class => PermissionPolicy::class,
         Organization::class => OrganizationPolicy::class,
+        Campaign::class => CampaignPolicy::class,
+        CampaignAssignment::class => MyCampaignPolicy::class,
         ClientProfile::class => ClientProfilePolicy::class,
         CommonTable::class => CommonTablePolicy::class,
         MasterDataCategory::class => MasterDataCategoryPolicy::class,
@@ -73,7 +77,7 @@ class AuthServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->registerPolicies();
-        
+
         Gate::define('view-assigned-villages', [MyVillagePolicy::class, 'viewAny']);
         Gate::define('view-assigned-village', [MyVillagePolicy::class, 'view']);
         Gate::define('my-vaccine-request.viewAny', [MyVaccineRequestPolicy::class, 'viewAny']);

@@ -4,15 +4,16 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TwoFactorController;
 use App\Http\Controllers\Web\AddressController;
 use App\Http\Controllers\Web\AddressLocationController;
+use App\Http\Controllers\Web\CampaignController;
 use App\Http\Controllers\Web\ChildManagementController;
 use App\Http\Controllers\Web\DashboardController;
+use App\Http\Controllers\Web\HealthEducationController;
 use App\Http\Controllers\Web\HealthWorkerAssignmentController;
 use App\Http\Controllers\Web\ImmunizationMonitoringController;
-use App\Services\HealthEducationService;
-use App\Http\Controllers\Web\HealthEducationController;
 use App\Http\Controllers\Web\MasterDataCategoryController;
 use App\Http\Controllers\Web\MasterDataItemController;
 use App\Http\Controllers\Web\MessageController;
+use App\Http\Controllers\Web\MyCampaignController;
 use App\Http\Controllers\Web\MyImmunizationScheduleController;
 use App\Http\Controllers\Web\MyVaccinationSessionController;
 use App\Http\Controllers\Web\MyVaccineRequestController;
@@ -26,6 +27,7 @@ use App\Http\Controllers\Web\VaccinationRecordController;
 use App\Http\Controllers\Web\VaccineManagementController;
 use App\Http\Controllers\Web\VaccineRequestController;
 use App\Http\Controllers\Web\VillageController;
+use App\Services\HealthEducationService;
 use App\Support\AdminDashboardAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -112,7 +114,6 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                 Route::post('/', 'storeStockBatch')->name('store');
             });
 
-        
         Route::prefix('vaccine-requests')
             ->name('vaccine-requests.')
             ->middleware('can:manage master data')
@@ -138,7 +139,78 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                     ->name('show');
             });
 
-                Route::prefix('health-education')
+        Route::prefix('campaigns')
+            ->name('campaigns.')
+            ->middleware('can:manage master data')
+            ->controller(CampaignController::class)
+            ->group(function () {
+                Route::get('/', 'campaignsIndex')->name('index');
+                Route::get('/create', 'createCampaignPage')->name('create');
+                Route::post('/', 'storeCampaign')->name('store');
+
+                Route::post('/{campaign}/interventions', 'storeCampaignIntervention')
+                    ->whereNumber('campaign')
+                    ->name('interventions.store');
+
+                Route::patch(
+                    '/{campaign}/interventions/{campaignIntervention}',
+                    'updateCampaignIntervention'
+                )
+                    ->whereNumber('campaign')
+                    ->whereNumber('campaignIntervention')
+                    ->name('interventions.update');
+
+                Route::delete(
+                    '/{campaign}/interventions/{campaignIntervention}',
+                    'destroyCampaignIntervention'
+                )
+                    ->whereNumber('campaign')
+                    ->whereNumber('campaignIntervention')
+                    ->name('interventions.destroy');
+
+                Route::post('/{campaign}/wards', 'storeCampaignWard')
+                    ->whereNumber('campaign')
+                    ->name('wards.store');
+
+                Route::delete('/{campaign}/wards/{campaignWard}', 'destroyCampaignWard')
+                    ->whereNumber('campaign')
+                    ->whereNumber('campaignWard')
+                    ->name('wards.destroy');
+
+                Route::post('/{campaign}/assignments', 'storeCampaignAssignment')
+                    ->whereNumber('campaign')
+                    ->name('assignments.store');
+
+                Route::post(
+                    '/{campaign}/assignments/{assignment}/end',
+                    'endCampaignHealthWorkerAssignment'
+                )
+                    ->whereNumber('campaign')
+                    ->whereNumber('assignment')
+                    ->name('assignments.end');
+
+                Route::post(
+                    '/{campaign}/assessments/{assessment}/review',
+                    'reviewCampaignAssessment'
+                )
+                    ->whereNumber('campaign')
+                    ->whereNumber('assessment')
+                    ->name('assessments.review');
+
+                Route::get('/{campaign}/edit', 'editCampaign')
+                    ->whereNumber('campaign')
+                    ->name('edit');
+
+                Route::put('/{campaign}', 'updateCampaign')
+                    ->whereNumber('campaign')
+                    ->name('update');
+
+                Route::get('/{campaign}', 'showCampaign')
+                    ->whereNumber('campaign')
+                    ->name('show');
+            });
+
+        Route::prefix('health-education')
             ->name('health-education.')
             ->middleware('can:manage master data')
             ->controller(HealthEducationController::class)
@@ -174,20 +246,18 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                 Route::get('/{article}/image', 'articleImage')
                     ->whereNumber('article')
                     ->name('image');
-            });    
-
-
+            });
 
         Route::prefix('my-villages')
-                ->name('my-villages.')
-                ->controller(MyVillagesController::class)
-                ->group(function () {
+            ->name('my-villages.')
+            ->controller(MyVillagesController::class)
+            ->group(function () {
                 Route::get('/', 'myVillagesIndex')->name('index');
                 Route::get('/export', 'myVillagesExport')->name('export');
                 Route::get('/{ward}', 'myVillageShow')
                     ->whereNumber('ward')
                     ->name('show');
-    }); 
+            });
 
         Route::get('/my-vaccine-stock', [MyVaccineRequestController::class, 'myVaccineStock'])
             ->name('my-vaccine-stock.index');
@@ -221,6 +291,39 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                 Route::get('/{session}', 'myVaccinationSessionShow')->whereNumber('session')->name('show');
             });
 
+        Route::prefix('my-campaigns')
+            ->name('my-campaigns.')
+            ->controller(MyCampaignController::class)
+            ->group(function () {
+                Route::get('/', 'myCampaignsIndex')->name('index');
+                Route::get('/assignments/{assignment}', 'myCampaignAssignmentShow')
+                    ->whereNumber('assignment')
+                    ->name('show');
+                Route::get('/assignments/{assignment}/assessments/create', 'createCampaignAssessmentPage')
+                    ->whereNumber('assignment')
+                    ->name('assessments.create');
+                Route::post('/assignments/{assignment}/assessments', 'storeCampaignAssessment')
+                    ->whereNumber('assignment')
+                    ->name('assessments.store');
+                Route::get(
+                    '/assignments/{assignment}/assessments/{assessment}/edit',
+                    'editCampaignAssessmentPage'
+                )
+                    ->whereNumber('assignment')
+                    ->whereNumber('assessment')
+                    ->name('assessments.edit');
+                Route::put(
+                    '/assignments/{assignment}/assessments/{assessment}',
+                    'updateCampaignAssessment'
+                )
+                    ->whereNumber('assignment')
+                    ->whereNumber('assessment')
+                    ->name('assessments.update');
+                Route::post('/assignments/{assignment}/activities', 'storeCampaignActivity')
+                    ->whereNumber('assignment')
+                    ->name('activities.store');
+            });
+
         Route::get('/immunization-monitoring', ImmunizationMonitoringController::class)
             ->middleware('can:manage master data')
             ->name('immunization-monitoring.index');
@@ -235,45 +338,43 @@ Route::middleware(['auth', 'resolve.role.dashboard', 'share.active.role'])
                 Route::put('/schedules/{schedule}', 'updateMyImmunizationSchedule')->whereNumber('schedule')->name('update');
             });
 
-            Route::prefix('health-workers')
-                ->name('health-workers.')
-                ->middleware('can:manage master data')
-                ->controller(HealthWorkerAssignmentController::class)
-                ->group(function () {
-                    Route::get('/', 'healthWorkersIndex')->name('index');
-                    Route::get('/create', 'create')->name('create');
-                    Route::post('/assignments', 'storeAssignment')->name('assignments.store');
-                    Route::get('/export', 'export')->name('export');
-                    Route::patch('/{user}/status', 'updateStatus')->whereNumber('user')->name('status');
-                    Route::get('/{user}', 'showHealthWorker')->whereNumber('user')->name('show');
-                    });
-                    
-            Route::prefix('villages')
-                ->name('villages.')
-                ->middleware('can:manage master data')
-                ->controller(VillageController::class)
-                ->group(function () {
-                    Route::get('/', 'villagesIndex')->name('index');
-                    Route::get('/create', 'create')->name('create');
-                    Route::post('/', 'storeVillage')->name('store');
-                    Route::get('/export', 'export')->name('export');
-                    Route::get('/{ward}', 'showVillage')->whereNumber('ward')->name('show');
-                });
+        Route::prefix('health-workers')
+            ->name('health-workers.')
+            ->middleware('can:manage master data')
+            ->controller(HealthWorkerAssignmentController::class)
+            ->group(function () {
+                Route::get('/', 'healthWorkersIndex')->name('index');
+                Route::get('/create', 'create')->name('create');
+                Route::post('/assignments', 'storeAssignment')->name('assignments.store');
+                Route::get('/export', 'export')->name('export');
+                Route::patch('/{user}/status', 'updateStatus')->whereNumber('user')->name('status');
+                Route::get('/{user}', 'showHealthWorker')->whereNumber('user')->name('show');
+            });
 
-        
-Route::prefix('vaccination-records')
-    ->name('vaccination-records.')
-    ->controller(VaccinationRecordController::class)
-    ->group(function () {
-        Route::get('/', 'vaccinationRecordsIndex')->name('index');
+        Route::prefix('villages')
+            ->name('villages.')
+            ->middleware('can:manage master data')
+            ->controller(VillageController::class)
+            ->group(function () {
+                Route::get('/', 'villagesIndex')->name('index');
+                Route::get('/create', 'create')->name('create');
+                Route::post('/', 'storeVillage')->name('store');
+                Route::get('/export', 'export')->name('export');
+                Route::get('/{ward}', 'showVillage')->whereNumber('ward')->name('show');
+            });
 
-        Route::get('/create', 'createVaccinationRecord')->name('create');
+        Route::prefix('vaccination-records')
+            ->name('vaccination-records.')
+            ->controller(VaccinationRecordController::class)
+            ->group(function () {
+                Route::get('/', 'vaccinationRecordsIndex')->name('index');
 
-        Route::post('/', 'storeVaccinationRecord')->name('store');
+                Route::get('/create', 'createVaccinationRecord')->name('create');
 
-        Route::get('/export', 'exportVaccinationRecords')->name('export');
-    });
+                Route::post('/', 'storeVaccinationRecord')->name('store');
 
+                Route::get('/export', 'exportVaccinationRecords')->name('export');
+            });
 
         Route::prefix('children')
             ->name('children.')

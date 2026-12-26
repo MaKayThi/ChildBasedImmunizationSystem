@@ -99,6 +99,18 @@ class HealthWorkerAssignmentRepository extends BaseRepository implements HealthW
             ->get(['users.id', 'users.first_name', 'users.middle_name', 'users.last_name', 'users.phone', 'users.is_active']);
     }
 
+    public function routineAssignmentsForWards(array $wardIds): Collection
+    {
+        return HealthWorkerAssignment::query()
+            ->with(config('eager.models.' . HealthWorkerAssignment::class . '.eager_load', []))
+            ->whereIn('ward_id', $wardIds)
+            ->where('is_active', true)
+            ->whereNull('ended_at')
+            ->orderByDesc('assigned_at')
+            ->orderByDesc('id')
+            ->get(['id', 'ward_id', 'health_worker_id', 'assigned_at']);
+    }
+
     public function assignedVillages(): Collection
     {
         return Ward::query()

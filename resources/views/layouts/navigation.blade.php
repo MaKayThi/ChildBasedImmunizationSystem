@@ -68,6 +68,10 @@
                     <x-icon name="calendar-check" class="h-[18px] w-[18px] shrink-0" />
                     <span :class="{ 'lg:hidden': sidebarCollapsed }">Vaccination Sessions</span>
                 </a>
+                <a href="{{ route('role.my-campaigns.index') }}" @click="sidebarOpen = false" @if (request()->routeIs('role.my-campaigns.*')) aria-current="page" @endif @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.my-campaigns.*')])>
+                    <x-icon name="virus" class="h-[18px] w-[18px] shrink-0" />
+                    <span :class="{ 'lg:hidden': sidebarCollapsed }">My Campaigns</span>
+                </a>
             </nav>
 
         @else
@@ -129,6 +133,18 @@
         <span :class="{ 'lg:hidden': sidebarCollapsed }">Health Education</span>
     </a>
 @endcan
+            @if (
+                ($activeRole ?? null)
+                && ! \App\Support\ParentPortalAccess::isParentGuardian(auth()->user())
+                && ! \App\Support\ParentPortalAccess::isParentRole($activeRole)
+                && \Illuminate\Support\Str::slug($activeRole->name) !== 'health-worker'
+                && auth()->user()->can('viewAny', \App\Models\Campaign::class)
+            )
+                <a href="{{ route('role.campaigns.index', ['roleSlug' => $roleSlugs[$activeRole->id]]) }}" @click="sidebarOpen = false" @if (request()->routeIs('role.campaigns.*')) aria-current="page" @endif @class(['sidebar-link', 'sidebar-link-active' => request()->routeIs('role.campaigns.*')]) :title="sidebarCollapsed ? 'Campaign Management' : null">
+                    <x-icon name="virus" class="h-[18px] w-[18px] shrink-0" />
+                    <span :class="{ 'lg:hidden': sidebarCollapsed }">Campaign Management</span>
+                </a>
+            @endif
         </nav>
 
         <p class="sidebar-label mt-8" :class="{ 'lg:hidden': sidebarCollapsed }">Administration</p>

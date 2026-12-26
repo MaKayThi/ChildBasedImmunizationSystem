@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Contracts\CampaignInterface;
 use App\Contracts\DashboardInterface;
 use App\Contracts\VillageInterface;
 use App\Contracts\VaccineManagementInterface;
@@ -31,6 +32,7 @@ use App\Contracts\MyImmunizationMonitoringInterface;
 use App\Contracts\MyVillagesInterface;
 use App\Contracts\ParentPortalInterface;
 
+use App\Repositories\CampaignRepository;
 use App\Repositories\DashboardRepository;
 use App\Repositories\VillageRepository;
 use App\Repositories\VaccineManagementRepository;
@@ -96,6 +98,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(MyVaccineRequestInterface::class, MyVaccineRequestRepository::class);
         $this->app->bind(MyImmunizationMonitoringInterface::class, MyImmunizationMonitoringRepository::class);
         $this->app->bind(ParentPortalInterface::class, ParentPortalRepository::class);
+        $this->app->bind(CampaignInterface::class, CampaignRepository::class);
     
     
         }

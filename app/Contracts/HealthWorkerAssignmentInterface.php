@@ -17,6 +17,8 @@ interface HealthWorkerAssignmentInterface extends BaseInterface
 
     public function healthWorkers(): Collection;
 
+    public function routineAssignmentsForWards(array $wardIds): Collection;
+
     public function assignedVillages(): Collection;
 
     public function townships(): Collection;
